@@ -415,3 +415,86 @@ main:has(#viewport.editing-vector) #catalog-2d{display:block}
 #vector-editor:has(#vector-animation-tools:not([hidden])) #vector-surface{cursor:move}
 #vector-editor:has(#vector-animation-tools:not([hidden])) #vector-surface[data-pose-tool="rotate"] [data-pose-handle]{cursor:grab}
 #vector-editor:has(#vector-animation-tools:not([hidden])) #vector-surface[data-pose-tool="scale"] [data-pose-handle]{cursor:nwse-resize}
+
+/* Editor surfaces use their own palette so the web catalog and game art keep their colors. */
+body.editor-theme{
+  --panel:#2a2c30;
+  --editor-base:#212326;
+  --editor-workspace:#25272b;
+  --editor-raised:#33363b;
+  --editor-fill:#393c41;
+  --editor-input:#202225;
+  --editor-hover:#494e55;
+  --editor-selection:#315b81;
+  --editor-ink:#f1f3f5;
+  --editor-link:#a3d0f3;
+  --line:#454950;
+  --muted:#bac1c8;
+  --accent:#83c2f2;
+  background:var(--editor-base);
+  color:var(--editor-ink);
+  accent-color:var(--accent);
+}
+.editor-theme>header{background:#27292c}
+.editor-theme>footer{background:#222427}
+.editor-theme :is(.toolbar-group,.viewport-editor-tabs,#transform-tools,#terrain-controls){
+  background:var(--editor-workspace);
+  border:1px solid var(--line);
+}
+.editor-theme .toolbar-label{color:var(--muted)}
+.editor-theme :is(button,input,select,textarea){border-color:var(--line)}
+.editor-theme button{background:var(--editor-fill);color:var(--editor-ink)}
+.editor-theme :is(input,select,textarea){background:var(--editor-input);color:var(--editor-ink)}
+.editor-theme :is(input,textarea)::placeholder{color:#a2a9b2}
+.editor-theme input[type="color"]{padding:4px}
+.editor-theme button:hover:not(:disabled){background:var(--editor-hover);border-color:#69727e}
+.editor-theme :is(button,a,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.editor-theme :is(.primary,button.primary,.dialog-link.primary){
+  background:#83c2f2;color:#141f29;border-color:#91ccf7;
+}
+.editor-theme :is(button.primary,.dialog-link.primary):hover:not(:disabled){background:#a0d4fa;border-color:#b3ddfa}
+.editor-theme button.ai{background:#344c5f;color:#dcf0ff;border-color:#587387}
+.editor-theme button.danger{background:#473337;color:#ffc3cc;border-color:#805b64}
+.editor-theme button.danger:hover:not(:disabled){background:#593c42;border-color:#c67e8a}
+.editor-theme :is(button[aria-pressed=true],button.selected,.generated-tools button[aria-pressed=true]){
+  background:var(--editor-selection);color:#f4f9ff;border-color:#6694bc;
+}
+.editor-theme :is(button[aria-pressed=true],button.selected):hover:not(:disabled){background:#38658d;border-color:#8dbce2}
+.editor-theme .viewport-editor-tabs button:not([aria-pressed=true]){background:transparent;border-color:transparent}
+.editor-theme .viewport-editor-tabs button:not([aria-pressed=true]):hover{background:var(--editor-hover)}
+.editor-theme :is(.object-events,.object-rename,.catalog-model-edit,.vector-object-list>summary,.vector-catalog-group button span){color:var(--editor-link)}
+.editor-theme :is(.catalog-category summary,.vector-catalog-group h2,.generated-inspector legend){color:var(--muted)}
+.editor-theme :is(#catalog-preview,dialog){background:var(--panel);border-color:#565c64}
+.editor-theme #viewport:not(.vector-platform){background:#303438}
+.editor-theme #vector-editor{background:var(--editor-workspace)}
+.editor-theme #vector-surface{
+  border-color:#575e67;
+  background-color:#30343a;
+  background-image:linear-gradient(#ffffff10 1px,transparent 1px),linear-gradient(90deg,#ffffff10 1px,transparent 1px);
+}
+.editor-theme :is(#vector-pose-status,#vector-editor-message,#generated-timeline-status,#vector-timeline-status){color:var(--editor-link)}
+.editor-theme :is(#generated-timeline,#vector-timeline,.event-rule,.event-action,.event-timing-panel){
+  background:var(--editor-raised);border-color:#5a626c;
+}
+.editor-theme :is(#generated-track,#vector-track){border-top-color:#78818c}
+.editor-theme :is(#generated-track,#vector-track) i{background:var(--accent)}
+.editor-theme #events-dialog :is(label,.event-field-label,p){color:var(--muted)}
+.editor-theme #events-dialog :is(input,select,.event-timing-selection){background:var(--editor-input);border-color:#69727e;color:var(--editor-ink)}
+.editor-theme #events-dialog input::placeholder{color:#aeb6bf}
+.editor-theme #events-dialog button:not(.primary){background:var(--editor-fill);border-color:#626a74;color:var(--editor-ink)}
+.editor-theme #events-dialog button:not(.primary):hover:not(:disabled){background:var(--editor-hover);border-color:#8593a0}
+.editor-theme #events-dialog button.danger{background:#473337;border-color:#805b64;color:#ffc3cc}
+.editor-theme #events-dialog .event-timing-results button{background:transparent;border-color:transparent}
+.editor-theme #events-dialog .event-timing-results button[aria-pressed=true]{background:var(--editor-selection);border-color:#6694bc;color:#f4f9ff}
+.editor-theme .event-timing-results h4{background:var(--editor-workspace);color:var(--editor-link)}
+.editor-theme .event-timing-selection::after{border-color:var(--editor-link)}
+.editor-theme #events-dialog :is(button,summary):focus-visible .event-timing-selection,
+.editor-theme #events-dialog button:focus-visible{outline-color:var(--accent)}
+.editor-theme :is(.projects-top,.project-card,.publish-online){background:var(--editor-raised);border-color:var(--line)}
+.editor-theme :is(.project-card-details small,.publish-online .publish-icon,.publish-page-content #publish-page-status){color:var(--editor-link)}
+.editor-theme :is(.projects-search,#projects-message,.publish-online p,#console-publish-info p){color:var(--muted)}
+.editor-theme .project-preview{background:var(--editor-workspace);color:var(--editor-link)}
+.editor-theme #publish-page{background:var(--editor-base);color:var(--editor-ink)}
+.editor-theme .publish-platforms+.publish-platforms{border-top-color:var(--line)}
+.editor-theme .publish-platform-grid button{background:var(--editor-raised);border-color:var(--line);color:var(--editor-ink)}
+.editor-theme .publish-platform-grid button:hover:not(:disabled){background:var(--editor-hover);border-color:#69727e}

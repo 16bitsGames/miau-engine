@@ -804,6 +804,7 @@ if (home) {
   if (explore) document.title = 'Explorar jogos · Mundo Lab';
   else if (learning) document.title = 'Aprender · Mundo Lab';
 }
+if (!home && !query.has('jogo') && !query.has('projeto')) document.body.classList.add('editor-theme');
 import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(error=>{
   console.error('Falha ao iniciar o Mundo Lab',error);
   const status = document.getElementById('status');

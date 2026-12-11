@@ -171,7 +171,7 @@ ground.rotation.x = -Math.PI/2;
 ground.position.y = -.015;
 scene.add(ground);
 let terrain = null;
-const grid = new T.GridHelper(160,160,'#63779a','#405374');
+const grid = new T.GridHelper(160,160,'#747a81','#53585e');
 scene.add(grid);
 const avatar = new T.Group();
 let appearance = readAppearance();
@@ -241,7 +241,7 @@ function eventMesh(object) {
 }
 function applyLighting(game=false) {
   const setting = {...defaultLighting,...lighting};
-  scene.background.set(setting.sky);
+  scene.background.set(game || lighting.sky ? setting.sky : '#32363b');
   ambient.intensity = game ? setting.ambient : Math.max(setting.ambient,1.6);
   sun.intensity = game ? setting.sun : Math.max(setting.sun,1);
   sun.color.set(setting.sunColor);

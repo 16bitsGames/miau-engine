@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mundo Lab</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/home.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="Mundo Lab, página inicial"><span class="logo" aria-hidden="true">◈</span> Mundo Lab</a>
+  <nav id="home-nav" aria-label="Navegação principal" hidden>
+    <a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/?aprender=1">Aprender</a><a href="/#comunidade">Comunidade</a>
+  </nav>
+  <input id="title" maxlength="80" value="Ilha dos cristais" aria-label="Nome do jogo">
+  <div class="actions editor-toolbar">
+    <div class="toolbar-group toolbar-project" role="group" aria-labelledby="toolbar-project-label">
+      <span id="toolbar-project-label" class="toolbar-label">Projeto</span>
+      <button id="open-projects" type="button">Projetos</button>
+      <button id="save-draft" type="button" disabled>Salvar</button>
+    </div>
+    <div class="toolbar-group toolbar-edit" role="group" aria-labelledby="toolbar-edit-label">
+      <span id="toolbar-edit-label" class="toolbar-label">Edição do jogo</span>
+      <button id="open-avatar" type="button">Personagem</button>
+      <button id="open-scenes" type="button" disabled>Cenas</button>
+      <button id="open-events" type="button" disabled>Eventos</button>
+      <button id="open-game-settings" type="button">Objetivos e HUD</button>
+      <button id="open-lighting" type="button">Iluminação</button>
+      <button id="play" type="button" class="primary">▶ Testar jogo</button>
+    </div>
+    <div class="toolbar-group toolbar-publication" role="group" aria-labelledby="toolbar-publication-label">
+      <span id="toolbar-publication-label" class="toolbar-label">Publicação</span>
+      <button id="publish" type="button">Publicar link</button>
+      <button id="open-room" type="button" hidden>Sala multiplayer</button>
+      <button id="report-game" type="button" hidden>Denunciar jogo</button>
+    </div>
+    <div class="toolbar-utilities">
+      <button id="open-account" type="button">Entrar</button>
+      <button id="open-moderation" type="button" hidden>Moderação</button>
+    </div>
+  </div>
+  <button id="open-main-menu" type="button" aria-label="Abrir menu" aria-haspopup="dialog" aria-controls="main-menu"><span aria-hidden="true"></span></button>
+</header>
+<main id="start-screen" hidden>
+  <div id="landing-view" class="start-content" hidden>
+    <section class="home-hero" aria-labelledby="start-heading">
+      <div class="home-hero-copy">
+        <p class="home-kicker">Criação de jogos 3D</p>
+        <h1 id="start-heading">Seu próximo jogo <em>começa aqui.</em></h1>
+        <p>Monte mundos em 3D, dê vida às suas ideias com eventos e compartilhe seus jogos com os amigos.</p>
+        <div class="home-links">
+          <a id="new-project-home" class="home-link home-primary" href="/?novo=1">Criar projeto <span aria-hidden="true">↗</span></a>
+          <a class="home-link" href="/?aprender=1">Aprender com exemplos</a>
+        </div>
+      </div>
+      <div class="home-hero-art">
+        <img src="/examples/mundo-lab-hero.webp" width="1200" height="800" alt="">
+        <div class="hero-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button id="pause-hero" type="button" hidden>Pausar animação</button>
+      </div>
+    </section>
+    <section class="home-paths" aria-label="Recursos para começar">
+      <a href="/?aprender=1"><span class="home-path-icon" aria-hidden="true">◇</span><div><h2>Exemplos editáveis</h2><p>Abra um jogo pronto e veja como suas cenas, componentes e eventos funcionam juntos.</p></div><span aria-hidden="true">→</span></a>
+      <a href="/manual.html"><span class="home-path-icon" aria-hidden="true">≡</span><div><h2>Manual do editor</h2><p>Consulte os controles e aprenda a usar os recursos do Mundo Lab.</p></div><span aria-hidden="true">→</span></a>
+    </section>
+    <section id="recursos" class="home-section" aria-labelledby="features-heading">
+      <div class="home-section-heading">
+        <h2 id="features-heading">Recursos para criar seu jogo</h2>
+        <p>Monte o cenário, defina as regras e teste tudo no próprio editor.</p>
+      </div>
+      <div class="home-features">
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/home-world.webp" width="720" height="480" alt=""></div>
+          <div><h3>Cenários e terrenos</h3><p>Esculpa montanhas, pinte trilhas e monte cidades com peças do catálogo.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/home-events.webp" width="720" height="480" alt=""></div>
+          <div><h3>Eventos e componentes</h3><p>Conecte gatilhos e ações para abrir portas, iniciar missões e dar comportamento aos objetos.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/home-avatars.webp" width="720" height="480" alt=""></div>
+          <div><h3>Personagens e animações</h3><p>Personalize o avatar, crie personagens para o jogo e modele acessórios com luz e partículas.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/corrida.webp" width="760" height="430" alt=""></div>
+          <div><h3>Veículos e multiplayer</h3><p>Transforme peças em veículos, configure assentos e crie corridas com largada e classificação.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+      </div>
+    </section>
+    <section id="jogos" class="home-section" aria-labelledby="published-heading">
+      <div class="home-section-heading"><h2 id="published-heading">Jogos publicados</h2></div>
+      <nav class="published-sort" aria-label="Ordenar jogos publicados">
+        <a href="/#jogos" data-sort="recent">Mais novos</a>
+        <a href="/?jogos=populares#jogos" data-sort="popular">Populares</a>
+      </nav>
+      <p id="published-status" role="status">Carregando jogos…</p>
+      <div id="published-games" class="start-cards published-games"></div>
+      <div class="explore-more"><a class="home-link home-primary" href="/?explorar=1">Explorar mais <span aria-hidden="true">→</span></a></div>
+    </section>
+    <section id="comunidade" class="home-community" aria-labelledby="community-heading">
+      <img loading="lazy" src="/examples/home-community.webp" width="1000" height="667" alt="">
+      <div>
+        <p class="home-kicker">Em breve</p>
+        <h2 id="community-heading">Comunidade Mundo Lab</h2>
+        <p>Um espaço planejado para descobrir criações de outros jogadores, trocar ideias e participar de desafios.</p>
+        <ul><li>Galeria de jogos da comunidade</li><li>Desafios de criação</li><li>Feedback entre criadores</li></ul>
+      </div>
+    </section>
+  </div>
+  <div id="explore-view" class="start-content" hidden>
+    <div class="home-section-heading">
+      <h1 id="explore-heading">Explorar jogos</h1>
+      <p>Encontre jogos publicados pela comunidade e abra os que quiser jogar.</p>
+    </div>
+    <form id="explore-filters" method="get" action="/">
+      <input type="hidden" name="explorar" value="1">
+      <label>Nome do jogo<input type="search" name="q" maxlength="80" placeholder="Pesquisar jogos…"></label>
+      <label>Categoria<select name="category"></select></label>
+      <label>Ordenar por<select name="sort"><option value="recent">Mais novos</option><option value="popular">Populares</option></select></label>
+      <button type="submit" class="primary">Pesquisar</button>
+      <a class="home-link" href="/?explorar=1">Limpar filtros</a>
+    </form>
+    <p id="explore-status" role="status">Carregando jogos…</p>
+    <div id="explore-games" class="start-cards published-games"></div>
+    <nav id="explore-pagination" aria-label="Páginas de jogos" hidden>
+      <a class="home-link" id="explore-prev">← Anterior</a>
+      <a class="home-link" id="explore-next">Próxima →</a>
+    </nav>
+  </div>
+  <div id="learning-view" class="start-content" hidden>
+    <section class="learn-hero" aria-labelledby="learn-heading">
+      <div>
+        <p class="home-kicker">Central de aprendizado</p>
+        <h1 id="learn-heading">Aprender</h1>
+        <p>Explore jogos prontos, abra as cenas no editor e experimente suas próprias mudanças.</p>
+        <a class="home-link" href="/manual.html">Consultar manual <span aria-hidden="true">↗</span></a>
+      </div>
+      <img src="/examples/mundo-lab-learn.webp" width="900" height="600" alt="">
+    </section>
+    <section aria-labelledby="examples-heading">
+    <div class="learn-library-heading">
+      <h2 id="examples-heading">Exemplos de jogos</h2>
+      <div id="example-filters" role="group" aria-label="Filtrar por gênero">
+        <button type="button" data-filter="all" aria-pressed="true">Todos</button>
+        <button type="button" data-filter="platform" aria-pressed="false">Plataforma</button>
+        <button type="button" data-filter="action" aria-pressed="false">Ação e terror</button>
+        <button type="button" data-filter="explore" aria-pressed="false">Exploração</button>
+        <button type="button" data-filter="racing" aria-pressed="false">Corrida</button>
+      </div>
+    </div>
+    <div class="start-cards">
+      <article class="start-card" data-genre="action">
+        <a href="/?exemplo=quarentena" aria-labelledby="card-quarentena">
+          <img loading="lazy" src="/examples/quarentena.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Sobrevivência urbana</p><h2 id="card-quarentena">Quarentena · Cidade Cinza</h2><p>Vasculhe quatro setores, elimine os 24 zumbis e libere a evacuação em equipe.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="platform">
+        <a href="/?exemplo=travessia" aria-labelledby="card-travessia">
+          <img loading="lazy" src="/examples/travessia.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Plataforma lateral</p><h2 id="card-travessia">Travessia dos Cristais</h2><p>Corra pelas plataformas, salte sobre a lava e leve três cristais até a bandeira.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="action">
+        <a href="/?exemplo=estacao" aria-labelledby="card-estacao">
+          <img loading="lazy" src="/examples/estacao.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Terror e exploração</p><h2 id="card-estacao">Estação 17</h2><p>Explore uma instalação abandonada, restaure a energia e escape da criatura.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="action">
+        <a href="/?exemplo=arena" aria-labelledby="card-arena">
+          <img loading="lazy" src="/examples/arena.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Arena roguelike</p><h2 id="card-arena">Câmara do Prisma</h2><p>Ative o prisma e sobreviva a três rodadas com inimigos sorteados.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="platform">
+        <a href="/?exemplo=plataforma" aria-labelledby="card-plataforma">
+          <img loading="lazy" src="/examples/plataforma.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Plataforma 3D</p><h2 id="card-plataforma">Saltos do Céu</h2><p>Pule sobre a lava, recolha três cristais e alcance a bandeira no topo.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="racing">
+        <a href="/?exemplo=corrida" aria-labelledby="card-corrida">
+          <img loading="lazy" src="/examples/corrida.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Corrida</p><h2 id="card-corrida">Circuito da Serra</h2><p>Dirija um caixote preparado para a pista e complete duas voltas entre as montanhas.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="explore">
+        <a href="/?exemplo=cidade" aria-labelledby="card-cidade">
+          <img loading="lazy" src="/examples/cidade.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Cidade aberta</p><h2 id="card-cidade">Distrito 08</h2><p>Dirija pelas ruas, recolha uma encomenda no armazém e volte à central.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+      <article class="start-card" data-genre="explore">
+        <a href="/?exemplo=vale" aria-labelledby="card-vale">
+          <img loading="lazy" src="/examples/vale.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Exploração de terreno</p><h2 id="card-vale">Vale das Duas Margens</h2><p>Suba aos mirantes, atravesse o rio a nado ou pela ponte e volte à cabana.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
+    </div>
+    </section>
+  </div>
+</main>
+<main>
+<aside class="library">
+<h1>Catálogo</h1>
+<input id="search" type="search" placeholder="Buscar itens…" aria-label="Buscar itens">
+<div id="catalog"></div>
+<details id="custom-library" class="catalog-category" hidden><summary>Catálogo personalizado</summary><div id="custom-catalog"></div>
+<details id="archived-library" hidden><summary>Itens removidos</summary><div id="archived-catalog"></div></details></details>
+<details id="character-library" class="catalog-category" hidden><summary>Catálogo de personagens</summary><div id="character-catalog"></div></details>
+<button id="open-kits" type="button">Conjuntos reutilizáveis</button>
+<button id="open-models" type="button">Importar modelo 3D</button>
+<button id="open-weapons" type="button">Biblioteca de armas</button>
+<button id="open-sounds" type="button">Biblioteca de sons</button>
+<button id="open-ai" class="ai">✦ Criar item com IA</button>
+</aside>
+<section id="viewport" aria-label="Cena 3D"><div id="mode">Editor 3D</div><div id="transform-tools" role="group" aria-label="Ferramenta da peça"><button id="translate-tool" type="button" aria-pressed="true">Mover</button><button id="rotate-tool" type="button" aria-pressed="false">Girar</button><button id="scale-tool" type="button" aria-pressed="false">Escalar</button><button id="grid-snap" type="button" aria-pressed="true" title="Encaixe de peças da casa em passos de 1 unidade e giros de 90°">Encaixe</button><button id="frame-scene" type="button" title="Enquadrar seleção ou cena">Enquadrar</button><button id="terrain-tool" type="button" aria-pressed="false">Terreno</button></div><div id="terrain-controls" hidden><label>Pincel<select id="terrain-brush"><option value="raise">Elevar</option><option value="lower">Rebaixar</option><option value="smooth">Suavizar</option><option value="paint">Pintar</option></select></label><label>Raio<input id="terrain-radius" type="number" min="2" max="16" value="6"></label><label id="terrain-paint-field" hidden>Cor do pincel<input id="terrain-paint-color" type="color" value="#795735"></label><button id="terrain-erase-paint" type="button" aria-pressed="false" hidden>Apagar pintura</button><label id="terrain-strength-field">Força<input id="terrain-strength" type="number" min=".1" max="3" step=".1" value=".8"></label><label id="terrain-base-color-field">Cor do terreno<input id="terrain-color" type="color" value="#53784c"></label><button id="terrain-flat" type="button">Nivelar</button><p id="terrain-tool-hint">Arraste para esculpir. Alt + arrastar gira a câmera.</p></div><div id="swim-hud" hidden>Nadando · WASD para se mover</div><div id="vehicle-hud" hidden></div><div id="race-hud" hidden></div><button id="race-ready" type="button" hidden>Marcar pronto</button><section id="race-board" hidden aria-labelledby="race-board-title"><h2 id="race-board-title">Classificação</h2><table><thead><tr><th>Pos.</th><th>Piloto</th><th>Prova</th><th>Melhor volta</th></tr></thead><tbody id="race-board-rows"></tbody></table></section><div id="score" hidden></div><div id="player-progress" hidden></div><button id="open-inventory" type="button" hidden>Inventário · I</button><div id="current-objective" role="status" hidden></div><div id="health" hidden></div><button id="flashlight-hud" type="button" aria-pressed="false" hidden>Lanterna · L</button><div id="checkpoint-status" role="status" hidden>Checkpoint ativo</div><div id="interaction" hidden></div><div id="event-message" role="status" hidden></div><details id="event-diagnostics" hidden><summary>Diagnóstico de eventos</summary><ol id="event-log"></ol></details><div id="crosshair" aria-hidden="true" hidden></div><div id="hint"></div></section>
+<aside class="properties"><h2>Objetos da cena <span id="count"></span></h2><div id="objects"></div><section id="inspect" hidden>
+<h2 id="selection-heading">Propriedades</h2><form id="rename-group" hidden><label>Nome do grupo<input id="group-name" maxlength="60" required></label><button type="submit">Salvar nome</button></form><button id="toggle-selection-group" type="button" hidden>Agrupar</button><div id="single-properties"><label>Nome da peça<input id="object-name" maxlength="60"></label><label id="behavior-field">Comportamento<select id="behavior"><option value="solid">Sólido</option><option value="decor">Decoração</option><option value="hazard">Perigo</option><option value="collect">Colecionável</option><option value="goal">Objetivo final</option><option value="spawn">Ponto inicial</option><option id="door-behavior" value="door">Porta interativa</option></select></label>
+<div class="fields"><label>X<input id="x" type="number" min="-80" max="80" step=".25"></label><label>Altura<input id="y" type="number" min="-8" max="40" step=".25"></label><label>Z<input id="z" type="number" min="-80" max="80" step=".25"></label><label>Giro X °<input id="rotationX" type="number" min="-360" max="360" step="any"></label><label>Giro Y °<input id="rotation" type="number" min="-360" max="360" step="any"></label><label>Giro Z °<input id="rotationZ" type="number" min="-360" max="360" step="any"></label><label>Escala X<input id="scale" type="number" min=".25" max="5" step="any"></label><label>Escala Y<input id="scaleY" type="number" min=".25" max="5" step="any"></label><label>Escala Z<input id="scaleZ" type="number" min=".25" max="5" step="any"></label></div>
+<button id="edit-scene-character" type="button" hidden>Editar visual do personagem</button><button id="open-object-events" type="button">Eventos do objeto</button><button id="open-dialogue-editor" type="button">Diálogo do objeto</button><section id="object-activation" hidden>
+  <label class="feature-check"><input id="activation-disabled" type="checkbox"> Iniciar desativado</label>
+  <label>Canal de ativação<input id="activation-channel" maxlength="40" placeholder="Sem canal"></label>
+</section>
+<section id="object-components" hidden>
+  <h3>Componentes do objeto</h3>
+  <label class="feature-check"><input id="pursue-enabled" type="checkbox"> Perseguir jogador</label>
+  <div id="pursue-settings" hidden>
+    <label>Velocidade da perseguição<input id="pursue-speed" type="number" min="1" max="10" step=".1" placeholder="4,3"></label>
+    <label class="feature-check"><input id="pursue-vision" type="checkbox"> Perseguir só depois de ver o jogador</label>
+    <p id="patrol-help" hidden>Com Mover por percurso, o objeto patrulha e volta à rota após 5 segundos sem ver o alvo.</p>
+    <div id="pursue-vision-fields" hidden>
+      <label>Alcance da visão<input id="pursue-vision-range" type="number" min="2" max="20" step=".1"></label>
+      <label>Campo de visão (°)<input id="pursue-vision-angle" type="number" min="20" max="360" step="1"></label>
+    </div>
+  </div>
+  <label class="feature-check"><input id="touch-damage-enabled" type="checkbox"> Causar dano ao tocar</label>
+  <div id="touch-damage-settings" hidden>
+    <label>Dano por toque<input id="touch-damage-amount" type="number" min="1" max="100" step="1"></label>
+    <label>Intervalo entre danos (s)<input id="touch-damage-interval" type="number" min=".2" max="30" step=".1"></label>
+  </div>
+  <label class="feature-check"><input id="path-enabled" type="checkbox"> Mover por percurso</label>
+  <div id="path-settings" hidden>
+    <label>Velocidade (unidades/s)<input id="path-speed" type="number" min=".2" max="20" step=".1"></label>
+    <label>Repetição<select id="path-repeat"><option value="once">Só uma vez</option><option value="loop">Em circuito</option><option value="pingpong">Ida e volta</option></select></label>
+    <label>Pausa no ponto inicial (s)<input id="path-start-pause" type="number" min="0" max="60" step=".1"></label>
+    <p class="path-help">O ponto 1 é a posição da peça. Os demais usam deslocamentos X, Y e Z em relação a ela.</p>
+    <div id="path-points"></div>
+    <button id="path-add-point" type="button">Adicionar ponto</button>
+  </div>
+  <label class="feature-check"><input id="water-enabled" type="checkbox"> Água</label>
+  <div id="water-settings" hidden><label>Profundidade<input id="water-depth" type="number" min=".5" max="12" step=".1"></label><label>Velocidade de nado<input id="water-speed" type="number" min="1" max="10" step=".1"></label>
+    <label>Direção da correnteza (°)<input id="water-direction" type="number" min="-360" max="360" step="1"></label>
+    <label>Força da correnteza (unidades/s)<input id="water-strength" type="number" min="0" max="10" step=".1"></label>
+    <p class="path-help">0° segue o eixo Z da peça. 90° segue o eixo X. Força 0 deixa a água parada.</p></div>
+  <label class="feature-check"><input id="seats-enabled" type="checkbox"> Montaria e assentos</label>
+  <div id="seats-settings" hidden>
+    <p class="path-help">As posições XYZ são relativas à peça. O motorista controla peças com Veículo dirigível. Use E para sentar no próximo lugar livre.</p>
+    <div id="seat-rows"></div>
+    <button id="seat-add" type="button">Adicionar assento</button>
+  </div>
+  <label class="feature-check"><input id="vehicle-enabled" type="checkbox"> Veículo dirigível</label>
+  <div id="vehicle-settings" hidden><label>Velocidade máxima<input id="vehicle-maxSpeed" type="number" min="3" max="35" step=".1"></label><label>Aceleração<input id="vehicle-acceleration" type="number" min="1" max="30" step=".1"></label><label>Sensibilidade da direção<input id="vehicle-steering" type="number" min=".5" max="4" step=".1"></label><label>Altura do assento padrão<input id="vehicle-seatHeight" type="number" min=".3" max="8" step=".05"></label></div>
+  <label class="feature-check"><input id="race-gate-enabled" type="checkbox"> Ponto de corrida</label>
+  <div id="race-gate-settings" hidden><label>Ordem na pista<input id="race-order" type="number" min="1" max="30"></label><label>Raio de passagem<input id="race-radius" type="number" min=".5" max="12" step=".1"></label><label class="feature-check"><input id="race-vehicleOnly" type="checkbox"> Exigir veículo</label><label class="feature-check"><input id="race-finish" type="checkbox"> Linha de chegada</label><label id="race-countdown-field">Contagem da largada (s)<input id="race-countdown" type="number" min="1" max="15"></label><label id="race-laps-field">Voltas para vencer<input id="race-laps" type="number" min="1" max="10"></label></div>
+  <label class="feature-check"><input id="checkpoint-enabled" type="checkbox"> Checkpoint ao tocar</label><label class="feature-check"><input id="touch-heal-enabled" type="checkbox"> Curar ao tocar</label>
+  <label class="feature-check" id="inventory-pickup-label" hidden><input id="inventory-pickup-enabled" type="checkbox"> Item de inventário</label>
+  <div id="inventory-pickup-settings" hidden>
+    <label>Nome no inventário<input id="inventory-pickup-item" maxlength="40"></label>
+    <label>Quantidade<input id="inventory-pickup-amount" type="number" min="1" max="999"></label>
+    <label class="feature-check"><input id="inventory-pickup-touch" type="checkbox"> Coletar ao tocar</label>
+    <label class="feature-check"><input id="inventory-pickup-per-player" type="checkbox"> Coleta individual no multiplayer</label>
+  </div>
+  <label class="feature-check"><input id="object-health-enabled" type="checkbox"> Vida</label>
+<div id="object-health-settings" hidden>
+<label>Vida máxima do objeto<input id="object-health-max" type="number" min="1" max="10000"></label>
+<label class="feature-check"><input id="object-health-hide" type="checkbox"> Sumir ao chegar a zero</label>
+<div id="object-weapon-damage"></div>
+</div>
+<label class="feature-check"><input id="point-light-enabled" type="checkbox"> Emitir luz</label>
+  <div id="point-light-settings" hidden>
+    <label class="feature-check"><input id="point-light-starts-off" type="checkbox"> Começar desligada</label>
+    <label>Tipo de luz<select id="point-light-type"><option value="point">Pontual · lâmpada</option><option value="spot">Direcional · refletor</option></select></label>
+    <label id="point-light-angle-field">Abertura do feixe (°)<input id="point-light-angle" type="number" min="10" max="140" step="1"></label>
+    <label>Altura da luz<input id="point-light-height" type="number" min="-8" max="12" step="0.1"></label>
+    <p id="spotlight-direction" hidden>O cone amarelo mostra o feixe. Gire a peça para mudar a direção.</p>
+    <label>Cor da luz local<input id="point-light-color" type="color"></label>
+    <label>Intensidade da luz local<input id="point-light-intensity" type="number" min=".1" max="120" step=".1"></label>
+    <label>Alcance da luz local<input id="point-light-range" type="number" min="1" max="30" step=".1"></label>
+  </div>
+  <label class="feature-check"><input id="particles-enabled" type="checkbox"> Emitir partículas</label>
+  <div id="particle-settings" hidden>
+    <label class="feature-check"><input id="particles-starts-off" type="checkbox"> Começar desligadas</label>
+    <div class="particle-preset">
+      <label>Predefinição<select id="particle-preset"><option value="sparks">Faíscas</option><option value="smoke">Fumaça</option><option value="glow">Brilho</option></select></label>
+      <button id="particle-apply" type="button">Aplicar</button>
+    </div>
+    <div class="particle-fields">
+      <label>Cor<input id="particle-color" type="color"></label>
+      <label>Emissão por segundo<input id="particle-rate" type="number" min="1" max="60" step="1"></label>
+      <label>Duração (s)<input id="particle-lifetime" type="number" min="0.1" max="4" step="0.1"></label>
+      <label>Tamanho<input id="particle-size" type="number" min="0.05" max="2" step="0.01"></label>
+      <label>Velocidade vertical<input id="particle-speed" type="number" min="-8" max="8" step="0.1"></label>
+      <label>Dispersão<input id="particle-spread" type="number" min="0" max="8" step="0.1"></label>
+      <label>Aceleração vertical<input id="particle-gravity" type="number" min="-12" max="12" step="0.1"></label>
+      <label>Altura do emissor<input id="particle-offset" type="number" min="-8" max="12" step="0.1"></label>
+    </div>
+  </div>
+  <div id="touch-heal-settings" hidden>
+    <label>Vida recuperada<input id="touch-heal-amount" type="number" min="1" max="100" step="1"></label>
+    <label class="feature-check"><input id="touch-heal-consume" type="checkbox"> Sumir ao pegar</label>
+    <p>Itens reutilizáveis curam uma vez por contato.</p>
+  </div>
+</section>
+<section id="encounter-settings" hidden>
+  <h3 id="encounter-heading"></h3>
+  <label>Canal<input id="encounter-channel" maxlength="40" placeholder="principal"></label>
+  <p id="advanced-event-note" hidden>Esta zona usa a folha de eventos. <button id="open-zone-events" type="button">Abrir eventos</button></p><div id="trigger-rules" hidden>
+    <label for="encounter-action">Ação</label><select id="encounter-action"><option value="enable">Habilitar objetos</option><option value="disable">Desativar objetos</option></select>
+    <label>Disparar<select id="encounter-event"><option value="enter">Ao entrar na zona</option><option value="exit">Ao sair da zona</option><option value="while">Enquanto estiver na zona</option></select></label>
+    <label><span id="encounter-execution-label">Alvos do canal</span><select id="encounter-execution" aria-labelledby="encounter-execution-label"><option value="one">Sortear um</option><option value="all">Executar todos</option></select></label>
+    <p id="encounter-execution-help"></p>
+    <div class="fields">
+      <label>Chance (%)<input id="encounter-chance" type="number" min="0" max="100" step="1"></label>
+      <label id="encounter-interval-field">Intervalo (s)<input id="encounter-interval" type="number" min="1" max="180" step="1"></label>
+    </div>
+  </div>
+</section>
+</div><button id="remove" class="danger">Excluir objeto</button></section></aside>
+</main>
+<div id="catalog-preview" hidden><strong id="catalog-preview-name"></strong><div id="catalog-preview-canvas"></div><small>Arraste a peça para a cena.</small></div>
+<footer><span id="room-status"></span><span id="status" role="status">Carregando catálogo…</span><span id="connection"></span></footer>
+<dialog id="room-dialog" aria-labelledby="room-heading">
+  <div class="dialog-head"><h2 id="room-heading">Sala multiplayer</h2><button id="close-room" type="button" aria-label="Fechar sala">×</button></div>
+  <label>Link da sala<input id="room-url" readonly></label>
+  <div class="avatar-actions"><button id="leave-room" type="button">Sair da sala</button><button id="copy-room" type="button" class="primary">Copiar convite</button></div>
+</dialog>
+<dialog id="account-dialog" aria-labelledby="account-heading">
+  <div class="dialog-head"><h2 id="account-heading">Minha conta</h2><button id="close-account" type="button" aria-label="Fechar conta">×</button></div>
+  <form id="account-form">
+    <label id="account-name-field" hidden>Nome<input id="account-name" maxlength="40" autocomplete="nickname"></label>
+    <label>E-mail<input id="account-email" type="email" required maxlength="160" autocomplete="email"></label>
+    <label>Senha<input id="account-password" type="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
+    <p id="account-message" role="status"></p>
+    <div class="avatar-actions"><button id="account-mode" type="button">Criar conta</button><button class="primary" id="account-submit" type="submit">Entrar</button></div>
+  </form>
+  <section id="account-current" hidden><p id="account-identity"></p><p id="account-logout-message" role="status"></p><button id="account-logout" type="button">Sair da conta</button></section>
+</dialog>
+<dialog id="projects-dialog" aria-labelledby="projects-heading">
+  <div class="projects-top">
+    <div class="dialog-head"><h2 id="projects-heading">Meus projetos</h2><button id="close-projects" type="button" aria-label="Fechar projetos">×</button></div>
+    <div class="projects-actions">
+      <label class="projects-search">Buscar projetos<input id="project-search" type="search" placeholder="Pesquisar por nome…"></label>
+      <a href="/?aprender=1" class="dialog-link">Ver exemplos</a>
+      <a href="/?novo=1" class="dialog-link primary">+ Novo projeto</a>
+    </div>
+  </div>
+  <p id="projects-message" role="status"></p>
+  <ul id="draft-list"></ul>
+</dialog>
+<dialog id="report-dialog" aria-labelledby="report-heading">
+<div class="dialog-head"><h2 id="report-heading">Denunciar jogo</h2><form method="dialog"><button aria-label="Fechar denúncia">×</button></form></div>
+<form id="report-form"><label>Motivo<select id="report-reason"><option value="inappropriate">Conteúdo impróprio</option><option value="harassment">Assédio</option><option value="copyright">Direitos autorais</option><option value="other">Outro motivo</option></select></label>
+<label>Detalhes<textarea id="report-details" maxlength="500"></textarea></label><button type="submit">Enviar denúncia</button></form>
+<p id="report-status" role="status"></p>
+</dialog>
+<dialog id="moderation-dialog" aria-labelledby="moderation-heading">
+<div class="dialog-head"><h2 id="moderation-heading">Moderação de jogos</h2><form method="dialog"><button aria-label="Fechar moderação">×</button></form></div>
+<label>Fila<select id="moderation-filter"><option value="pending">Pendentes</option><option value="reviewed">Revisadas</option><option value="hidden">Jogos ocultos</option></select></label>
+<p id="moderation-status" role="status"></p><ol id="moderation-list"></ol><button id="moderation-more" type="button" hidden>Mostrar mais denúncias</button>
+</dialog>
+<dialog id="collaborators-dialog" aria-labelledby="collaborators-heading">
+<div class="dialog-head"><h2 id="collaborators-heading">Colaboradores</h2><form method="dialog"><button aria-label="Fechar colaboradores">×</button></form></div>
+<p>O acesso aparece em Projetos na conta da pessoa adicionada.</p>
+<form id="share-draft"><label>E-mail da conta<input id="collaborator-email" type="email" maxlength="160" required></label>
+<label>Permissão<select id="collaborator-role"><option value="viewer">Visualizar e testar</option><option value="editor">Editar e salvar</option></select></label>
+<button type="submit">Salvar acesso</button></form>
+<p id="collaborators-status" role="status"></p><ul id="collaborators-list"></ul>
+</dialog>
+<button id="open-game-exit" type="button" aria-label="Opções do jogo" aria-haspopup="dialog" aria-controls="game-exit-menu" hidden><span aria-hidden="true">⋯</span></button>
+<dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
+  <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
+  <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>
+</dialog>
+<dialog id="main-menu" aria-labelledby="main-menu-heading">
+  <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
+  <nav aria-label="Opções do menu">
+    <a class="dialog-link" href="/?novo=1">Novo Projeto</a>
+    <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
+    <a class="dialog-link" href="/">Fechar</a>
+  </nav>
+</dialog>
+<dialog id="kits-dialog" aria-labelledby="kits-heading">
+<div class="dialog-head"><h2 id="kits-heading">Conjuntos reutilizáveis</h2><form method="dialog"><button aria-label="Fechar conjuntos">×</button></form></div>
+<form id="save-kit"><label>Nome do conjunto<input id="kit-name" maxlength="60" required></label><button type="submit">Salvar seleção</button></form>
+<p id="kit-help">Selecione peças na cena para salvar um conjunto.</p>
+<p id="kit-status" role="status"></p>
+<ul id="kits-list"></ul>
+</dialog>
+<dialog id="models-dialog" aria-labelledby="models-heading">
+<div class="dialog-head"><h2 id="models-heading">Importar modelo 3D</h2><form method="dialog"><button aria-label="Fechar importação de modelo">×</button></form></div>
+<form id="upload-model"><label>Nome do modelo<input id="model-name" maxlength="60" required></label>
+<label>Arquivo OBJ<input id="model-file" type="file" accept=".obj" required></label>
+<label>Cor do modelo<input id="model-color" type="color" value="#a99bfa"></label>
+<p>Importe um OBJ de até 4 MB e 30.000 triângulos. O modelo usa a cor selecionada e entra no catálogo compartilhado.</p>
+<button type="submit">Importar para o catálogo</button></form>
+<p id="model-status" role="status"></p>
+</dialog>
+<dialog id="player-settings" aria-labelledby="player-settings-heading">
+<div class="dialog-head"><h2 id="player-settings-heading">Propriedades do jogador</h2><form method="dialog"><button aria-label="Fechar propriedades do jogador">×</button></form></div>
+<form id="player-settings-form">
+<label>Arma equipada<select id="player-weapon"></select></label>
+<label>Vida inicial<input id="player-health" type="number" min="1" max="1000" required></label>
+<label>Velocidade de caminhada (unidades/s)<input id="player-speed" type="number" min="0.5" max="20" step="0.1" required></label>
+<label>Altura do pulo (unidades)<input id="player-jump-height" type="number" min="0.2" max="8" step="0.1" required></label>
+<label>Duração do pulo (s)<input id="player-jump-duration" type="number" min="0.25" max="2.5" step="0.01" required></label>
+<label>Pulos antes de tocar o chão<input id="player-max-jumps" type="number" min="1" max="8" step="1" required></label>
+<label class="feature-check"><input id="player-restart-on-death" type="checkbox"> Reiniciar a partida ao morrer</label>
+<label>Tipo de câmera<select id="player-camera"><option value="third">Terceira pessoa</option><option value="platform">Plataforma</option></select></label>
+<label id="player-perspective-field">Visão disponível<select id="player-perspective"><option value="both">Terceira e primeira pessoa (rodinha)</option><option value="third">Somente terceira pessoa</option><option value="first">Somente primeira pessoa</option></select></label>
+<label class="feature-check"><input id="player-flashlight" type="checkbox"> Equipar lanterna</label>
+<div id="player-flashlight-settings" class="flashlight-fields" hidden>
+  <label class="feature-check"><input id="flashlight-starts-on" type="checkbox"> Começar ligada</label>
+  <label>Cor do feixe<input id="flashlight-color" type="color"></label>
+  <label>Intensidade<input id="flashlight-intensity" type="number" min="0.1" max="120" step="0.1" required></label>
+  <label>Alcance<input id="flashlight-range" type="number" min="1" max="30" step="0.1" required></label>
+  <label>Abertura do feixe (°)<input id="flashlight-angle" type="number" min="10" max="140" step="1" required></label>
+</div>
+<label>Dano do soco do jogador<input id="player-punch-damage" type="number" min="1" max="1000" required></label>
+<label>Alcance do soco do jogador<input id="player-punch-range" type="number" min=".1" max="10" step="any" required></label>
+<button type="submit">Aplicar propriedades</button>
+</form>
+</dialog>
+<dialog id="weapons-dialog" aria-labelledby="weapons-heading">
+<div class="dialog-head"><h2 id="weapons-heading">Biblioteca de armas</h2><form method="dialog"><button aria-label="Fechar biblioteca de armas">×</button></form></div>
+<ul id="weapon-list"></ul><p>Use a ação <strong>Equipar arma</strong> em um evento. Durante o jogo, pressione <kbd>F</kbd> para disparar.</p>
+</dialog>
+<dialog id="sounds-dialog" aria-labelledby="sounds-heading">
+<div class="dialog-head"><h2 id="sounds-heading">Biblioteca de sons</h2><form method="dialog"><button aria-label="Fechar sons">×</button></form></div>
+<form id="upload-sound"><label>Nome do som<input id="sound-name" maxlength="80" required></label>
+<label>Arquivo WAV<input id="sound-file" type="file" accept=".wav,audio/wav,audio/x-wav" required></label>
+<p>WAV PCM de até 30 segundos e 4 MB. Os sons importados aparecem na ação <strong>Tocar som</strong>.</p>
+<button type="submit">Importar som</button></form>
+<p id="sound-status" role="status"></p>
+<ul id="sounds-list"></ul>
+</dialog>
+<dialog id="lighting-dialog" aria-labelledby="lighting-heading">
+<div class="dialog-head"><h2 id="lighting-heading">Iluminação da cena</h2><form method="dialog"><button aria-label="Fechar iluminação">×</button></form></div>
+<div class="lighting-controls">
+<label>Cor do céu<input id="light-sky" type="color"></label>
+<label>Luz ambiente<input id="light-ambient" type="range" min="0" max="4" step=".1"></label>
+<label>Cor do sol<input id="light-sunColor" type="color"></label>
+<label>Intensidade do sol<input id="light-sun" type="range" min="0" max="5" step=".1"></label>
+<label class="feature-check"><input id="light-fog" type="checkbox"> Névoa</label>
+<label>Distância de visibilidade<input id="light-visibility" type="number" min="10" max="150"></label>
+</div>
+<div class="lighting-presets"><button id="lighting-day" type="button">Dia</button><button id="lighting-night" type="button">Noite</button><button id="lighting-default" type="button">Restaurar padrão</button></div>
+</dialog>
+<dialog id="game-settings" aria-labelledby="game-settings-heading">
+<div class="dialog-head"><h2 id="game-settings-heading">Objetivos e HUD</h2><form method="dialog"><button aria-label="Fechar objetivos e HUD">×</button></form></div>
+<label>Categoria do jogo<select id="game-category"></select></label>
+<h3>Etapas do objetivo</h3>
+<p>Adicione as etapas na ordem do jogo. Na folha de eventos, use a ação <strong>Concluir etapa</strong>.</p>
+<ol id="objective-steps"></ol>
+<form id="add-objective"><label>Novo objetivo<input id="objective-title" required maxlength="90" placeholder="Encontre a chave"></label><button>Adicionar etapa</button></form>
+<h3>Mostrar durante o jogo</h3>
+<label class="feature-check"><input id="objectives-autostart" type="checkbox" checked> Iniciar missão automaticamente</label><div id="hud-options"></div>
+</dialog>
+<dialog id="rename-object-dialog" aria-labelledby="rename-object-heading">
+  <div class="dialog-head"><h2 id="rename-object-heading">Renomear peça</h2><form method="dialog"><button aria-label="Fechar renomear peça">×</button></form></div>
+  <form id="rename-object-form">
+    <label>Nome da peça<input id="rename-object-name" maxlength="60"></label>
+    <button type="submit" class="primary">Salvar nome</button>
+  </form>
+</dialog>
+<dialog id="scenes-dialog" aria-labelledby="scenes-heading">
+  <div class="dialog-head"><h2 id="scenes-heading">Cenas do projeto</h2><form method="dialog"><button aria-label="Fechar cenas">×</button></form></div>
+  <label>Cena em edição<select id="project-scenes"></select></label>
+  <label>Cena inicial do jogo<select id="project-start-scene"></select></label>
+  <label>Nome da cena<input id="project-scene-name" maxlength="60"></label>
+  <div class="project-scene-actions"><button id="new-scene" class="primary" type="button">Adicionar cena</button></div>
+</dialog>
+<dialog id="events-dialog" aria-labelledby="events-heading">
+  <div class="dialog-head"><h2 id="events-heading">Eventos da cena</h2><button id="close-events" type="button" aria-label="Fechar eventos">×</button></div>
+  <div class="event-toolbar">
+    <label>Onde executar<select id="event-zone" aria-label="Onde executar"></select></label>
+    <button id="add-event" type="button" class="primary">Adicionar evento</button>
+  </div>
+  <p id="event-empty" hidden>Adicione uma Zona de gatilho pelo catálogo para criar eventos.</p>
+  <div id="event-cards"></div>
+</dialog>
+<dialog id="avatar-dialog" aria-labelledby="avatar-heading">
+<form id="avatar-form">
+  <div class="dialog-head"><h2 id="avatar-heading">Criar personagem</h2><button type="button" id="close-avatar" aria-label="Fechar editor de personagem">×</button></div>
+  <div class="avatar-layout">
+    <div class="avatar-view">
+      <div id="avatar-preview" aria-label="Prévia 3D do personagem"></div>
+      <p>Arraste a prévia para ver outros ângulos.</p><div class="avatar-animations" role="group" aria-label="Prévia das animações"><button type="button" data-avatar-animation="walk">Andar</button><button type="button" data-avatar-animation="run">Correr</button><button type="button" data-avatar-animation="jump">Pular</button><button type="button" data-avatar-animation="crouch">Agachar</button><button type="button" data-avatar-animation="death">Morrer</button><button type="button" data-avatar-animation="punch">Soco</button><button type="button" data-avatar-animation="kick">Chute</button><button type="button" data-avatar-animation="shoot">Atirar</button></div>
+    </div>
+    <div class="avatar-fields">
+      <label><span id="avatar-hair-label">Cabelo</span><select name="hair" aria-labelledby="avatar-hair-label"><option value="none">Sem cabelo</option><option value="short">Curto</option><option value="curly">Cacheado</option><option value="long">Longo</option></select></label>
+      <input type="hidden" name="accessory" value="none"><fieldset class="avatar-proportions"><legend>Acessórios por slot</legend><div id="avatar-accessory-slots"></div><button type="button" id="open-accessory-editor">Modelar acessório</button></fieldset>
+      <fieldset class="avatar-proportions"><legend>Proporções do corpo</legend><div id="avatar-proportions"></div></fieldset>
+      <div class="avatar-colors">
+        <label>Tom de pele<input type="color" name="skin"></label>
+        <label>Cor do cabelo<input type="color" name="hairColor"></label>
+        <label>Camiseta<input type="color" name="shirt"></label>
+        <label>Calça<input type="color" name="pants"></label>
+        <label>Sapatos<input type="color" name="shoes"></label>
+      </div>
+    </div>
+  </div>
+  <fieldset class="avatar-proportions" id="save-character-section"><legend>Personagem do catálogo</legend><label>Nome no catálogo<input id="catalog-character-name" maxlength="60" placeholder="Ex.: Múmia da cripta"></label><button type="button" id="save-catalog-character">Salvar como personagem do catálogo</button><p id="catalog-character-status" role="status"></p></fieldset>
+  <div class="avatar-actions"><button type="button" id="reset-avatar">Restaurar padrão</button><button type="submit" class="primary">Salvar personagem</button></div>
+</form>
+</dialog>
+<dialog id="accessory-editor" aria-labelledby="accessory-title">
+<div class="dialog-head"><h2 id="accessory-title">Editor de acessórios</h2><button id="accessory-close" type="button" aria-label="Fechar editor de acessórios">×</button></div>
+<div class="accessory-workspace">
+  <aside class="accessory-library">
+    <label>Nome do acessório<input id="accessory-name" maxlength="60"></label>
+    <label>Slot<select id="accessory-slot"></select></label>
+    <label id="accessory-side-label">Lado<select id="accessory-side"><option value="both">Ambos, espelhados</option><option value="left">Esquerdo</option><option value="right">Direito</option></select></label>
+    <label>Modelos salvos neste navegador<select id="accessory-saved"></select></label>
+    <div class="accessory-buttons"><button type="button" id="accessory-load">Abrir</button><button type="button" id="accessory-new">Novo</button></div>
+    <h3>Adicionar forma</h3><div id="accessory-shapes" class="accessory-buttons"></div>
+  </aside>
+  <section class="accessory-stage">
+    <div class="accessory-buttons" id="accessory-tools"><button type="button" data-model-mode="translate" aria-pressed="true">Mover</button><button type="button" data-model-mode="rotate" aria-pressed="false">Girar</button><button type="button" data-model-mode="scale" aria-pressed="false">Escalar</button><label><input type="checkbox" id="accessory-snap"> Encaixe na grade</label><button type="button" id="accessory-frame">Enquadrar encaixe</button><button type="button" id="accessory-animate" aria-pressed="false">Animar prévia</button></div>
+    <div id="accessory-viewport" aria-label="Prévia 3D do acessório e ponto de encaixe"></div>
+    <p class="accessory-caption" id="accessory-anchor-caption"></p>
+  </section>
+  <aside class="accessory-properties">
+    <label>Peças do acessório<select id="accessory-parts" size="5" aria-label="Peças do acessório"></select></label>
+    <div class="accessory-buttons"><button type="button" id="accessory-copy">Duplicar</button><button type="button" id="accessory-delete">Excluir</button><button type="button" id="accessory-undo">Desfazer</button><button type="button" id="accessory-redo">Refazer</button></div>
+    <div id="accessory-part-settings" hidden>
+      <label>Cor da peça<input id="accessory-color" type="color"></label>
+      <div id="accessory-vectors"></div>
+    </div>
+    <details class="accessory-effects">
+      <summary>Luz e partículas</summary>
+      <label class="feature-check"><input id="accessory-light-enabled" type="checkbox"> Emitir luz</label>
+      <div id="accessory-light-settings" class="accessory-effect-fields" hidden>
+        <label class="feature-check"><input id="accessory-light-starts-off" type="checkbox"> Começar desligada</label>
+        <label>Tipo de luz<select id="accessory-light-type"></select></label>
+        <label id="accessory-light-reference">Direção segue a peça<select id="accessory-light-part"></select></label>
+        <p id="accessory-light-direction">O cone amarelo mostra o feixe. Gire a peça para mudar a direção.</p>
+      </div>
+      <label class="feature-check"><input id="accessory-particles-enabled" type="checkbox"> Emitir partículas</label>
+      <div id="accessory-particles-settings" class="accessory-effect-fields" hidden></div>
+      <fieldset id="accessory-effect-origin" hidden><legend>Posição dos efeitos</legend><div class="accessory-effect-position" id="accessory-effect-position"></div>
+        <p>O ponto rosa marca a origem da luz e das partículas.</p>
+      </fieldset>
+    </details>
+  </aside>
+</div>
+<footer class="accessory-footer"><p id="accessory-status" role="status"></p><div class="accessory-buttons"><button type="button" id="accessory-unequip">Retirar deste slot</button><button type="button" id="accessory-save">Salvar modelo</button><button type="button" class="primary" id="accessory-equip">Salvar e equipar</button></div></footer>
+</dialog>
+<dialog id="ai-dialog">
+  <div class="dialog-head"><h2 id="ai-title">Criar item com IA</h2><button type="button" id="close-ai" aria-label="Fechar">×</button></div>
+  <form id="ai-form">
+    <label for="prompt">Descreva o item</label>
+    <textarea id="prompt" required minlength="5" maxlength="480" placeholder="Um portal de pedra com cristais azuis na base"></textarea>
+    <button class="ai" id="generate">✦ Gerar prévia</button>
+  </form>
+  <p id="ai-status" role="status"></p>
+  <section id="generated-editor" aria-label="Editar modelo 3D" hidden>
+    <div class="generated-tools" role="group" aria-label="Modo do editor de modelo">
+      <button type="button" id="generated-model-mode" aria-pressed="true">Modelar</button>
+      <button type="button" id="generated-animation-mode" aria-pressed="false">Animar</button>
+    </div>
+    <label>Nome do modelo<input id="generated-name" maxlength="60" required></label>
+    <div class="generated-layout">
+      <div class="generated-stage">
+        <div class="generated-tools" role="group" aria-label="Transformar peça">
+          <button type="button" data-generated-mode="translate" aria-pressed="true">Mover</button>
+          <button type="button" data-generated-mode="rotate" aria-pressed="false">Girar</button>
+          <button type="button" data-generated-mode="scale" aria-pressed="false">Escalar</button>
+          <button type="button" id="generated-frame">Enquadrar</button>
+        </div>
+        <div id="preview" aria-label="Prévia 3D do modelo"></div>
+      </div>
+      <div class="generated-inspector">
+        <label>Peças do modelo<select id="generated-parts" size="5"></select></label>
+        <div class="generated-tools">
+          <button type="button" id="generated-duplicate">Duplicar</button><button type="button" id="generated-delete">Excluir peça</button>
+          <button type="button" id="generated-undo">Desfazer</button><button type="button" id="generated-redo">Refazer</button>
+        </div>
+        <div id="generated-geometry">
+        <div class="generated-add"><label>Nova forma<select id="generated-add-shape"></select></label><button type="button" id="generated-add">Adicionar peça</button></div>
+        <div class="generated-add"><label>Forma da peça<select id="generated-shape"></select></label><label>Cor<input type="color" id="generated-color"></label></div>
+        <label>Colisão<select id="generated-collision" aria-label="Colisão"><option value="none">Sem colisão</option><option value="bounds">Caixa inteira</option><option value="parts">Caixa por peça</option></select></label>
+        </div>
+        <div id="generated-fields"></div>
+      </div>
+    </div>
+    <section id="generated-timeline" aria-label="Timeline de animação" hidden>
+      <div class="generated-timeline-header">
+        <label>Animações<select id="generated-clips"></select></label>
+        <button type="button" id="generated-new-clip">Nova animação</button>
+      </div>
+      <div id="generated-clip-controls" hidden>
+        <div class="generated-timeline-header">
+          <label>Nome da animação<input id="generated-clip-name" maxlength="60"></label>
+          <label>Duração (s)<input id="generated-duration" type="number" min="0.1" max="60" step="0.05"></label>
+          <label class="feature-check"><input id="generated-loop" type="checkbox"> Repetir</label>
+          <label class="feature-check"><input id="generated-autoplay" type="checkbox"> Reproduzir automaticamente no jogo</label>
+          <button type="button" id="generated-delete-clip" class="danger">Excluir animação</button>
+        </div>
+        <div class="generated-timeline-header">
+          <button type="button" id="generated-play-clip">Reproduzir</button>
+          <label>Tempo (s)<input id="generated-time" type="number" min="0" step="0.05"></label>
+          <button type="button" id="generated-set-key" class="primary">Gravar quadro</button>
+          <button type="button" id="generated-delete-key">Remover quadro</button>
+        </div>
+        <label class="generated-scrubber">Linha do tempo<input id="generated-scrubber" type="range" min="0" step="50"></label>
+        <div id="generated-track" aria-hidden="true"></div>
+        <div id="generated-keys" class="generated-tools" aria-label="Quadros-chave da seleção"></div>
+        <p id="generated-timeline-status" role="status"></p>
+      </div>
+    </section>
+  </section>
+  <div class="actions"><button type="button" id="save-copy-item" hidden>Salvar como novo item</button><button type="button" id="save-item" class="primary" disabled>Salvar no catálogo</button></div>
+</dialog>
+<dialog id="dialogue-editor" aria-labelledby="dialogue-editor-heading">
+  <div class="dialog-head"><h2 id="dialogue-editor-heading">Editar diálogo</h2><button type="button" id="dialogue-editor-close" aria-label="Fechar editor de diálogo">×</button></div>
+  <label>Nome do interlocutor<input id="dialogue-name" maxlength="60"></label>
+  <label>Fala selecionada<select id="dialogue-lines"></select></label>
+  <label class="feature-check"><input type="checkbox" id="dialogue-first"> Usar como fala inicial</label>
+  <div class="dialogue-actions"><button type="button" id="dialogue-add-line">Adicionar fala</button><button type="button" id="dialogue-delete-line">Remover fala</button></div>
+  <div id="dialogue-editor-body"></div><p id="dialogue-editor-status" role="status"></p>
+  <div class="actions"><button type="button" id="dialogue-editor-remove" hidden>Excluir diálogo</button><button type="button" id="dialogue-editor-save" class="primary">Salvar diálogo</button></div>
+</dialog>
+<dialog id="dialogue-player" aria-labelledby="dialogue-player-title">
+  <div class="dialog-head"><h2 id="dialogue-player-title"></h2><button type="button" id="dialogue-player-close" aria-label="Encerrar conversa">×</button></div>
+  <p id="dialogue-player-text"></p><div id="dialogue-replies"></div>
+</dialog>
+<dialog id="inventory-dialog" aria-labelledby="inventory-heading">
+  <div class="dialog-head"><h2 id="inventory-heading">Inventário</h2><button type="button" id="close-inventory" aria-label="Fechar inventário">×</button></div>
+  <p id="inventory-empty" hidden>Nenhum item coletado.</p>
+  <label>Itens<select id="inventory-items" size="6" aria-label="Itens"></select></label>
+  <p id="inventory-recipient"></p>
+  <div class="inventory-actions">
+    <button type="button" id="inventory-equip">Equipar</button><button type="button" id="inventory-unequip">Desequipar</button>
+    <button type="button" id="inventory-use">Usar</button><button type="button" id="inventory-drop">Largar</button>
+    <button type="button" id="inventory-deliver">Entregar</button>
+  </div>
+  <p id="inventory-action-status" role="status"></p>
+</dialog>
+<dialog id="share-dialog"><div class="dialog-head"><h2>Jogo publicado</h2><button id="close-share" aria-label="Fechar">×</button></div><label for="share-url">Link para jogar</label><input id="share-url" readonly><button id="copy" class="primary">Copiar link</button></dialog>
+<script type="module">
+document.getElementById('open-main-menu').onclick = () => document.getElementById('main-menu').showModal();
+const query = new URLSearchParams(location.search);
+const home = !['jogo','projeto','editar','rascunho','contaProjeto','colaboracao','exemplo','novo'].some(key=>query.has(key));
+if (home) {
+  document.body.classList.add('start-page');
+  const learning = query.has('aprender');
+  const explore = query.has('explorar');
+  const nav = document.getElementById('home-nav');
+  nav.hidden = false;
+  if (!explore) nav.querySelector(learning ? 'a[href="/?aprender=1"]' : 'a[href="/"]').setAttribute('aria-current','page');
+  document.getElementById(explore ? 'explore-view' : learning ? 'learning-view' : 'landing-view').hidden = false;
+  document.getElementById('start-screen').hidden = false;
+  if (explore) document.title = 'Explorar jogos · Mundo Lab';
+  else if (learning) document.title = 'Aprender · Mundo Lab';
+}
+import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(error=>{
+  console.error('Falha ao iniciar o Mundo Lab',error);
+  const status = document.getElementById('status');
+  status.textContent = 'Não foi possível iniciar o editor 3D. ';
+  const retry = document.createElement('a');
+  retry.href = location.href;
+  retry.textContent = 'Tentar novamente';
+  status.append(retry);
+});
+</script>
+</body></html>

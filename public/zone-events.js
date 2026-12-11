@@ -1,0 +1,145 @@
+import * as T from 'three';
+import {defaultVision} from './vision.js';
+import { effectSwitches } from './effect-switches.js';
+
+const zoneBounds = new T.Box3(new T.Vector3(-2,0,-2),new T.Vector3(2,2,2));
+const localPoint = new T.Vector3();
+
+export function activationSpec(object) {
+  if (object.activation) return object.activation;
+  if (object.behavior==='monster-spawn') return {channel:object.encounter?.channel ?? 'principal'};
+  const pursuit = object.components?.pursue ?? object.features?.pursue;
+  return pursuit?.hideUntilTriggered ? {channel:pursuit.channel ?? 'principal'} : null;
+}
+
+export function zoneRules(object,defaults) {
+  if (object.eventRules) return object.eventRules;
+  if (object.behavior!=='trigger') return [];
+  const {event,chance,interval,action,channel,execution} = {...defaults,...object.encounter};
+  return [{event,chance,interval,actions:[{action:action==='disable' ? 'disable' : 'enable',channel,execution}]}];
+}
+
+const isVariableAction = action=>action.action==='setVariable' || action.action==='addVariable';
+const compare = {eq:(a,b)=>a===b,gte:(a,b)=>a>=b,lte:(a,b)=>a<=b};
+
+export function runZoneEvents({zones,position,health,states,variables,isTouching,clock,rulesFor,channelTargets,setEnabled,effect,diagnose,items,distanceTo,canSee}) {
+  for (const mesh of zones) {
+    const object = mesh.userData.object;
+    const touching = object.behavior==='trigger'
+      ? zoneBounds.containsPoint(mesh.worldToLocal(localPoint.copy(position)))
+      : isTouching(mesh);
+    for (const [index,rule] of rulesFor(object).entries()) {
+      if (!['enter','exit','while','near','seePlayer'].includes(rule.event)) continue;
+      const nearby = rule.event==='near';
+      const inside = rule.event==='seePlayer' ? Boolean(canSee?.(mesh,{range:rule.distance ?? defaultVision.range,angle:rule.visionAngle ?? defaultVision.angle}))
+        : nearby ? (distanceTo?.(mesh) ?? Infinity)<=(rule.distance ?? 1.4) : touching;
+      const key = object.id+':'+index;
+      let state = states.get(key);
+      if (!state) {
+        state = {inside:false,nextAttempt:0};
+        states.set(key,state);
+      }
+      const entered = inside && !state.inside;
+      const exited = !inside && state.inside;
+      state.inside = inside;
+      const fires = rule.event==='exit' ? exited : (rule.event==='while' || nearby) ? inside : entered;
+      if (!fires || clock<state.nextAttempt) continue;
+      const report = diagnose && (result=>diagnose(object,index,result));
+      if (health>(rule.maxHealth ?? 100)) { report?.('Vida acima do limite'); continue; }
+      if (tryActions(rule,{variables,channelTargets,setEnabled,effect,report,items})) {
+        state.nextAttempt = clock+((rule.event==='while' || nearby) ? rule.interval : 0);
+      }
+    }
+  }
+}
+
+const isDoorAction = action=>action.action==='openDoor' || action.action==='closeDoor';
+
+const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['changeScene','alertPursuer','showMessage','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
+
+function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
+  const item = rule.itemCondition;
+  if (item && (items?.get(item.item) ?? 0)<item.amount) {
+    report?.('Item necessário no inventário');
+    return false;
+  }
+  const condition = rule.variableCondition;
+  if (condition && !compare[condition.comparison](variables.get(condition.name) ?? 0,condition.value)) {
+    report?.('Condição de variável não atendida');
+    return false;
+  }
+  if (!rule.actions.some(action=>isVariableAction(action) || (isDoorAction(action) && setDoor) ||
+      (isEffect(action) && effect) || channelTargets(action.channel,action.action!=='disable').length)) {
+    report?.('Sem ações aplicáveis ou alvos disponíveis');
+    return false;
+  }
+  if (Math.random()*100>=rule.chance) { report?.('Sorteio não passou'); return true; }
+  let applied = false;
+  for (const action of rule.actions) {
+    if (isEffect(action)) { applied = (effect?.(action)!==false && Boolean(effect)) || applied; continue; }
+    if (isDoorAction(action)) {
+      if (setDoor) { setDoor(action.action==='openDoor'); applied = true; }
+      continue;
+    }
+    if (isVariableAction(action)) {
+      const next = action.action==='addVariable' ? (variables.get(action.name) ?? 0)+action.value : action.value;
+      variables.set(action.name,Math.max(-1000000,Math.min(1000000,next)));
+      applied = true;
+      continue;
+    }
+    const enabled = action.action!=='disable';
+    const targets = channelTargets(action.channel,enabled);
+    if (!targets.length) continue;
+    applied = true;
+    if (action.execution==='all') {
+      for (const target of targets) setEnabled(target,enabled);
+    } else {
+      setEnabled(targets[Math.floor(Math.random()*targets.length)],enabled);
+    }
+  }
+  report?.(applied ? 'Executado' : 'Sem ações aplicáveis ou alvos disponíveis');
+  return applied;
+}
+
+export function runSceneEvents({rules,clock,states,variables,channelTargets,setEnabled,effect,diagnose}) {
+  for (const [index,rule] of rules.entries()) {
+    const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
+    if (clock<next) continue;
+    states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);
+    tryActions(rule,{variables,channelTargets,setEnabled,effect,report:diagnose && (result=>diagnose(null,index,result))});
+  }
+}
+export function matchingDeliveryRule(rules,inventoryItem,items,variables,health) {
+  return rules.some(rule=>rule.event==='inventoryDeliver' &&
+    (!rule.inventoryItem || rule.inventoryItem===inventoryItem) && health<=(rule.maxHealth ?? 100) &&
+    (!rule.itemCondition || (items.get(rule.itemCondition.item) ?? 0)>=rule.itemCondition.amount) &&
+    (!rule.variableCondition || compare[rule.variableCondition.comparison](
+      variables.get(rule.variableCondition.name) ?? 0,rule.variableCondition.value)));
+}
+export const movementEvents=['walking','jumping','running'];
+
+export function runMovementEvents(event,state,clock,options) {
+  if(state.event!==event){
+    state.event=event;
+    state.next.clear();
+  }
+  if(!event)return;
+  runPlayerEvent({...options,event,shouldRun:(rule,index)=>{
+    if(clock<(state.next.get(index) ?? -Infinity))return false;
+    state.next.set(index,clock+rule.interval);
+    return true;
+  }});
+}
+
+export function runPlayerEvent({event,pathPoint,inventoryItem,dialogueReply,inputKey,rules,health,variables,channelTargets,setEnabled,setDoor,effect,report,items,shouldRun}) {
+  for (const [index,rule] of rules.entries()) {
+    if (rule.event!==event || (event==='pathArrival' && rule.pathPoint && rule.pathPoint!==pathPoint) ||
+        (event.startsWith('inventory') && rule.inventoryItem && rule.inventoryItem!==inventoryItem) ||
+        (event==='keyPressed' && (rule.inputKey ?? 'q')!==inputKey) ||
+        (event==='dialogueChoice' && rule.dialogueReply && rule.dialogueReply!==dialogueReply)) continue;
+    if (shouldRun && !shouldRun(rule,index)) continue;
+    const reportRule = report && (result=>report(index,result));
+    if (health>(rule.maxHealth ?? 100)) { reportRule?.('Vida acima do limite'); continue; }
+    tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,items,report:reportRule});
+  }
+}

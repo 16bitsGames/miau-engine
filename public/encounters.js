@@ -1,0 +1,93 @@
+import { runZoneEvents, runSceneEvents, runPlayerEvent, runMovementEvents } from './zone-events.js';
+import {defaultVision} from './vision.js';
+import {createPatrol,advancePatrol,returnToPatrol,patrolMemory} from './patrol.js';
+import { advancePursuit } from './pursuit.js';
+
+export const isEncounterMarker = object=>object.behavior==='trigger' || object.behavior==='monster-spawn';
+
+export function createEncounters({
+  player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
+  activateChaser,solidBounds,openDoors,playerFeet
+}) {
+  const zoneState = new Map(), sceneState = new Map(), variables = new Map();
+  const actors = new Map(),pendingAlerts=new Set();
+  const movementState={event:undefined,next:new Map()};
+  let clock = 0;
+
+  function reset() {
+    for (const actor of actors.values()) actor.release();
+    actors.clear();
+    pendingAlerts.clear();
+    zoneState.clear();
+    sceneState.clear();
+    variables.clear();
+    clock = 0;
+    movementState.event=undefined;
+    movementState.next.clear();
+  }
+
+  function update(dt,elapsed=dt,movement) {
+    clock += elapsed;
+    runSceneEvents({rules:sceneRules(),states:sceneState,variables,clock,channelTargets,setEnabled,effect,diagnose});
+    runZoneEvents({zones:triggerZones(),position:player.position,health:playerHealth(),
+      states:zoneState,variables,clock,rulesFor,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items:items()});
+    runMovementEvents(movement,movementState,clock,{
+      rules:playerRules(),health:playerHealth(),variables,channelTargets,setEnabled,effect,items:items(),
+      report:(index,result)=>diagnose('Jogador',index,result)
+    });
+    const chasers = enabledChasers();
+    const liveIds = new Set(chasers.map(object=>object.id));
+    for (const [id,actor] of actors) {
+      if (liveIds.has(id)) continue;
+      actor.release();
+      actors.delete(id);
+    }
+    for (const object of chasers) {
+      if (actors.has(object.id)) continue;
+      const view = activateChaser(object);
+      const patrol=createPatrol(object);
+      actors.set(object.id,{
+        ...view,object,patrol,floor:object.y,speed:chaseSpeed(object),vision:chaseVision(object) ?? (patrol ? defaultVision : undefined),spotted:pendingAlerts.delete(object.id),path:[],index:0,repath:0,stride:0
+      });
+    }
+    const target = {position:player.position,feet:playerFeet()};
+    for(const actor of actors.values()){
+      const patrol=actor.patrol;
+      const sees=actor.vision && canSee(actor.mesh,actor.vision);
+      if(sees && !actor.spotted)wake(actor);
+      if(patrol && actor.spotted){
+        patrol.lost=sees ? 0 : patrol.lost+dt;
+        if(patrol.lost>=patrolMemory){
+          actor.spotted=false;
+          returnToPatrol(actor,solidBounds);
+        }
+      }
+      if(patrol && !actor.spotted){
+        advancePatrol(actor,dt,solidBounds,openDoors,point=>objectEvent('pathArrival',actor.object,undefined,point));
+      }else if((!actor.vision || actor.spotted) && !advancePursuit(actor,dt,target,solidBounds,openDoors))actor.idle();
+    }
+  }
+
+  function playerEvent(event,inventoryItem,inputKey) {
+    runPlayerEvent({event,inventoryItem,inputKey,rules:playerRules(),health:playerHealth(),variables,channelTargets,setEnabled,effect,items:items(),report:(index,result)=>diagnose('Jogador',index,result)});
+  }
+  function objectEvent(event,object,setDoor,pathPoint,inventoryItem,inventoryBefore,dialogueReply,inputKey) {
+    runPlayerEvent({event,pathPoint,inventoryItem,dialogueReply,inputKey,rules:rulesFor(object),health:playerHealth(),
+      variables,channelTargets,setEnabled,setDoor,effect,items:inventoryBefore ?? items(),report:(index,result)=>diagnose(object,index,result)});
+  }
+  function wake(actor){
+    actor.spotted=true;
+    actor.repath=0;
+    if(actor.patrol){
+      actor.patrol.lost=0;
+      actor.patrol.returnTo=null;
+    }
+  }
+  function alert(id){
+    const actor=actors.get(id);
+    if(actor)wake(actor);
+    else pendingAlerts.add(id);
+  }
+
+  return {update,reset,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
+}

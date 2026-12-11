@@ -1,0 +1,4391 @@
+import * as T from 'three';
+import { geometries, makeItem } from './item-mesh.js';
+import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
+import {createParticles,defaultParticles,particlePresets} from './particles.js';
+import { modelCollisionBoxes } from './model-collision.js';
+import { createModelPlayback, modelClipKey } from './model-animation.js';
+import { setupGeneratedEditor } from './generated-editor.js';
+import {accessoryLights} from './accessory-blueprint.js';
+import {createSpotlightGuide} from './spotlight-guide.js';
+import {defaultPointLight} from './light-settings.js';
+import {updateAccessoryEffects} from './accessory-effects.js';
+import { setupAccessoryEditor } from './accessory-editor.js';
+import { normalizeAccessories } from './accessory-blueprint.js';
+import { terrainEditor } from './terrain-editor.js';
+import { terrainHeight } from './terrain.js';
+import { createSeatEditor } from './seat-editor.js';
+import { freeSeat,objectSeats,seatPosition } from './seats.js';
+import { createPathEditor } from './path-editor.js';
+import { compilePath,pathArrivals,pathPosition } from './motion-path.js';
+import { defaultWater,waterCurrent } from './water.js';
+import { createRaceSession } from './race-session.js';
+import { renderRace } from './race-ui.js';
+import { defaultVehicle,defaultRaceGate,raceRoute } from './vehicle-components.js';
+import { accessorySlots } from './accessory-slots.js';
+import { proportions } from './avatar-proportions.js';
+import { defaultPlayerSettings,defaultObjectHealth,damageObject,damageObjectByAmount } from './object-health.js';
+import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './punch-hit.js';
+import { createShotVisuals } from './shot-visuals.js';
+import { resolveWeaponShot,blastTargets,shotTravelSeconds } from './shot-target.js';
+import { weapons,weaponById,refreshWeapon,spendShot,normalizeWeaponScene } from './weapons.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { defaults as defaultAppearance, readAppearance, saveAppearance, normalizeAppearance, makeAvatar, poseAvatar, locomotionPose, actionPose, characterAnimationPose, setAvatarWeapon, disposeAvatar, standingHalfHeight, crouchingHalfHeight, deathDuration } from './avatar.js';
+
+import { setupDialogueEditor,setupDialoguePlayer } from './dialogue-ui.js';
+import { dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed } from './dialogue.js';
+import { setupInventoryUI } from './inventory-ui.js';
+import { dropInRange,inventoryAction,inventoryEventByAction,inventoryReach,maxInventoryDrops } from './inventory-interactions.js';
+import { createPlayerProgress, updatePlayerProgress } from './player-progress.js';
+import {defaultVision,seesPlayer} from './vision.js';
+import { createEncounters, isEncounterMarker } from './encounters.js';
+import { setupSoundLibrary } from './sound-library.js';
+import { setupEventSheet } from './event-sheet.js';
+import { connectRoom } from './multiplayer.js';
+import { activationSpec, zoneRules, matchingDeliveryRule } from './zone-events.js';
+import { defaultCategory,fillCategorySelect } from './game-categories.js';
+import { readDraft, setupProjectDialogs } from './projects.js';
+import { setupModerationUI } from './moderation-ui.js';
+import { setupAccountUI } from './account-ui.js';
+
+const $ = id => document.getElementById(id);
+const status = message => { $('status').textContent = message; };
+async function api(path, body,{method='POST',headers={}}={}) {
+  let response;
+  try {
+    response = await fetch('/api/'+path, body === undefined ? {signal:AbortSignal.timeout(10000)} : {
+      method,headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(body)
+    });
+  } catch (error) {
+    if (error.name==='TimeoutError') throw new Error('O servidor demorou para responder. Recarregue a página para tentar de novo.');
+    throw error;
+  }
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+function setup(container) {
+  const scene = new T.Scene();
+  scene.background = new T.Color('#313c58');
+  const ambient = new T.HemisphereLight('#f8efff','#a9aec4',2.5);
+  scene.add(ambient);
+  const sun = new T.DirectionalLight('#fff0cc',2.2);
+  sun.position.set(4,11,7);
+  scene.add(sun);
+  const camera = new T.PerspectiveCamera(48,1,.1,250);
+  const renderer = new T.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  container.append(renderer.domElement);
+  function resize() {
+    if (!container.clientWidth || !container.clientHeight) return;
+    camera.aspect = container.clientWidth/container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth,container.clientHeight,false);
+  }
+  new ResizeObserver(resize).observe(container);
+  resize();
+  return {scene,camera,renderer,resize,ambient,sun};
+}
+function makeCharacterPiece(appearance=defaultAppearance) {
+  const group = new T.Group();
+  const model = makeAvatar(appearance);
+  poseAvatar(model,{lift:standingHalfHeight});
+  group.add(model);
+  group.userData.characterModel = model;
+  return group;
+}
+const modelTemplates = new Map();
+function loadModel(item) {
+  if (!modelTemplates.has(item.id)) {
+    const template = fetch('/api/models/'+encodeURIComponent(item.id)).then(response=>{
+      if (!response.ok) throw new Error('Modelo indisponível.');
+      return response.text();
+    }).then(text=>{
+      const model = new OBJLoader().parse(text);
+      const material = new T.MeshStandardMaterial({color:item.color,roughness:.65});
+      const materials = new Set();
+      model.traverse(child=>{
+        if (!child.isMesh) return;
+        for (const previous of Array.isArray(child.material) ? child.material : [child.material]) materials.add(previous);
+        child.geometry.clearGroups();
+        child.material = material;
+      });
+      for (const previous of materials) previous.dispose();
+      model.scale.setScalar(item.model.scale);
+      model.position.fromArray(item.model.pivot).multiplyScalar(-item.model.scale);
+      return model;
+    }).catch(error=>{
+      modelTemplates.delete(item.id);
+      throw error;
+    });
+    modelTemplates.set(item.id,template);
+  }
+  return modelTemplates.get(item.id);
+}
+const pointLights = new Map();
+const modelPlayback=createModelPlayback();
+function disposeItem(group) {
+  modelPlayback.stop(group);
+  particles.remove(group);
+  removeObjectLight(group);
+  if (group.userData.characterModel) disposeAvatar(group.userData.characterModel);
+  group.removeFromParent();
+  if (!group.userData.loadedModel) for (const child of group.children) child.material.dispose();
+}
+const {scene,camera,renderer,ambient,sun} = setup($('viewport'));
+const particles=createParticles(scene);
+const sceneSpotlightGuide=createSpotlightGuide();
+scene.add(sceneSpotlightGuide.guide);
+const shotVisuals = createShotVisuals(scene);
+const fist = new T.Mesh(geometries.box,new T.MeshStandardMaterial({roughness:.8,depthTest:false}));
+fist.scale.set(.105,.11,.14);
+fist.rotation.z = -.2;
+fist.renderOrder = 30;
+fist.visible = false;
+camera.add(fist);
+scene.add(camera);
+const defaultLighting = {sky:'#313c58',ambient:2.5,sun:2.2,sunColor:'#fff0cc',fog:true,visibility:110};
+const defaultFlashlight = {color:'#f6f0d9',intensity:95,range:18,angle:44,startsOn:false};
+const flashlightDirection=new T.Vector3(),lightDirection=new T.Vector3();
+let flashlight,flashlightOn=false,wearableFlashlightOn;
+let accessoryLightOverrides=new Map();
+const controls = new OrbitControls(camera,renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI*.48;
+controls.maxDistance = 90;
+controls.minDistance = .75;
+camera.position.set(12,12,16);
+controls.target.set(0,0,-2);
+controls.update();
+const ground = new T.Mesh(new T.PlaneGeometry(160,160),new T.MeshStandardMaterial({color:'#26324a'}));
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -.015;
+scene.add(ground);
+let terrain = null;
+const grid = new T.GridHelper(160,160,'#63779a','#405374');
+scene.add(grid);
+const avatar = new T.Group();
+let appearance = readAppearance();
+let avatarModel = makeAvatar(appearance);
+let shotTime = -Infinity, playerPunchTime = -Infinity, playerPunchTimer;
+const idlePose = {stride:0,crouch:0,airborne:false,rise:0,death:0,halfHeight:standingHalfHeight,lift:0,lean:0};
+let playerPose = idlePose;
+let strideDistance = 0, jumpsUsed=0, jumping=false;
+let halfHeight = standingHalfHeight, crouchPose = 0, deathTime = null, jumpRequested = false;
+avatar.add(avatarModel);
+avatar.visible = false;
+scene.add(avatar);
+const bounds = new T.Box3();
+const outline = new T.Box3Helper(bounds,0xc5b8ff);
+outline.visible = false;
+scene.add(outline);
+const transform = new TransformControls(camera);
+transform.showXY = transform.showXZ = transform.showYZ = transform.showE = transform.showXYZE = false;
+transform.minX = transform.minZ = -80;
+transform.maxX = transform.maxZ = 80;
+transform.minY = 0;
+transform.maxY = 40;
+scene.add(transform.getHelper());
+const groupPivot = new T.Object3D();
+scene.add(groupPivot);
+const pageQuery = new URLSearchParams(location.search);
+const shared = pageQuery.get('jogo');
+let roomId = pageQuery.get('sala');
+let multiplayer, multiplayerWorld, roomActors = [];
+let roomRespawns = 0, awaitingRoomRespawn = false;
+let checkpoint = null;
+const remoteChasers = new Map();
+const editId = pageQuery.get('editar');
+let draftId = pageQuery.get('rascunho');
+let accountDraftId = pageQuery.get('contaProjeto');
+const collaborationId = pageQuery.get('colaboracao');
+const collaborationPath = collaborationId && 'account/shared-drafts/'+encodeURIComponent(pageQuery.get('dono') ?? '')+'/'+encodeURIComponent(collaborationId);
+let draftRevision, viewingDraft = false;
+let account;
+let publication;
+let savedScene;
+const catalog = new Map();
+const meshes = new Map();
+const objects = [];
+let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
+function applyLighting(game=false) {
+  const setting = {...defaultLighting,...lighting};
+  scene.background.set(setting.sky);
+  ambient.intensity = game ? setting.ambient : Math.max(setting.ambient,1.6);
+  sun.intensity = game ? setting.sun : Math.max(setting.sun,1);
+  sun.color.set(setting.sunColor);
+  scene.fog = game && setting.fog ? new T.Fog(setting.sky,setting.visibility*.382,setting.visibility) : null;
+}
+applyLighting();
+const playerSource = {id:'player',behavior:'player'};
+const expandedGroups = new Set();
+let gridSnap = true;
+let undoHistory=[],redoHistory=[];
+const sceneHistories=new Map();
+const projectScenes=new Map([['initial',{name:'Cena inicial',data:null}]]);
+let activeSceneId='initial',editorSceneId='initial',startSceneId='initial',pendingScene,sceneEntry;
+const historyLimit = 80;
+let selection = [];
+let playing=false, won=false, velocity=0, grounded=true;
+let playerSettings = defaultPlayerSettings;
+const objectHealthStates = new Map();
+const defaultTouchDamage = {amount:25,interval:1};
+const defaultTouchHeal = {amount:25,consume:true};
+let health = defaultPlayerSettings.health, damageClock = 0;
+const damageCooldowns = new Map(), activeLegacyChasers = new Map();
+const activeChaserIds = new Set(), disabledObjectIds = new Set();
+const healingContacts = new Set(), consumedHealing = new Set();
+let loading=false,saving=false;
+const keys = new Set();
+const collected = new Set();
+let disabledEffects=initialDisabledEffects([]);
+let playerProgress = createPlayerProgress();
+const rotationFields = {x:'rotationX',y:'rotation',z:'rotationZ'};
+const scaleFields = {x:'scale',y:'scaleY',z:'scaleZ'};
+const axes = ['x','y','z'];
+const positionMin = new T.Vector3(-80,-8,-80);
+const positionMax = new T.Vector3(80,40,80);
+const transformModes = ['translate','rotate','scale'];
+const encounterFields = ['channel','event','action','execution','chance','interval'];
+const fields = ['x','y','z',...Object.values(rotationFields),...Object.values(scaleFields),'behavior'];
+const hints = {
+  translate:'Arraste as setas X, Y e Z para mover por eixo · Arraste o fundo para orbitar',
+  rotate:'Arraste um círculo para girar por eixo · Arraste o fundo para orbitar',
+  scale:'Arraste uma alça para redimensionar por eixo · Arraste o fundo para orbitar',
+  play:'Arraste para girar a câmera · Rodinha para aproximar ou afastar · WASD ou setas para mover · Shift para correr · Espaço para pular · C para agachar · R para reiniciar'
+};
+
+const catalogCategories={
+  primitives:'Primitivas',construction:'Construção',vehicles:'Veículos',environment:'Ambiente',
+  gameplay:'Objetos de jogo',props:'Decoração'
+};
+const catalogPreview=$('catalog-preview');
+let previewStage,previewMesh,previewRequest=0,selectedAssetId;
+const expandedCatalog=new Set(['primitives','construction']);
+function categoryFor(item){
+  if(item.category==='primitives')return 'primitives';
+  if(item.modular || item.id==='platform' || ['quarantine-road','quarantine-building','quarantine-house'].includes(item.id))return 'construction';
+  if(['utility-van','ferry-deck'].includes(item.id))return 'vehicles';
+  if(['water-surface','tree','lava'].includes(item.id))return 'environment';
+  if(['spawn','finish','gem','empty','trigger-zone'].includes(item.id))return 'gameplay';
+  return 'props';
+}
+function hideCatalogPreview(){
+  previewRequest++;
+  catalogPreview.hidden=true;
+  if(previewMesh)disposeItem(previewMesh);
+  previewMesh=undefined;
+}
+async function showCatalogPreview(item,button){
+  hideCatalogPreview();
+  const request=previewRequest;
+  const bounds=button.getBoundingClientRect();
+  catalogPreview.hidden=false;
+  $('catalog-preview-name').textContent=item.name;
+  catalogPreview.style.left=Math.max(8,Math.min(bounds.right+12,innerWidth-catalogPreview.offsetWidth-8))+'px';
+  catalogPreview.style.top=Math.max(8,Math.min(bounds.top,innerHeight-catalogPreview.offsetHeight-8))+'px';
+  try{
+    previewStage ??= setup($('catalog-preview-canvas'));
+    const {scene,camera,renderer,resize}=previewStage;
+    resize();
+    renderer.clear();
+    let model;
+    if(item.model)model=await loadModel(item);
+    if(request!==previewRequest)return;
+    if(model){
+      previewMesh=new T.Group();
+      previewMesh.userData.loadedModel=true;
+      previewMesh.add(model.clone(true));
+    }else previewMesh=item.prefab==='character' ? makeCharacterPiece(item.appearance) : makeItem(item.parts);
+    scene.add(previewMesh);
+    const box=new T.Box3().setFromObject(previewMesh,true);
+    const sphere=box.getBoundingSphere(new T.Sphere());
+    const radius=Math.max(.15,sphere.radius);
+    camera.position.copy(sphere.center).add(new T.Vector3(1,.75,1.35).normalize().multiplyScalar(radius*3.3));
+    camera.lookAt(sphere.center);
+    renderer.render(scene,camera);
+  }catch{
+    if(request===previewRequest)hideCatalogPreview();
+  }
+}
+function bindCatalogCategory(details,key,searching){
+  details.open=searching || expandedCatalog.has(key);
+  details.querySelector('summary').onclick=()=>{
+    if(details.open)expandedCatalog.delete(key);
+    else expandedCatalog.add(key);
+  };
+}
+function renderCatalog() {
+  const query = $('search').value.trim().toLocaleLowerCase('pt-BR');
+  hideCatalogPreview();
+  const base=$('catalog');
+  base.replaceChildren();
+  const categories=new Map();
+  for(const [id,title] of Object.entries(catalogCategories)){
+    const section=document.createElement('details'),summary=document.createElement('summary'),items=document.createElement('div');
+    section.className='catalog-category';
+    summary.textContent=title;
+    items.className='catalog-category-items';
+    section.append(summary,items);
+    bindCatalogCategory(section,id,Boolean(query));
+    categories.set(id,{section,items});
+  }
+  for(const id of ['character-library','custom-library'])bindCatalogCategory($(id),id,Boolean(query));
+  const characters = $('character-catalog'),custom=$('custom-catalog'),archived=$('archived-catalog');
+  characters.replaceChildren();
+  custom.replaceChildren();
+  archived.replaceChildren();
+  for (const item of catalog.values()) {
+    if (item.legacy || !item.name.toLocaleLowerCase('pt-BR').includes(query)) continue;
+    const customItem=['ia','imported'].includes(item.source);
+    if(item.archived){
+      if(customItem && item.canArchive){
+        const row=document.createElement('div'), name=document.createElement('span');
+        row.className='catalog-model-row';
+        name.textContent=item.name;
+        row.append(name,catalogArchiveButton(item));
+        archived.append(row);
+      }
+      continue;
+    }
+    const button = document.createElement('button');
+    button.className = 'row';
+    const swatch = document.createElement('i');
+    swatch.className = 'swatch';
+    swatch.style.background = item.color ?? item.parts[0].color;
+    const name = document.createElement('span');
+    name.textContent = item.name;
+    button.append(swatch,name);
+    button.setAttribute('aria-pressed',String(selectedAssetId===item.id));
+    button.onclick=()=>{
+      selectedAssetId=item.id;
+      document.querySelector('.library .row[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+      button.setAttribute('aria-pressed','true');
+    };
+    button.onpointerenter=()=>showCatalogPreview(item,button);
+    button.onpointerleave=hideCatalogPreview;
+    button.onfocus=()=>showCatalogPreview(item,button);
+    button.onblur=hideCatalogPreview;
+    button.draggable = true;
+    button.addEventListener('dragstart',event=>{
+      hideCatalogPreview();
+      event.dataTransfer.setData(catalogDragType,item.id);
+      event.dataTransfer.effectAllowed = 'copy';
+    });
+    if(customItem){
+      const row=document.createElement('div'),actions=document.createElement('div');
+      row.className='catalog-model-row';
+      actions.className='catalog-model-actions';
+      if(item.source==='ia'){
+        const edit=document.createElement('button');
+        edit.type='button';
+        edit.className='catalog-model-edit';
+        edit.textContent='Editar';
+        edit.setAttribute('aria-label','Editar modelo '+item.name);
+        edit.onclick=()=>openGeneratedCopy(item);
+        actions.append(edit);
+      }
+      if(item.canArchive)actions.append(catalogArchiveButton(item));
+      row.append(button,actions);
+      custom.append(row);
+    }else (item.prefab==='character' ? characters : categories.get(categoryFor(item)).items).append(button);
+  }
+  for(const {section,items} of categories.values())if(items.children.length)base.append(section);
+  $('character-library').hidden = !characters.children.length;
+  $('custom-library').hidden = !custom.children.length && !archived.children.length;
+  $('archived-library').hidden = !archived.children.length;
+}
+function catalogArchiveButton(item){
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='catalog-model-edit'+(item.archived?'':' catalog-model-remove');
+  button.textContent=item.archived?'Restaurar':'Excluir';
+  button.setAttribute('aria-label',(item.archived?'Restaurar ':'Excluir do catálogo ')+item.name);
+  button.onclick=async()=>{
+    button.disabled=true;
+    try{
+      const updated=await api('catalog/'+encodeURIComponent(item.id),{archived:!item.archived},{method:'PATCH'});
+      catalog.set(updated.id,updated);
+      renderCatalog();
+      status(item.archived ? item.name+' voltou ao catálogo.' : item.name+' foi removido do catálogo. Você pode restaurá-lo em Itens removidos.');
+    }catch(error){
+      status(error.message);
+      button.disabled=false;
+    }
+  };
+  return button;
+}
+function applyCatalogItem(item){
+  const previous=catalog.get(item.id);
+  const revision=item.revision ?? 0, oldRevision=previous?.revision ?? 0;
+  if(revision<oldRevision || (playing && previous && revision!==oldRevision))return false;
+  catalog.set(item.id,item);
+  if(!previous || item.source!=='ia' || revision===oldRevision)return false;
+  for(const object of objects){
+    if(object.assetId!==item.id)continue;
+    const mesh=meshes.get(object.id);
+    modelPlayback.stop(mesh);
+    for(const child of mesh.children)child.material.dispose();
+    mesh.clear();
+    delete mesh.userData.colliders;
+    mesh.add(...makeItem(item.parts).children.slice());
+    syncMesh(object);
+  }
+  return true;
+}
+async function refreshCatalog() {
+  const items = await api('catalog?includeArchived=1');
+  let updated=false;
+  for(const item of items)if(applyCatalogItem(item))updated=true;
+  renderCatalog();
+  if(updated)renderSceneObjects();
+}
+const weaponList = $('weapon-list');
+for (const weapon of Object.values(weapons)) {
+  const row = document.createElement('li');
+  const swatch = document.createElement('span');
+  swatch.style.background = weapon.color;
+  row.append(swatch,weapon.name+' · '+weapon.capacity+(weapon.capacity===1?' tiro':' tiros'));
+  weaponList.append(row);
+}
+$('open-weapons').onclick = ()=>$('weapons-dialog').showModal();
+const modelDialog = $('models-dialog');
+const modelForm = $('upload-model');
+$('open-models').onclick = ()=>{
+  $('model-status').textContent = '';
+  modelDialog.showModal();
+};
+$('model-file').onchange = ()=>{
+  const file = $('model-file').files[0];
+  if (file && !$('model-name').value) $('model-name').value = file.name.replace(/\.obj$/i,'').slice(0,60);
+};
+modelForm.onsubmit = async event=>{
+  event.preventDefault();
+  const file = $('model-file').files[0];
+  if (!file) return;
+  const message = $('model-status');
+  if (file.size>4*1024*1024) { message.textContent = 'O limite por modelo é de 4 MB.'; return; }
+  const submit = modelForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  message.textContent = 'Importando modelo…';
+  try {
+    const query = new URLSearchParams({name:$('model-name').value.trim(),color:$('model-color').value});
+    const response = await fetch('/api/models?'+query,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file});
+    const item = await response.json();
+    if (!response.ok) throw new Error(item.error);
+    catalog.set(item.id,item);
+    renderCatalog();
+    modelForm.reset();
+    message.textContent = 'Modelo disponível no catálogo.';
+  } catch(error) {
+    message.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+};
+
+function syncMesh(object) {
+  const mesh = meshes.get(object.id);
+  const item = catalog.get(object.assetId);
+  mesh.position.set(object.x,object.y,object.z);
+  mesh.rotation.set(...Object.values(rotationFields).map(field=>T.MathUtils.degToRad(object[field])));
+  mesh.scale.set(object.scale,object.scaleY,object.scaleZ);
+  if(!playing && selection.length===1 && selection[0].id===object.id)pathEditor.preview(object);
+  if (item.behavior==='door') {
+    for (const [index,part] of item.parts.entries()) {
+      const child = mesh.children[index];
+      child.position.set(part.x,part.y,part.z);
+      child.rotation.y = T.MathUtils.degToRad(part.ry);
+      if (mesh.userData.doorOpen) {
+        const hingeX = -.74;
+        child.position.set(hingeX+part.z,part.y,hingeX-part.x);
+        child.rotation.y += Math.PI/2;
+      }
+    }
+  }
+  mesh.updateMatrixWorld(true);
+  const box = mesh.userData.bounds ??= new T.Box3();
+  if (item.model) {
+    const {w,h,d} = item.parts[0];
+    box.min.set(-w/2,0,-d/2);
+    box.max.set(w/2,h,d/2);
+    box.applyMatrix4(mesh.matrixWorld);
+    return;
+  }
+  if(item.collision==='bounds' || item.collision==='parts'){
+    mesh.userData.colliders=modelCollisionBoxes(mesh,item.collision,mesh.userData.colliders);
+    box.makeEmpty();
+    for(const part of mesh.userData.colliders)box.union(part);
+    return;
+  }
+  if (!item.modular) {
+    box.setFromObject(mesh,true);
+    return;
+  }
+  box.makeEmpty();
+  const colliders = mesh.userData.colliders ??= mesh.children.map(()=>new T.Box3());
+  for (const [index,child] of mesh.children.entries()) {
+    const partBounds = colliders[index].setFromObject(child,true);
+    box.union(partBounds);
+  }
+}
+function snapsToGrid(items) {
+  return gridSnap && items.length>0 && items.every(object=>catalog.get(object.assetId).modular);
+}
+function snapPosition(value,snap) {
+  return snap ? Math.round(value) : Math.round(value*100)/100;
+}
+function placeNewObject(object,mesh) {
+  const spawn = objects.find(entry=>entry!==object && entry.behavior==='spawn' && !isChaseTarget(entry));
+  if (spawn && object.behavior!=='spawn') {
+    const blockers = objects.filter(entry=>entry!==object && entry!==spawn && !isEncounterMarker(entry))
+      .map(entry=>meshes.get(entry.id).userData.bounds)
+      .filter(box=>box.max.y>spawn.y+.05);
+    const offsets = [[1,-2],[-1,-2],[1,-3],[-1,-3],[0,-2],[2,-2],[-2,-2],[0,-4],[1,-4],[-1,-4]];
+    for (const [side,forward] of offsets) {
+      const snap = snapsToGrid([object]);
+      const x = snapPosition(spawn.x+side,snap), z = snapPosition(spawn.z+forward,snap);
+      const y = spawn.y;
+      if (Math.abs(x)>80 || Math.abs(z)>80) continue;
+      const box = mesh.userData.bounds.clone().translate(new T.Vector3(x-object.x,y-object.y,z-object.z));
+      if (blockers.some(blocker=>blocker.intersectsBox(box))) continue;
+      Object.assign(object,{x,y,z});
+      return;
+    }
+  }
+  const offset = objects.length-1;
+  object.x = (offset%7)-3;
+  object.z = 5+Math.floor(offset/7);
+}
+function add(assetId, x, z, y=0, data) {
+  if (objects.length >= 140) return status('Capacidade da cena atingida (140 objetos).');
+  const item = catalog.get(assetId);
+  if (!item) throw new Error('Item ausente do catálogo.');
+  const object = data
+    ? {rotationX:0,rotationZ:0,scaleY:data.scale,scaleZ:data.scale,...data}
+    : {rotationX:0,rotationZ:0,id:T.MathUtils.generateUUID().toLowerCase(),assetId,x:x??0,y,z:z??0,rotation:0,scale:1,scaleY:1,scaleZ:1,behavior:item.behavior};
+  if(!data && item.prefab==='lamp' && pointLights.size<12){
+    object.components={light:{...defaultPointLight,height:.72}};
+  }
+  if (object.features) {
+    object.components = {...object.features,...object.components};
+    delete object.features;
+  }
+
+  const pursuit = object.components?.pursue;
+  if (pursuit && ('channel' in pursuit || 'hideUntilTriggered' in pursuit)) {
+    const {channel,hideUntilTriggered,...component} = pursuit;
+    if (hideUntilTriggered && !object.activation) object.activation = {channel:channel ?? 'principal'};
+    object.components = {...object.components,pursue:component};
+  }
+  const mesh = item.prefab==='character' ? makeCharacterPiece(item.appearance) : makeItem(item.parts);
+  if (item.prefab==='empty') {
+    const marker=mesh.children[0].material;
+    marker.visible=!playing;
+    marker.wireframe=true;
+  }
+  if (item.id==='water-surface') {
+    const material=mesh.children[0].material;
+    material.transparent=true;
+    material.opacity=.85;
+    material.depthWrite=false;
+    material.roughness=.25;
+    material.emissive.set('#073b54');
+  }
+  if (item.behavior==='trigger') {
+    const material = mesh.children[0].material;
+    material.transparent = true;
+    material.opacity = .24;
+    material.depthWrite = false;
+  }
+  mesh.userData.object = object;
+  meshes.set(object.id,mesh);
+  syncPointLight(object);
+  particles.set(mesh,object.components?.particles);
+  if (item.model) loadModel(item).then(template=>{
+    if (meshes.get(object.id)!==mesh) return;
+    for (const child of mesh.children) child.material.dispose();
+    mesh.clear();
+    mesh.add(template.clone(true));
+    mesh.userData.loadedModel = true;
+    syncMesh(object);
+  }).catch(()=>{ if (meshes.get(object.id)===mesh) status('Falha ao carregar '+item.name+'.'); });
+  scene.add(mesh);
+  objects.push(object);
+  syncMesh(object);
+  if (!data && x === undefined) {
+    placeNewObject(object,mesh);
+    syncMesh(object);
+    select(object);
+  }
+  return object;
+}
+function updateSelectionBounds() {
+  bounds.makeEmpty();
+  for (const object of selection) bounds.union(meshes.get(object.id).userData.bounds);
+  if (selection.length) bounds.expandByScalar(.05);
+}
+function attachSelection() {
+  transform.axis = null;
+  const snap = snapsToGrid(selection);
+  transform.setTranslationSnap(snap && selection.length===1 ? 1 : null);
+  transform.setRotationSnap(snap ? Math.PI/2 : null);
+  if (playing || terrainTool.active() || !selection.length) {
+    transform.detach();
+    return;
+  }
+  if (selection.length===1) {
+    transform.attach(meshes.get(selection[0].id));
+    return;
+  }
+  const origins = selection.map(object=>meshes.get(object.id).position);
+  new T.Box3().setFromPoints(origins).getCenter(groupPivot.position);
+  groupPivot.quaternion.identity();
+  groupPivot.scale.setScalar(1);
+  groupPivot.updateMatrixWorld(true);
+  transform.attach(groupPivot);
+}
+function groupName(members) {
+  return members[0].groupName ?? 'Grupo';
+}
+function pieceName(object){
+  return object.name ?? catalog.get(object.assetId)?.name ?? 'Objeto';
+}
+const renameObjectDialog=$('rename-object-dialog');
+let renameObjectId;
+function renamePiece(object,value){
+  const name=value.trim();
+  if(name)object.name=name;
+  else delete object.name;
+  if(selection.length===1 && selection[0]===object)$('object-name').value=pieceName(object);
+  renderSceneObjects();
+}
+function openRenamePiece(object){
+  renameObjectId=object.id;
+  const input=$('rename-object-name');
+  input.value=pieceName(object);
+  renameObjectDialog.showModal();
+  input.select();
+}
+$('rename-object-form').onsubmit=event=>{
+  event.preventDefault();
+  const object=meshes.get(renameObjectId)?.userData.object;
+  if(object)editScene(()=>renamePiece(object,$('rename-object-name').value));
+  renameObjectDialog.close();
+};
+$('object-name').onchange=event=>{
+  if(selection.length===1)editScene(()=>renamePiece(selection[0],event.target.value));
+};
+function objectRow(object,name,groupHeader=false) {
+  const active = selection.includes(object);
+  const button = document.createElement('button');
+  button.className = 'row'+(active?' selected':'');
+  button.setAttribute('aria-pressed',String(active));
+  button.textContent = name;
+  button.onclick = event=>select(object,event.shiftKey);
+  if (groupHeader) return button;
+  const row = document.createElement('div');
+  row.className = 'object-entry';
+  const events = document.createElement('button');
+  events.type = 'button';
+  events.className = 'object-events';
+  events.textContent = 'Eventos';
+  events.setAttribute('aria-label','Editar eventos de '+name);
+  events.onclick = ()=>openEventSheet(object.id,true);
+  const rename=document.createElement('button');
+  rename.type='button';
+  rename.className='object-rename';
+  rename.textContent='✎';
+  rename.title='Renomear peça';
+  rename.setAttribute('aria-label','Renomear '+name);
+  rename.onclick=()=>openRenamePiece(object);
+  row.append(button,events,rename);
+  return row;
+}
+function renderSceneObjects() {
+  const groups = new Map();
+  for (const object of objects) {
+    if (!object.groupId) continue;
+    if (!groups.has(object.groupId)) groups.set(object.groupId,[]);
+    groups.get(object.groupId).push(object);
+  }
+  const playerEntry = document.createElement('div');
+  playerEntry.className = 'object-entry player-entry';
+  const playerName = document.createElement('span');
+  playerName.textContent = 'Jogador';
+  const playerEvents = document.createElement('button');
+  playerEvents.type = 'button';
+  playerEvents.className = 'object-events';
+  playerEvents.textContent = 'Eventos';
+  playerEvents.setAttribute('aria-label','Editar eventos do jogador');
+  playerEvents.onclick = ()=>openEventSheet(playerSource.id,true);
+  const properties = document.createElement('button');
+  properties.type = 'button';
+  properties.className = 'object-events';
+  properties.textContent = 'Propriedades';
+  properties.setAttribute('aria-label','Propriedades do jogador');
+  properties.onclick = openPlayerSettings;
+  playerEntry.append(playerName,properties,playerEvents);
+  const rows = [playerEntry];
+  for (const object of objects) {
+    const members = groups.get(object.groupId);
+    if (!members) {
+      rows.push(objectRow(object,pieceName(object)));
+    } else if (members[0]===object) {
+      const name = groupName(members);
+      const wrapper = document.createElement('div');
+      const header = document.createElement('div');
+      header.className = 'group-header';
+      const children = document.createElement('div');
+      children.className = 'group-members';
+      children.id = 'group-members-'+object.groupId;
+      for (const member of members) children.append(objectRow(member,pieceName(member)));
+      const toggle = document.createElement('button');
+      toggle.className = 'group-toggle';
+      toggle.type = 'button';
+      toggle.setAttribute('aria-controls',children.id);
+      function showExpanded(expanded) {
+        children.hidden = !expanded;
+        toggle.setAttribute('aria-expanded',String(expanded));
+        toggle.setAttribute('aria-label',(expanded?'Recolher ':'Expandir ')+name);
+      }
+      showExpanded(expandedGroups.has(object.groupId));
+      toggle.onclick = ()=>{
+        const expand = children.hidden;
+        if (expand) expandedGroups.add(object.groupId);
+        else expandedGroups.delete(object.groupId);
+        showExpanded(expand);
+      };
+      header.append(toggle,objectRow(object,name,true));
+      wrapper.append(header,children);
+      rows.push(wrapper);
+    }
+  }
+  $('count').textContent = objects.length;
+  $('objects').replaceChildren(...rows);
+}
+function commonGroup(items){
+  const id=items[0]?.groupId;
+  return Boolean(id && items.every(object=>object.groupId===id));
+}
+function setSelection(items) {
+  finishDrag();
+  selection = items;
+  attachSelection();
+  updateSelectionBounds();
+  const count = selection.length;
+  outline.visible = count>0 && !playing;
+  $('inspect').hidden = count===0;
+  $('single-properties').hidden = count!==1;
+  const sameGroup=commonGroup(items);
+  const groupButton=$('toggle-selection-group');
+  groupButton.hidden=count<2 && !sameGroup;
+  groupButton.textContent=sameGroup ? 'Desagrupar' : 'Agrupar';
+  $('rename-group').hidden = !sameGroup;
+  if (sameGroup) {
+    $('group-name').setCustomValidity('');
+    $('group-name').value = groupName(items);
+  }
+  $('selection-heading').textContent = count>1
+    ? count+(sameGroup ? ' peças no grupo' : ' peças selecionadas')
+    : 'Propriedades';
+  $('remove').textContent = count>1 ? 'Excluir '+count+' peças' : 'Excluir objeto';
+  const marker = count===1 && isEncounterMarker(items[0]) ? items[0] : null;
+  $('behavior-field').hidden = Boolean(marker);
+  $('edit-scene-character').hidden = count!==1 || catalog.get(items[0].assetId)?.prefab!=='character';
+  $('encounter-settings').hidden = !marker;
+  showObjectComponents(count===1 && !marker ? items[0] : null);
+  if (marker) showEncounterSettings(marker);
+  if (count===1) {
+    $('object-name').value=pieceName(items[0]);
+    $('door-behavior').disabled = catalog.get(selection[0].assetId).behavior!=='door';
+    for (const field of fields) showField(selection[0],field);
+  }
+  renderSceneObjects();
+}
+$('rename-group').onsubmit = event=>{
+  event.preventDefault();
+  const input = $('group-name');
+  const name = input.value.trim();
+  if (!name) {
+    input.setCustomValidity('Digite um nome para o grupo.');
+    input.reportValidity();
+    return;
+  }
+  editScene(()=>{
+    for (const object of selection) object.groupName = name;
+    input.value = name;
+    renderSceneObjects();
+  });
+  input.blur();
+};
+$('group-name').oninput = event=>event.target.setCustomValidity('');
+function select(object,extend=false) {
+  if (!object) return setSelection([]);
+  const members = object.groupId ? objects.filter(entry=>entry.groupId===object.groupId) : [object];
+  if (!extend) return setSelection(members);
+  setSelection(selection.includes(object)
+    ? selection.filter(entry=>!members.includes(entry))
+    : [...selection,...members]);
+}
+function groupSelection() {
+  if(selection.length<2 || commonGroup(selection))return;
+  const groupId = T.MathUtils.generateUUID().toLowerCase();
+  const usedNames = new Set(objects.map(object=>object.groupName));
+  let index = 1;
+  while (usedNames.has('Grupo '+index)) index++;
+  for (const object of selection) {
+    object.groupId = groupId;
+    object.groupName = 'Grupo '+index;
+  }
+  setSelection(selection);
+  status('Peças agrupadas.');
+}
+function ungroupSelection() {
+  for (const object of selection) {
+    delete object.groupId;
+    delete object.groupName;
+  }
+  setSelection(selection);
+  status('Peças desagrupadas.');
+}
+$('toggle-selection-group').onclick=()=>editScene(commonGroup(selection) ? ungroupSelection : groupSelection);
+function sceneSnapshot(includeTitle=false) {
+  return {
+    objects:objects.map(object=>({...object})),
+    sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,
+    selectedIds:selection.map(object=>object.id),
+    title:includeTitle ? $('title').value : undefined
+  };
+}
+function recordEdit(before) {
+  const after = sceneSnapshot(before.title!==undefined);
+  if (before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain) return;
+  undoHistory.push({before,after});
+  if (undoHistory.length>historyLimit) undoHistory.shift();
+  redoHistory.length=0;
+}
+function editScene(edit,includeTitle=false) {
+  finishDrag();
+  const before = sceneSnapshot(includeTitle);
+  edit();
+  recordEdit(before);
+}
+function clearScene() {
+  transform.detach();
+  for (const mesh of meshes.values()) disposeItem(mesh);
+  meshes.clear();
+  objects.length=0;
+  sceneRules = [];
+  playerRules = [];
+  playerSettings = defaultPlayerSettings;
+  objectives = [];
+  hud = {};
+  lighting = {};
+  terrain = null;
+  renderTerrain();
+  category = defaultCategory;
+  applyLighting();
+}
+function currentSceneData(){
+  return {objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {})};
+}
+function storeActiveScene(){
+  const entry=projectScenes.get(activeSceneId);
+  entry.data=structuredClone(currentSceneData());
+  entry.selectedIds=selection.map(object=>object.id);
+}
+function loadSceneData(content,selectedIds=[]){
+  const data=normalizeWeaponScene(structuredClone(content));
+  clearScene();
+  select(null);
+  sceneRules=data.sceneRules ?? [];
+  playerRules=data.playerRules ?? [];
+  playerSettings={...defaultPlayerSettings,...data.playerSettings};
+  objectives=data.objectives ?? [];
+  hud=data.hud ?? {};
+  lighting=data.lighting ?? {};
+  terrain=data.terrain ?? null;
+  category=data.category ?? defaultCategory;
+  renderTerrain();
+  applyLighting(playing);
+  for(const object of data.objects)add(object.assetId,object.x,object.z,object.y,object);
+  if(!playing)setSelection(selectedIds.map(id=>meshes.get(id)?.userData.object).filter(Boolean));
+}
+function loadProjectScenes(data){
+  projectScenes.clear();
+  const {title,firstSceneName,scenes,startScene,...first}=data;
+  projectScenes.set('initial',{name:firstSceneName ?? 'Cena inicial',data:first});
+  for(const {id,name,...content} of scenes ?? [])projectScenes.set(id,{name,data:content});
+  startSceneId=projectScenes.has(startScene) ? startScene : 'initial';
+  activeSceneId='initial';
+  loadSceneData(first);
+  storeActiveScene();
+}
+function openSceneInEditor(id){
+  const entry=projectScenes.get(id);
+  if(!entry || id===activeSceneId)return;
+  finishDrag();
+  storeActiveScene();
+  sceneHistories.set(activeSceneId,{undo:undoHistory,redo:redoHistory});
+  const history=sceneHistories.get(id);
+  undoHistory=history?.undo ?? [];
+  redoHistory=history?.redo ?? [];
+  activeSceneId=id;
+  loadSceneData(entry.data,entry.selectedIds);
+  frameObjects();
+}
+function sceneTargets(){
+  return [...projectScenes].filter(([id])=>id!==activeSceneId).map(([id,entry])=>({
+    id,name:entry.name,arrivals:entry.data.objects.filter(object=>object.behavior==='spawn').map((object,i)=>
+      [object.id,(object.name ?? 'Ponto inicial '+(i+1))+' · X '+object.x+' / Y '+object.y+' / Z '+object.z])
+  }));
+}
+const scenesDialog=$('scenes-dialog'),sceneSelector=$('project-scenes'),sceneNameInput=$('project-scene-name');
+const startSceneSelector=$('project-start-scene');
+startSceneSelector.onchange=()=>{startSceneId=startSceneSelector.value;};
+function renderSceneList(){
+  const options=()=>[...projectScenes].map(([id,entry])=>new Option(entry.name,id));
+  sceneSelector.replaceChildren(...options());
+  startSceneSelector.replaceChildren(...options());
+  startSceneSelector.value=startSceneId;
+  sceneSelector.value=activeSceneId;
+  sceneNameInput.value=projectScenes.get(activeSceneId).name;
+  $('new-scene').disabled=projectScenes.size>=8;
+}
+$('open-scenes').onclick=()=>{
+  renderSceneList();
+  scenesDialog.showModal();
+};
+sceneNameInput.onchange=()=>{
+  const entry=projectScenes.get(activeSceneId);
+  entry.name=sceneNameInput.value.trim() || entry.name;
+  renderSceneList();
+};
+sceneSelector.onchange=()=>{
+  openSceneInEditor(sceneSelector.value);
+  renderSceneList();
+  scenesDialog.close();
+};
+$('new-scene').onclick=()=>{
+  if(projectScenes.size>=8)return;
+  const id=T.MathUtils.generateUUID().toLowerCase();
+  projectScenes.set(id,{name:'Cena '+(projectScenes.size+1),data:{objects:[],category,playerSettings:structuredClone(playerSettings)}});
+  openSceneInEditor(id);
+  renderSceneList();
+  sceneNameInput.focus();
+  sceneNameInput.select();
+};
+function replayEdit(redo) {
+  finishDrag();
+  const source = redo ? redoHistory : undoHistory;
+  const destination = redo ? undoHistory : redoHistory;
+  const entry = source.pop();
+  if (!entry) return;
+  const snapshot = redo ? entry.after : entry.before;
+  clearScene();
+  sceneRules = snapshot.sceneRules;
+  playerRules = snapshot.playerRules;
+  playerSettings = snapshot.playerSettings;
+  terrain = snapshot.terrain ?? null;
+  renderTerrain();
+  objectives = snapshot.objectives;
+  hud = snapshot.hud;
+  lighting = snapshot.lighting;
+  category = snapshot.category;
+  applyLighting();
+  for (const object of snapshot.objects) add(object.assetId,object.x,object.z,object.y,object);
+  if (snapshot.title!==undefined) $('title').value = snapshot.title;
+  setSelection(snapshot.selectedIds.map(id=>meshes.get(id).userData.object));
+  destination.push(entry);
+  status(redo ? 'Ação refeita.' : 'Ação desfeita.');
+}
+function isChaseTarget(object) {
+  return Boolean(object.components?.pursue) || object.behavior==='monster-spawn';
+}
+function setObjectEnabled(object,enabled) {
+  if (enabled) disabledObjectIds.delete(object.id);
+  else disabledObjectIds.add(object.id);
+  if (!isEncounterMarker(object)) meshes.get(object.id).visible = enabled;
+}
+function showObjectActivation(object) {
+  $('object-activation').hidden = !object;
+  const activation = object?.activation;
+  $('activation-disabled').checked = Boolean(activation && activation.startsDisabled!==false);
+  $('activation-channel').value = activation?.channel ?? '';
+}
+$('activation-disabled').onchange = event=>editScene(()=>{
+  const [object] = selection;
+  if (selection.length!==1 || isEncounterMarker(object)) return;
+  if (event.target.checked || object.activation) {
+    object.activation = {channel:object.activation?.channel ?? 'principal',startsDisabled:event.target.checked};
+  }
+  showObjectActivation(object);
+});
+$('activation-channel').onchange = event=>editScene(()=>{
+  const [object] = selection;
+  if (selection.length!==1 || isEncounterMarker(object)) return;
+  const startsDisabled = Boolean(object.activation && object.activation.startsDisabled!==false);
+  const channel = event.target.value.trim() || (startsDisabled ? 'principal' : '');
+  if (channel) object.activation = {channel,startsDisabled};
+  else delete object.activation;
+  showObjectActivation(object);
+});
+function showObjectComponents(object) {
+  $('open-dialogue-editor').hidden=!object;
+  showObjectActivation(object);
+  pathEditor.show(object);
+  seatEditor.show(object);
+  $('object-components').hidden = !object;
+  const pursuit = object?.components?.pursue;
+  $('pursue-enabled').checked = Boolean(pursuit);
+  $('checkpoint-enabled').checked = Boolean(object?.components?.checkpoint);
+  $('pursue-settings').hidden = !pursuit;
+  $('pursue-speed').value = pursuit?.speed ?? '';
+  $('pursue-vision').checked=Boolean(pursuit?.vision);
+  $('pursue-vision-fields').hidden=!pursuit?.vision;
+  $('patrol-help').hidden=!(pursuit && object?.components?.path);
+  for(const [field,value] of Object.entries(defaultVision))$('pursue-vision-'+field).value=pursuit?.vision?.[field] ?? value;
+  const damage = object?.components?.damageOnTouch;
+  $('touch-damage-enabled').checked = Boolean(damage);
+  $('touch-damage-settings').hidden = !damage;
+  $('touch-damage-amount').value = damage?.amount ?? defaultTouchDamage.amount;
+  $('touch-damage-interval').value = damage?.interval ?? defaultTouchDamage.interval;
+  $('water-enabled').checked=Boolean(object?.components?.water);
+  $('water-settings').hidden=!object?.components?.water;
+  for(const [field,fallback] of Object.entries(defaultWater)){
+    $('water-'+field).value=object?.components?.water?.[field] ?? fallback;
+  }
+  showVehicleComponents(object);
+  const health = object?.components?.health;
+  $('object-health-enabled').checked = Boolean(health);
+  $('object-health-settings').hidden = !health;
+  $('object-health-max').value = health?.health ?? defaultObjectHealth.health;
+  $('object-health-hide').checked = health?.hide ?? defaultObjectHealth.hide;
+  for (const [id,weapon] of Object.entries(weapons)) $('damage-'+id).value = health?.damage?.[id] ?? weapon.damage;
+  const light = object?.components?.light;
+  $('point-light-enabled').checked = Boolean(light);
+  $('point-light-settings').hidden = !light;
+  $('point-light-starts-off').checked=Boolean(light?.startsOff);
+  const spotlight=light?.type==='spot';
+  $('point-light-angle-field').hidden=!spotlight;
+  $('spotlight-direction').hidden=!spotlight;
+  for (const [field,fallback] of Object.entries(defaultPointLight)) $('point-light-'+field).value = light?.[field] ?? fallback;
+  const emitter=object?.components?.particles;
+  $('particles-enabled').checked=Boolean(emitter);
+  $('particle-settings').hidden=!emitter;
+  $('particles-starts-off').checked=Boolean(emitter?.startsOff);
+  for(const [field,fallback] of Object.entries(defaultParticles))$('particle-'+field).value=emitter?.[field] ?? fallback;
+  const pickup = object?.behavior==='collect' ? object.components?.inventoryPickup : undefined;
+  $('inventory-pickup-label').hidden = object?.behavior!=='collect';
+  $('inventory-pickup-enabled').checked = Boolean(pickup);
+  $('inventory-pickup-settings').hidden = !pickup;
+  $('inventory-pickup-item').value = pickup?.item ?? '';
+  $('inventory-pickup-amount').value = pickup?.amount ?? 1;
+  $('inventory-pickup-touch').checked = pickup?.onTouch ?? false;
+  $('inventory-pickup-per-player').checked=Boolean(pickup?.perPlayer);
+  const healing = object?.components?.healOnTouch;
+  $('touch-heal-enabled').checked = Boolean(healing);
+  $('touch-heal-settings').hidden = !healing;
+  $('touch-heal-amount').value = healing?.amount ?? defaultTouchHeal.amount;
+  $('touch-heal-consume').checked = healing?.consume ?? defaultTouchHeal.consume;
+}
+function removeObjectLight(mesh) {
+  const light=pointLights.get(mesh);
+  if(!light)return;
+  light.removeFromParent();
+  light.target?.removeFromParent();
+  light.dispose();
+  pointLights.delete(mesh);
+}
+function syncPointLight(object) {
+  const mesh=meshes.get(object.id);
+  const config=object.components?.light;
+  if(!config){removeObjectLight(mesh);return;}
+  const spot=config.type==='spot';
+  let light=pointLights.get(mesh);
+  if(!light || Boolean(light.isSpotLight)!==spot){
+    removeObjectLight(mesh);
+    light=spot ? new T.SpotLight() : new T.PointLight();
+    pointLights.set(mesh,light);
+    scene.add(light);
+    if(spot)scene.add(light.target);
+  }
+  light.color.set(config.color);
+  light.intensity=config.intensity;
+  light.distance=config.range;
+  if(spot){
+    light.angle=T.MathUtils.degToRad((config.angle ?? defaultPointLight.angle)/2);
+    light.penumbra=.38;
+  }
+}
+function configureFlashlight(){
+  const config=playerSettings.flashlight;
+  flashlightOn=Boolean(config?.startsOn);
+  wearableFlashlightOn=undefined;
+  if(config){
+    if(!flashlight){
+      flashlight=new T.SpotLight();
+      flashlight.visible=false;
+      scene.add(flashlight,flashlight.target);
+    }
+    flashlight.color.set(config.color);
+    flashlight.intensity=config.intensity;
+    flashlight.distance=config.range;
+    flashlight.angle=T.MathUtils.degToRad(config.angle/2);
+    flashlight.penumbra=.45;
+  }
+  updateFlashlightHUD();
+}
+function hasFlashlight(){
+  return Boolean(playerSettings.flashlight) || accessoryLights(appearance).some(light=>light.type==='spot');
+}
+function isFlashlightOn(){
+  return flashlightOn || (wearableFlashlightOn ??
+    accessoryLights(appearance).some(light=>light.type==='spot' && !light.startsOff));
+}
+function updateFlashlightHUD(){
+  const control=$('flashlight-hud');
+  control.hidden=!playing || !hasFlashlight();
+  control.setAttribute('aria-pressed',String(isFlashlightOn()));
+}
+function toggleFlashlight(){
+  if(!playing || !health)return;
+  setFlashlight(!isFlashlightOn());
+}
+function setFlashlight(enabled){
+  if(!hasFlashlight())return false;
+  flashlightOn=Boolean(playerSettings.flashlight) && enabled;
+  wearableFlashlightOn=enabled;
+  updateFlashlightHUD();
+  return true;
+}
+function accessoryLightEnabled(owner,config){
+  if(!playing)return true;
+  if(owner===avatarModel && config.type==='spot' && wearableFlashlightOn!==undefined)return wearableFlashlightOn;
+  return accessoryLightOverrides.get(owner.parent?.userData.object?.id) ?? !config.startsOff;
+}
+function hasObjectLight(object){
+  return Boolean(object?.components?.light || accessoryLights(catalog.get(object?.assetId)?.appearance).length);
+}
+function updateFlashlight(){
+  if(!flashlight)return;
+  flashlight.visible=Boolean(playing && health && playerSettings.flashlight && flashlightOn);
+  if(!flashlight.visible)return;
+  if(isFirstPerson()){
+    camera.getWorldDirection(flashlightDirection);
+    flashlight.position.copy(camera.position);
+  }else{
+    avatar.getWorldDirection(flashlightDirection);
+    flashlight.position.copy(avatar.position);
+    flashlight.position.y+=halfHeight*.55;
+  }
+  flashlight.target.position.copy(flashlight.position).add(flashlightDirection);
+}
+$('flashlight-hud').onclick=toggleFlashlight;
+function setObjectComponent(object,name,value) {
+  const components = {...object.components};
+  if (value) components[name] = value;
+  else delete components[name];
+  if (Object.keys(components).length) object.components = components;
+  else delete object.components;
+  if (name==='light') syncPointLight(object);
+  if (name==='particles') particles.set(meshes.get(object.id),value);
+  showObjectComponents(object);
+}
+for (const [id,component,initial] of [
+  ['pursue-enabled','pursue',{}],
+  ['point-light-enabled','light',defaultPointLight],
+  ['particles-enabled','particles',defaultParticles],
+  ['object-health-enabled','health',defaultObjectHealth],
+  ['vehicle-enabled','vehicle',defaultVehicle],
+  ['race-gate-enabled','raceGate',defaultRaceGate],
+  ['water-enabled','water',defaultWater],
+  ['checkpoint-enabled','checkpoint',{}],
+  ['touch-damage-enabled','damageOnTouch',defaultTouchDamage],
+  ['touch-heal-enabled','healOnTouch',defaultTouchHeal],
+  ['inventory-pickup-enabled','inventoryPickup',{item:'Chave',amount:1,onTouch:true}]
+]) {
+  $(id).onchange = event=>editScene(()=>{
+    const [object] = selection;
+    if (selection.length!==1 || isEncounterMarker(object)) return;
+    if (component==='light' && event.target.checked && pointLights.size>=12) {
+      event.target.checked = false;
+      status('Use até 12 luzes locais por cena.');
+      return;
+    }
+    setObjectComponent(object,component,event.target.checked ? {...initial} : null);
+  });
+}
+function updateComponentField(component,field,value) {
+  const [object] = selection;
+  const current = object?.components?.[component];
+  if (selection.length!==1 || !current) return;
+  const next = {...current,[field]:value};
+  if (value===undefined) delete next[field];
+  setObjectComponent(object,component,next);
+}
+function showVehicleComponents(object) {
+  const vehicle=object?.components?.vehicle, gate=object?.components?.raceGate;
+  $('vehicle-enabled').checked=Boolean(vehicle);
+  $('vehicle-settings').hidden=!vehicle;
+  $('vehicle-seatHeight').disabled=Boolean(object?.components?.seats);
+  $('race-gate-enabled').checked=Boolean(gate);
+  $('race-gate-settings').hidden=!gate;
+  $('race-laps-field').hidden=!gate?.finish;
+  $('race-countdown-field').hidden=gate?.order!==1;
+  for(const [prefix,settings,defaults] of [['vehicle',vehicle,defaultVehicle],['race',gate,defaultRaceGate]]){
+    for(const [field,fallback] of Object.entries(defaults)){
+      const input=$(prefix+'-'+field);
+      if(input.type==='checkbox')input.checked=settings?.[field] ?? fallback;
+      else input.value=settings?.[field] ?? fallback;
+    }
+  }
+}
+for (const [prefix,component,defaults] of [['vehicle','vehicle',defaultVehicle],['race','raceGate',defaultRaceGate]]) {
+  for (const [field,fallback] of Object.entries(defaults)) {
+    const input=$(prefix+'-'+field);
+    input.onchange=()=>editScene(()=>{
+      const value=input.type==='checkbox'?input.checked:componentNumber(input,fallback);
+      updateComponentField(component,field,['order','laps','countdown'].includes(field)?Math.round(value):value);
+    });
+  }
+}
+for(const [field,fallback] of Object.entries(defaultWater)){
+  const input=$('water-'+field);
+  input.onchange=()=>editScene(()=>updateComponentField('water',field,componentNumber(input,fallback)));
+}
+function componentNumber(input,fallback) {
+  const value = input.valueAsNumber;
+  return Number.isFinite(value) ? T.MathUtils.clamp(value,Number(input.min),Number(input.max)) : fallback;
+}
+$('object-health-max').onchange = event=>editScene(()=>updateComponentField('health','health',Math.round(componentNumber(event.target,100))));
+$('object-health-hide').onchange = event=>editScene(()=>updateComponentField('health','hide',event.target.checked));
+for (const [id,weapon] of Object.entries(weapons)) {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  label.textContent = 'Dano de '+weapon.name;
+  Object.assign(input,{id:'damage-'+id,type:'number',min:'0',max:'10000'});
+  input.onchange = ()=>{
+    const health = selection[0]?.components?.health;
+    if (!health) return;
+    const amount = Math.round(componentNumber(input,weapon.damage));
+    editScene(()=>updateComponentField('health','damage',{...health.damage,[id]:amount}));
+  };
+  label.append(input);
+  $('object-weapon-damage').append(label);
+}
+
+const playerDialog = $('player-settings');
+$('player-weapon').add(new Option('Nenhuma',''));
+for (const [id,weapon] of Object.entries(weapons)) $('player-weapon').add(new Option(weapon.name,id));
+const playerCameraType=$('player-camera');
+const playerPerspective=$('player-perspective');
+function syncPlayerCameraFields(){
+  $('player-perspective-field').hidden=playerCameraType.value==='platform';
+}
+playerCameraType.onchange=syncPlayerCameraFields;
+const flashlightEquipped=$('player-flashlight');
+function syncFlashlightFields(){
+  const panel=$('player-flashlight-settings');
+  panel.hidden=!flashlightEquipped.checked;
+  for(const input of panel.querySelectorAll('input'))input.disabled=panel.hidden;
+}
+flashlightEquipped.onchange=syncFlashlightFields;
+function openPlayerSettings() {
+  $('player-weapon').value = playerSettings.weapon ?? '';
+  $('player-health').value = playerSettings.health;
+  $('player-speed').value = playerSettings.speed;
+  $('player-jump-height').value = playerSettings.jumpHeight;
+  $('player-jump-duration').value = playerSettings.jumpDuration;
+  $('player-max-jumps').value = playerSettings.maxJumps;
+  $('player-restart-on-death').checked=Boolean(playerSettings.restartOnDeath);
+  const platform=playerSettings.camera==='platform';
+  playerCameraType.value=platform ? 'platform' : 'third';
+  playerPerspective.value=platform ? 'both' : playerSettings.camera;
+  syncPlayerCameraFields();
+  flashlightEquipped.checked=Boolean(playerSettings.flashlight);
+  const light=playerSettings.flashlight ?? defaultFlashlight;
+  $('flashlight-starts-on').checked=light.startsOn;
+  for(const field of ['color','intensity','range','angle'])$('flashlight-'+field).value=light[field];
+  syncFlashlightFields();
+  $('player-punch-damage').value = playerSettings.punchDamage;
+  $('player-punch-range').value = playerSettings.punchRange;
+  playerDialog.showModal();
+}
+$('player-settings-form').onsubmit = event=>{
+  event.preventDefault();
+  const weapon = $('player-weapon').value;
+  editScene(()=>{
+    playerSettings = {weapon:weaponById(weapon) ? weapon : null,
+      health:Math.round(componentNumber($('player-health'),defaultPlayerSettings.health)),
+      speed:componentNumber($('player-speed'),defaultPlayerSettings.speed),
+      jumpHeight:componentNumber($('player-jump-height'),defaultPlayerSettings.jumpHeight),
+      jumpDuration:componentNumber($('player-jump-duration'),defaultPlayerSettings.jumpDuration),
+      restartOnDeath:$('player-restart-on-death').checked,
+      maxJumps:Math.round(componentNumber($('player-max-jumps'),defaultPlayerSettings.maxJumps)),
+      ...(flashlightEquipped.checked ? {flashlight:{
+        startsOn:$('flashlight-starts-on').checked,color:$('flashlight-color').value,
+        intensity:componentNumber($('flashlight-intensity'),defaultFlashlight.intensity),
+        range:componentNumber($('flashlight-range'),defaultFlashlight.range),
+        angle:componentNumber($('flashlight-angle'),defaultFlashlight.angle)
+      }} : {}),
+      camera:playerCameraType.value==='platform' ? 'platform' : playerPerspective.value,
+      punchDamage:Math.round(componentNumber($('player-punch-damage'),defaultPlayerSettings.punchDamage)),
+      punchRange:componentNumber($('player-punch-range'),defaultPlayerSettings.punchRange)};
+  });
+  playerDialog.close();
+};
+$('particle-apply').onclick=()=>editScene(()=>{
+  const [object]=selection;
+  const preset=particlePresets[$('particle-preset').value];
+  if(selection.length===1 && object.components?.particles && preset)setObjectComponent(object,'particles',{...preset,startsOff:object.components.particles.startsOff});
+});
+$('particles-starts-off').onchange=event=>editScene(()=>updateComponentField('particles','startsOff',event.target.checked));
+$('point-light-starts-off').onchange=event=>editScene(()=>updateComponentField('light','startsOff',event.target.checked));
+$('particle-color').onchange=event=>editScene(()=>updateComponentField('particles','color',event.target.value));
+for(const field of ['rate','lifetime','size','speed','spread','gravity','offset']){
+  $('particle-'+field).onchange=event=>editScene(()=>{
+    const value=componentNumber(event.target,defaultParticles[field]);
+    updateComponentField('particles',field,field==='rate' ? Math.round(value) : value);
+  });
+}
+$('point-light-color').onchange = event=>editScene(()=>updateComponentField('light','color',event.target.value));
+$('point-light-type').onchange = event=>editScene(()=>updateComponentField('light','type',event.target.value));
+for (const field of ['intensity','range','angle','height']) {
+  $('point-light-'+field).onchange = event=>editScene(()=>updateComponentField('light',field,componentNumber(event.target,defaultPointLight[field])));
+}
+$('pursue-vision').onchange=event=>editScene(()=>
+  updateComponentField('pursue','vision',event.target.checked ? {...defaultVision} : undefined));
+for(const field of ['range','angle']){
+  $('pursue-vision-'+field).onchange=event=>editScene(()=>{
+    const vision=selection[0]?.components?.pursue?.vision;
+    if(vision)updateComponentField('pursue','vision',{...vision,[field]:componentNumber(event.target,defaultVision[field])});
+  });
+}
+$('pursue-speed').onchange = event=>editScene(()=>updateComponentField('pursue','speed',componentNumber(event.target)));
+
+$('touch-damage-amount').onchange = event=>editScene(()=>{
+  updateComponentField('damageOnTouch','amount',Math.round(componentNumber(event.target,defaultTouchDamage.amount)));
+});
+$('touch-damage-interval').onchange = event=>editScene(()=>{
+  updateComponentField('damageOnTouch','interval',componentNumber(event.target,defaultTouchDamage.interval));
+});
+
+$('touch-heal-amount').onchange = event=>editScene(()=>{
+  updateComponentField('healOnTouch','amount',Math.round(componentNumber(event.target,defaultTouchHeal.amount)));
+});
+$('touch-heal-consume').onchange = event=>editScene(()=>{
+  updateComponentField('healOnTouch','consume',event.target.checked);
+});
+
+$('inventory-pickup-item').onchange = event=>editScene(()=>updateComponentField('inventoryPickup','item',event.target.value.trim() || 'Chave'));
+$('inventory-pickup-amount').onchange = event=>editScene(()=>updateComponentField('inventoryPickup','amount',Math.round(componentNumber(event.target,1))));
+$('inventory-pickup-touch').onchange = event=>editScene(()=>updateComponentField('inventoryPickup','onTouch',event.target.checked));
+$('inventory-pickup-per-player').onchange = event=>editScene(()=>updateComponentField('inventoryPickup','perPlayer',event.target.checked));
+
+function encounterSettings(object) {
+  const rules = {...catalog.get(object.assetId).settings,...object.encounter};
+  if (rules.action==='chase') rules.action = 'enable';
+  return rules;
+}
+function rulesForZone(object) {
+  return zoneRules(object,catalog.get(object.assetId).settings);
+}
+const lightingDialog = $('lighting-dialog');
+function renderLightingControls() {
+  const settings = {...defaultLighting,...lighting};
+  for (const [field,value] of Object.entries(settings)) {
+    const input = $('light-'+field);
+    if (field==='fog') input.checked = value;
+    else input.value = value;
+  }
+  $('light-visibility').disabled = !settings.fog;
+}
+$('open-lighting').onclick = ()=>{
+  renderLightingControls();
+  lightingDialog.showModal();
+};
+for (const [field,initial] of Object.entries(defaultLighting)) {
+  $('light-'+field).onchange = ({target:input})=>{
+    const value = typeof initial==='number' ? componentNumber(input,initial)
+      : field==='fog' ? input.checked : input.value;
+    editScene(()=>{ lighting = {...lighting,[field]:value}; applyLighting(); });
+    renderLightingControls();
+  };
+}
+for (const [preset,config] of Object.entries({
+  day:{sky:'#82b8ed',ambient:2.4,sun:3,sunColor:'#fff2d0',fog:false},
+  night:{sky:'#12182a',ambient:.65,sun:.35,sunColor:'#8dafff',fog:true,visibility:55},
+  default:{}
+})) {
+  $('lighting-'+preset).onclick = ()=>{
+    editScene(()=>{ lighting = config; applyLighting(); });
+    renderLightingControls();
+  };
+}
+
+const objectiveDialog = $('game-settings');
+const categoryInput = $('game-category');
+fillCategorySelect(categoryInput);
+categoryInput.onchange = ()=>editScene(()=>{ category = categoryInput.value; });
+const hudLabels = {health:'Vida',collectibles:'Coletados',points:'Pontos',inventory:'Inventário',objectives:'Etapa atual'};
+function renderGameSettings() {
+  categoryInput.value = category;
+  const list = $('objective-steps');
+  list.replaceChildren();
+  for (const [index,stage] of objectives.entries()) {
+    const row = document.createElement('li');
+    const name = document.createElement('input');
+    name.maxLength = 90;
+    name.value = stage.title;
+    name.setAttribute('aria-label','Nome da etapa '+(index+1));
+    name.onchange = ()=>{
+      const title = name.value.trim() || stage.title;
+      editScene(()=>{ objectives = objectives.map(item=>item.id===stage.id ? {...item,title} : item); });
+      name.value = title;
+    };
+    row.append(name);
+    for (const [label,marker,offset] of [['Subir','↑',-1],['Descer','↓',1],['Remover','×',0]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = marker;
+      button.setAttribute('aria-label',label+' etapa '+(index+1));
+      button.disabled = index+offset<0 || index+offset>=objectives.length;
+      button.onclick = ()=>{
+        editScene(()=>{
+          const next = objectives.slice();
+          const [item] = next.splice(index,1);
+          if (offset) next.splice(index+offset,0,item);
+          objectives = next;
+        });
+        renderGameSettings();
+      };
+      row.append(button);
+    }
+    list.append(row);
+  }
+  $('add-objective').hidden = objectives.length>=12;
+  const starts=$('objectives-autostart');
+  starts.checked=hud.objectivesAtStart!==false;
+  starts.onchange=()=>editScene(()=>{hud={...hud,objectivesAtStart:starts.checked};});
+  const options = $('hud-options');
+  options.replaceChildren();
+  for (const [key,label] of Object.entries(hudLabels)) {
+    const wrapper = document.createElement('label');
+    wrapper.className = 'feature-check';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = hud[key]!==false;
+    checkbox.onchange = ()=>editScene(()=>{ hud = {...hud,[key]:checkbox.checked}; });
+    wrapper.append(checkbox,label);
+    options.append(wrapper);
+  }
+}
+$('open-game-settings').onclick = ()=>{
+  renderGameSettings();
+  objectiveDialog.showModal();
+};
+$('add-objective').onsubmit = event=>{
+  event.preventDefault();
+  const input = $('objective-title');
+  const title = input.value.trim();
+  if (!title || objectives.length>=12) return;
+  editScene(()=>{ objectives = [...objectives,{id:T.MathUtils.generateUUID().toLowerCase(),title}]; });
+  input.value = '';
+  renderGameSettings();
+  if (objectives.length<12) input.focus();
+};
+
+const soundLibrary = setupSoundLibrary(api);
+const openEventSheet = setupEventSheet({
+  sceneTargets,
+  hasFlashlight,hasObjectLight,
+  modelClips:object=>(catalog.get(object.assetId)?.animations ?? []).filter(clip=>clip.tracks.length),
+  isCharacter:object=>catalog.get(object.assetId)?.prefab==='character',
+  uploadedSounds:soundLibrary.list,
+  objectives:()=>objectives,
+  sources:()=>[playerSource,...objects],
+  sourceName:object=>object===playerSource ? 'Jogador' : pieceName(object),
+  rulesFor:zone=>zone===playerSource ? playerRules : zone ? rulesForZone(zone) : sceneRules,
+  saveRules:(zone,rules)=>editScene(()=>{
+    if (!zone) { sceneRules = rules; return; }
+    if (zone===playerSource) { playerRules = rules; return; }
+    zone.eventRules = rules;
+    if (selection.length===1 && selection[0]===zone && isEncounterMarker(zone)) showEncounterSettings(zone);
+  })
+});
+$('open-events').onclick = () => openEventSheet();
+$('open-zone-events').onclick = () => openEventSheet(selection[0]?.id,true);
+$('open-object-events').onclick = () => openEventSheet(selection[0]?.id,true);
+$('open-dialogue-editor').onclick=()=>{
+  if(selection.length===1 && !isEncounterMarker(selection[0]))openDialogueEditor(selection[0]);
+};
+function showExecutionMode(execution,action) {
+  const disable = action==='disable';
+  const state = disable ? 'ativos' : 'desativados';
+  const verb = disable ? 'Desativa' : 'Habilita';
+  $('encounter-execution-help').textContent = execution==='all'
+    ? verb+' todos os objetos '+state+' do canal.'
+    : verb+' um objeto do canal escolhido ao acaso entre os '+state+'.';
+}
+function showEncounterSettings(object) {
+  const rules = encounterSettings(object);
+  const trigger = object.behavior==='trigger';
+  $('encounter-heading').textContent = trigger ? 'Gatilho de ativação' : 'Ponto de aparição';
+  const advanced = trigger && Boolean(object.eventRules);
+  $('advanced-event-note').hidden = !advanced;
+  $('trigger-rules').hidden = !trigger || advanced;
+  $('encounter-channel').parentElement.hidden = advanced;
+  if (trigger) {
+    showExecutionMode(rules.execution,rules.action);
+    $('encounter-interval-field').hidden = rules.event!=='while';
+  }
+  for (const field of encounterFields) {
+    $('encounter-'+field).value = rules[field] ?? '';
+  }
+}
+for (const field of encounterFields) {
+  const input = $('encounter-'+field);
+  input.onchange = ()=>editScene(()=>{
+    const [object] = selection;
+    if (selection.length!==1 || !isEncounterMarker(object)) return;
+    const rules = encounterSettings(object);
+    const value = input.type==='number'
+      ? Number.isFinite(input.valueAsNumber) ? T.MathUtils.clamp(input.valueAsNumber,Number(input.min),Number(input.max)) : rules[field]
+      : input.value.trim() || rules[field];
+    if (value!==rules[field]) object.encounter = {...rules,[field]:value};
+    if (field==='execution' || field==='action') showExecutionMode($('encounter-execution').value,$('encounter-action').value);
+    if (field==='event') $('encounter-interval-field').hidden = value!=='while';
+    input.value = value;
+  });
+}
+function showField(object,field) {
+  const value = object[field];
+  $(field).value = Object.values(rotationFields).includes(field) ? Math.round(value*100)/100 : value;
+}
+function updateEditorHint() {
+  $('hint').textContent = hints[transform.mode]+' · Shift+clique para selecionar várias peças';
+}
+$('grid-snap').onclick = ()=>{
+  finishDrag();
+  gridSnap = !gridSnap;
+  $('grid-snap').setAttribute('aria-pressed',String(gridSnap));
+  attachSelection();
+};
+for (const mode of transformModes) {
+  $(mode+'-tool').onclick = ()=>{
+    finishDrag();
+    transform.axis = null;
+    transform.setMode(mode);
+    for (const tool of transformModes) {
+      $(tool+'-tool').setAttribute('aria-pressed',String(tool===mode));
+    }
+    updateEditorHint();
+  };
+}
+for (const field of fields) $(field).onchange = event=>editScene(()=>{
+  if (selection.length!==1) return;
+  const [selected] = selection;
+  const input = event.target;
+  if (field==='behavior') selected[field]=input.value;
+  else {
+    const value = input.valueAsNumber;
+    if (Number.isFinite(value)) selected[field]=T.MathUtils.clamp(value,Number(input.min),Number(input.max));
+    input.value=selected[field];
+  }
+  syncMesh(selected);
+  updateSelectionBounds();
+});
+function removeSelected() {
+  for (const object of selection) {
+    disposeItem(meshes.get(object.id));
+    meshes.delete(object.id);
+    objects.splice(objects.indexOf(object),1);
+  }
+  select(null);
+}
+$('remove').onclick = ()=>editScene(removeSelected);
+const ray = new T.Raycaster();
+const plane = new T.Plane(new T.Vector3(0,1,0));
+const intersection = new T.Vector3();
+const canvas = renderer.domElement;
+const pointer = new T.Vector2();
+const catalogDragType = 'application/x-mundo-lab-asset';
+let selectionPress, objectDrag;
+
+function aimRay(event) {
+  const rect = canvas.getBoundingClientRect();
+  pointer.set(
+    (event.clientX-rect.x)/rect.width*2-1,
+    1-(event.clientY-rect.y)/rect.height*2
+  );
+  ray.setFromCamera(pointer,camera);
+}
+function finishDrag() {
+  if (!objectDrag) return;
+  const {pointerId,axis,before} = objectDrag;
+  objectDrag = null;
+  if (axis) transform.pointerUp(null);
+  canvas.classList.remove('moving-object');
+  controls.enabled = !playing;
+  if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  if (selection.length>1) attachSelection();
+  recordEdit(before);
+}
+canvas.addEventListener('pointerdown',event=>{
+  if (playing || terrainTool.active() || objectDrag || event.button!==0 || !event.isPrimary) return;
+  aimRay(event);
+  if (!event.shiftKey && selection.length && event.pointerType==='mouse') {
+    transform.getHelper().updateMatrixWorld(true);
+    transform.pointerHover(pointer);
+    if (['X','Y','Z'].includes(transform.axis)) {
+      transform.getHelper().updateMatrixWorld(true);
+      selectionPress = null;
+      transform.pointerDown({x:pointer.x,y:pointer.y,button:0});
+      startDrag(event,{axis:true});
+      return;
+    }
+  }
+  const hit = ray.intersectObjects([...meshes.values()],true)[0];
+  let itemRoot = hit?.object;
+  while (itemRoot && !itemRoot.userData.object) itemRoot = itemRoot.parent;
+  const object = itemRoot?.userData.object;
+  if (!object || event.shiftKey || !selection.includes(object) ||
+      event.pointerType!=='mouse' || transform.mode!=='translate') {
+    selectionPress = {id:event.pointerId,x:event.clientX,y:event.clientY,extend:event.shiftKey,object};
+    return;
+  }
+  selectionPress = null;
+  plane.constant = -hit.point.y;
+  startDrag(event,{
+    object,startX:event.clientX,startY:event.clientY,
+    offsetX:object.x-hit.point.x,offsetZ:object.z-hit.point.z
+  });
+},true);
+function startDrag(event,drag) {
+  objectDrag = {...drag,pointerId:event.pointerId,before:sceneSnapshot()};
+  if (selection.length>1) objectDrag.group = captureGroup();
+  controls.enabled = false;
+  canvas.setPointerCapture(event.pointerId);
+  canvas.classList.add('moving-object');
+  event.stopImmediatePropagation();
+}
+canvas.addEventListener('pointermove',event=>{
+  const drag = objectDrag;
+  if (!drag) {
+    if (selectionPress?.id===event.pointerId &&
+        Math.hypot(event.clientX-selectionPress.x,event.clientY-selectionPress.y)>5) selectionPress.moved=true;
+    if (!playing && selection.length && !selectionPress && event.buttons===0) {
+      aimRay(event);
+      transform.pointerHover(pointer);
+    }
+    return;
+  }
+  if (drag.pointerId!==event.pointerId) return;
+  if (drag.axis) {
+    aimRay(event);
+    transform.pointerMove({x:pointer.x,y:pointer.y,button:-1});
+    return;
+  }
+  if (Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)<4 && !drag.moved) return;
+  drag.moved = true;
+  aimRay(event);
+  if (!ray.ray.intersectPlane(plane,intersection)) return;
+  const snap = snapsToGrid(selection) && !drag.group;
+  const x = snapPosition(intersection.x+drag.offsetX,snap);
+  const z = snapPosition(intersection.z+drag.offsetZ,snap);
+  if (drag.group) {
+    const origin = drag.group.entries.find(entry=>entry.object===drag.object).position;
+    applyGroup(drag.group,'translate',new T.Vector3(x-origin.x,0,z-origin.z));
+    return;
+  }
+  drag.object.x = T.MathUtils.clamp(x,-80,80);
+  drag.object.z = T.MathUtils.clamp(z,-80,80);
+  syncMesh(drag.object);
+  updateSelectionBounds();
+  $('x').value = drag.object.x;
+  $('z').value = drag.object.z;
+});
+function captureGroup() {
+  const entries = selection.map(object=>{
+    const mesh = meshes.get(object.id);
+    return {object,position:mesh.position.clone(),rotation:mesh.quaternion.clone(),scale:mesh.scale.clone()};
+  });
+  const origins = new T.Box3().setFromPoints(entries.map(entry=>entry.position));
+  return {
+    entries,center:groupPivot.position.clone(),
+    minOffset:positionMin.clone().sub(origins.min),
+    maxOffset:positionMax.clone().sub(origins.max)
+  };
+}
+function applyGroup(group,mode,value) {
+  const change = value.clone();
+  if (mode==='translate') {
+    if (snapsToGrid(selection)) {
+      for (const axis of axes) change[axis] = Math.round(change[axis]);
+    }
+    change.clamp(group.minOffset,group.maxOffset);
+  }
+  if (mode==='scale') {
+    const axis = transform.axis.toLowerCase();
+    const sizes = group.entries.map(entry=>entry.scale[axis]);
+    change[axis] = T.MathUtils.clamp(change[axis],.25/Math.min(...sizes),5/Math.max(...sizes));
+  }
+  const positions = group.entries.map(({position})=>{
+    if (mode==='translate') return position.clone().add(change);
+    const offset = position.clone().sub(group.center);
+    if (mode==='rotate') offset.applyQuaternion(change);
+    else offset.multiply(change);
+    return offset.add(group.center);
+  });
+  if (positions.some(position=>axes.some(axis=>position[axis]<positionMin[axis]-1e-8 || position[axis]>positionMax[axis]+1e-8))) return;
+  const orientation = new T.Euler();
+  for (const [index,{object,rotation,scale}] of group.entries.entries()) {
+    const next = positions[index].clamp(positionMin,positionMax);
+    for (const axis of axes) object[axis] = next[axis];
+    if (mode==='rotate') {
+      orientation.setFromQuaternion(rotation.clone().premultiply(change));
+      for (const axis of axes) object[rotationFields[axis]] = T.MathUtils.radToDeg(orientation[axis]);
+    } else if (mode==='scale') {
+      for (const axis of axes) object[scaleFields[axis]] = T.MathUtils.clamp(scale[axis]*change[axis],.25,5);
+    }
+    syncMesh(object);
+  }
+  if (mode==='translate') groupPivot.position.copy(group.center).add(change);
+  if (mode==='scale') groupPivot.scale.copy(change);
+  updateSelectionBounds();
+}
+transform.addEventListener('objectChange',()=>{
+  const {mode} = transform;
+  if (objectDrag?.group) {
+    const group = objectDrag.group;
+    const value = mode==='translate' ? groupPivot.position.clone().sub(group.center)
+      : mode==='rotate' ? groupPivot.quaternion : groupPivot.scale;
+    applyGroup(group,mode,value);
+    return;
+  }
+  const [selected] = selection;
+  if (transform.mode==='rotate') {
+    for (const [axis,field] of Object.entries(rotationFields)) {
+      selected[field] = T.MathUtils.radToDeg(transform.object.rotation[axis]);
+      showField(selected,field);
+    }
+  } else {
+    const axis = transform.axis.toLowerCase();
+    if (transform.mode==='scale') {
+      const field = scaleFields[axis];
+      const input = $(field);
+      const value = Math.round(transform.object.scale[axis]*100)/100;
+      selected[field] = T.MathUtils.clamp(value,Number(input.min),Number(input.max));
+      showField(selected,field);
+    } else {
+      selected[axis] = Math.round(transform.object.position[axis]*100)/100;
+      showField(selected,axis);
+    }
+  }
+  syncMesh(selected);
+  updateSelectionBounds();
+});
+canvas.addEventListener('pointerup',event=>{
+  if (objectDrag?.pointerId===event.pointerId) {
+    const {object,moved} = objectDrag;
+    finishDrag();
+    if (object && !moved && selection.length>1) select(object);
+    return;
+  }
+  const press = selectionPress;
+  if (press?.id!==event.pointerId || event.button!==0) return;
+  selectionPress = null;
+  if (playing || terrainTool.active() || press.moved || Math.hypot(event.clientX-press.x,event.clientY-press.y)>5) return;
+  if (press.object && meshes.has(press.object.id)) select(press.object,press.extend);
+  else if (!press.extend) select(null);
+});
+for (const type of ['pointercancel','lostpointercapture']) {
+  canvas.addEventListener(type,event=>{
+    if (objectDrag?.pointerId===event.pointerId) finishDrag();
+    if (selectionPress?.id===event.pointerId) selectionPress=null;
+  });
+}
+canvas.addEventListener('dragover',event=>{
+  if (playing || !event.dataTransfer.types.includes(catalogDragType)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'copy';
+});
+canvas.addEventListener('drop',event=>{
+  const assetId = event.dataTransfer.getData(catalogDragType);
+  if (playing || !event.dataTransfer.types.includes(catalogDragType) || !catalog.has(assetId)) return;
+  event.preventDefault();
+  aimRay(event);
+  plane.constant = 0;
+  if (!ray.ray.intersectPlane(plane,intersection) || Math.abs(intersection.x)>80 || Math.abs(intersection.z)>80) return;
+  editScene(()=>{
+    const snap = gridSnap && catalog.get(assetId).modular;
+    const object = add(assetId,snapPosition(intersection.x,snap),snapPosition(intersection.z,snap));
+    if (object) select(object);
+  });
+});
+
+const playCameraFocus = new T.Vector3();
+const playCameraAim = new T.Vector3();
+const playCameraOffset = new T.Vector3();
+const playCameraRay = new T.Raycaster();
+const platformCamera=new T.OrthographicCamera(-9,9,5,-5,.05,110);
+let platformAspect=0;
+const cameraHits = [];
+const cameraWallMargin = .28;
+let cameraClearance = null;
+const defaultCameraDistance = 10;
+const minCameraDistance = 2.5;
+const defaultCameraPitch = Math.atan2(6,8);
+let playCameraYaw = 0, playCameraPitch = defaultCameraPitch, playCameraDistance = defaultCameraDistance;
+let firstPersonPitch = 0;
+let cameraDrag;
+let automaticMousePress = null;
+const mouseHoldDelay = 180;
+function isFirstPerson() {
+  return playerSettings.camera==='first' || (playerSettings.camera==='both' && playCameraDistance===minCameraDistance);
+}
+function isPlatformCamera(){return playerSettings.camera==='platform';}
+function hasMouseLock() {
+  return document.pointerLockElement===canvas;
+}
+function updatePlayCameraMode() {
+  const firstPerson = isFirstPerson();
+  avatar.visible = !firstPerson;
+  $('crosshair').hidden = !firstPerson;
+  const firstPersonHint = hasMouseLock()
+    ? 'Primeira pessoa · Mova o mouse para olhar · Esc libera o cursor'
+    : 'Primeira pessoa · Clique na cena para capturar o mouse';
+  $('hint').textContent = isPlatformCamera() ? 'A/D ou ←/→ para mover · Espaço para pular · Shift para correr · E para interagir'
+    : firstPerson ? firstPersonHint+(playerSettings.camera==='both' ? ' · Role para baixo para voltar à terceira pessoa' : '') : hints.play;
+}
+function requestMouseLock() {
+  if (hasMouseLock() || !canvas.requestPointerLock) return;
+  const request = canvas.requestPointerLock();
+  request?.catch(()=>{});
+}
+function releaseMouseLock() {
+  if (hasMouseLock()) document.exitPointerLock();
+}
+document.addEventListener('pointerlockchange',()=>{
+  if (!hasMouseLock()) automaticMousePress = null;
+  if (hasMouseLock() && (!playing || !isFirstPerson() || $('avatar-dialog').open)) {
+    releaseMouseLock();
+    return;
+  }
+  if (playing && isFirstPerson()) {
+    if (!hasMouseLock()) {
+      keys.clear();
+      jumpRequested = false;
+    }
+    updatePlayCameraMode();
+  }
+});
+canvas.addEventListener('click',event=>{
+  if (!playing || !isFirstPerson() || event.button!==0 || document.querySelector('dialog[open]')) return;
+  requestMouseLock();
+  if (!weaponById(playerProgress.weapon)?.automatic) attackWithMouse();
+});
+canvas.addEventListener('mousemove',event=>{
+  if (!playing || !isFirstPerson() || !hasMouseLock()) return;
+  playCameraYaw -= event.movementX*.007;
+  firstPersonPitch = T.MathUtils.clamp(firstPersonPitch+event.movementY*.006,-1.35,1.35);
+  followAvatar(0);
+});
+function stopCameraDrag() {
+  if (!cameraDrag) return;
+  const {id} = cameraDrag;
+  cameraDrag = null;
+  canvas.classList.remove('orbiting-character');
+  if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+}
+canvas.addEventListener('pointerdown',event=>{
+  if (!playing || cameraDrag || event.pointerType!=='mouse' || event.button!==0 || document.querySelector('dialog[open]')) return;
+  if(isPlatformCamera()){
+    if(weaponById(playerProgress.weapon)?.automatic){
+      automaticMousePress=event.pointerId;
+      fireEquippedWeapon();
+    }else attackWithMouse();
+    return;
+  }
+  if (isFirstPerson()) {
+    if (weaponById(playerProgress.weapon)?.automatic) {
+      automaticMousePress = event.pointerId;
+      requestMouseLock();
+      fireEquippedWeapon();
+    }
+    return;
+  }
+  cameraDrag = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,started:performance.now(),firing:false};
+  canvas.setPointerCapture(event.pointerId);
+  canvas.classList.add('orbiting-character');
+});
+canvas.addEventListener('pointermove',event=>{
+  if (cameraDrag?.id!==event.pointerId) return;
+  if (!cameraDrag.moved && Math.hypot(event.clientX-cameraDrag.x,event.clientY-cameraDrag.y)<5) return;
+  cameraDrag.moved = true;
+  playCameraYaw -= (event.clientX-cameraDrag.x)*.007;
+  playCameraPitch = T.MathUtils.clamp(playCameraPitch+(event.clientY-cameraDrag.y)*.006,.15,1.23);
+  cameraDrag.x = event.clientX;
+  cameraDrag.y = event.clientY;
+  followAvatar(0);
+});
+for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+  canvas.addEventListener(type,event=>{
+    if (cameraDrag?.id!==event.pointerId) return;
+    const shoot = type==='pointerup' && !cameraDrag.moved && !cameraDrag.firing &&
+      Math.hypot(event.clientX-cameraDrag.x,event.clientY-cameraDrag.y)<5;
+    stopCameraDrag();
+    if (shoot && playing && !isFirstPerson() && !document.querySelector('dialog[open]')) attackWithMouse();
+  });
+}
+
+for (const type of ['pointerup','pointercancel']) {
+  window.addEventListener(type,event=>{
+    if (automaticMousePress===event.pointerId) automaticMousePress = null;
+  });
+}
+window.addEventListener('blur',()=>{ automaticMousePress = null; stopCameraDrag(); });
+
+canvas.addEventListener('wheel',event=>{
+  if (!playing || event.ctrlKey || event.metaKey || !event.deltaY) return;
+  if (playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
+  event.preventDefault();
+  const pixelsPerUnit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
+  const factor = Math.exp(event.deltaY*pixelsPerUnit*.0015);
+  const wasFirstPerson = isFirstPerson();
+  playCameraDistance = T.MathUtils.clamp(playCameraDistance*factor,playerSettings.camera==='third' ? Math.max(2.5,minCameraDistance+.5) : minCameraDistance,24);
+  if (isFirstPerson()!==wasFirstPerson) {
+    cameraClearance = null;
+    if (isFirstPerson()) {
+      stopCameraDrag();
+      if (navigator.userActivation?.isActive) requestMouseLock();
+    } else {
+      releaseMouseLock();
+    }
+    updatePlayCameraMode();
+  }
+  followAvatar(0);
+},{passive:false});
+
+let cameraReturn;
+const eventSounds = {chime:[523,659,784],alert:[440,330,220],pickup:[660,880]};
+let eventAudio, messageTimer, soundRound = 0;
+const decodedSounds = new Map();
+const playingSounds = new Set();
+
+const pendingBlasts = new Set();
+const pendingPunches = new Map();
+function stopEventSounds() {
+  automaticMousePress = null;
+  stopCameraDrag();
+  for (const timer of pendingBlasts) clearTimeout(timer);
+  pendingBlasts.clear();
+  clearTimeout(playerPunchTimer);
+  playerPunchTime = -Infinity;
+  fist.visible = false;
+  for (const punch of pendingPunches.values()) clearTimeout(punch.timer);
+  pendingPunches.clear();
+  shotVisuals.clear();
+  clearCharacterActions();
+  soundRound++;
+  for (const source of playingSounds) source.stop();
+  playingSounds.clear();
+}
+function playUploadedSound(id) {
+  const round = soundRound;
+  if (!decodedSounds.has(id)) {
+    if (decodedSounds.size>=16) decodedSounds.delete(decodedSounds.keys().next().value);
+    decodedSounds.set(id,fetch('/api/sounds/'+encodeURIComponent(id)).then(response=>{
+      if (!response.ok) throw new Error('Som indisponível');
+      return response.arrayBuffer();
+    }).then(bytes=>eventAudio.decodeAudioData(bytes)));
+  }
+  decodedSounds.get(id).then(buffer=>{
+    if (!playing || soundRound!==round || eventAudio.state!=='running' || playingSounds.size>=12) return;
+    const source = eventAudio.createBufferSource();
+    source.buffer = buffer;
+    source.connect(eventAudio.destination);
+    playingSounds.add(source);
+    source.onended = ()=>{ playingSounds.delete(source); source.disconnect(); };
+    source.start();
+  }).catch(()=>{ decodedSounds.delete(id); });
+}
+const eventResults = new Map();
+
+function unlockEventAudio() {
+  if (!playing && !shared && this!==$('play')) return;
+  if (!window.AudioContext) return;
+  eventAudio ??= new AudioContext();
+  if (eventAudio.state==='suspended') eventAudio.resume().catch(()=>{});
+}
+$('play').addEventListener('click',unlockEventAudio);
+window.addEventListener('pointerdown',unlockEventAudio);
+window.addEventListener('keydown',unlockEventAudio);
+
+function teleportPlayer(action) {
+  jumping=false;
+  jumpsUsed=0;
+  avatar.position.set(action.x,action.y+halfHeight,action.z);
+  velocity = 0;
+  grounded = false;
+  playCameraFocus.copy(avatar.position);
+  cameraClearance = null;
+  updateAvatarBox();
+  touchContactBox.copy(avatarBox).expandByScalar(.015);
+  followAvatar(0);
+}
+let dispatchingDamage = false;
+function applyEventDamage(amount,hit=false) {
+  if (!health || dispatchingDamage) return false;
+  setHealth(Math.max(0,health-amount));
+  dispatchingDamage = true;
+  try {
+    if (hit) encounters.playerEvent('receiveHit');
+    encounters.playerEvent('damage');
+  } finally { dispatchingDamage = false; }
+  if (!health) beginDeath('Você ficou sem vida.');
+  return true;
+}
+function collectPlacement(object,mesh,force=false) {
+  if (collected.has(object.id)) return false;
+  const pickup = object.components?.inventoryPickup;
+  if (pickup && ((!force && !pickup.onTouch) || !updatePlayerProgress(playerProgress,{...pickup,action:'giveItem'}))) return false;
+  collected.add(object.id);
+  if (force || pickup) consumedHealing.add(object.id);
+  if (force || pickup || !object.components?.healOnTouch) mesh.visible = false;
+  score();
+  const item = pickup?.item ?? catalog.get(object.assetId)?.name;
+  encounters.objectEvent('inventoryCollect',object,undefined,undefined,item);
+  encounters.playerEvent('inventoryCollect',item);
+  return true;
+}
+function playShot(id) {
+  const weapon = weaponById(id);
+  if (!playing || !weapon) return;
+  shotTime = performance.now();
+  presentEventEffect({action:'playSound',sound:weapon.sound});
+}
+function attackDirection() {
+  return isFirstPerson() ? camera.getWorldDirection(new T.Vector3()) : avatar.getWorldDirection(new T.Vector3());
+}
+function attackWithMouse() {
+  if (playerProgress.weapon) { fireEquippedWeapon(); return; }
+  if (!playing || !health || won || deathTime!==null || performance.now()-playerPunchTime<punchDurationMs) return;
+  const direction = attackDirection();
+  if (roomId) {
+    multiplayer?.sendAction({type:'playerPunch',direction:direction.toArray()});
+    return;
+  }
+  playerPunchTime = performance.now();
+  playerPunchTimer = setTimeout(()=>{
+    if (!playing || !health || won || playerProgress.weapon) return;
+    const target = playerPunchTarget(avatar.position.clone().add(new T.Vector3(0,.3,0)),
+      direction,playerSettings.punchRange,localShotTargets());
+    if (target) showObjectDamage(target,damageObjectByAmount(objectHealthStates,target,playerSettings.punchDamage));
+  },punchImpactMs);
+}
+function fireEquippedWeapon() {
+  const weapon = weaponById(playerProgress.weapon);
+  if (!weapon || !health || won || deathTime!==null) return;
+  const now = performance.now();
+  if (roomId ? !playerProgress.ammo : !spendShot(playerProgress,now)) return;
+  const direction = attackDirection();
+  if (roomId && !multiplayer?.sendAction({type:'fireWeapon',direction:direction.toArray()})) return;
+  if (roomId) return;
+  renderPlayerProgress();
+  const origin = avatar.position.clone();
+  origin.y += .3;
+  const {hits,ends,impact} = resolveWeaponShot(origin,direction,localShotTargets(Boolean(weapon.blastRadius)),weapon);
+  const weaponId = playerProgress.weapon;
+  shotVisuals.add({weapon:weaponId,origin:origin.toArray(),ends});
+  playShot(weaponId);
+  if (impact) {
+    const timer = setTimeout(()=>{
+      pendingBlasts.delete(timer);
+      shotVisuals.explode(impact.toArray(),weapon.blastRadius);
+      applyWeaponHits(blastTargets(impact,direction,localShotTargets(),weapon.blastRadius,hits),weaponId);
+    },shotTravelSeconds(origin.distanceTo(impact),weapon)*1000);
+    pendingBlasts.add(timer);
+  } else if (!weapon.blastRadius) applyWeaponHits(hits,weaponId);
+  encounters.playerEvent('shoot');
+}
+function localShotTargets(includeDecor=false) {
+  const targets = [];
+  for (const object of objects) {
+    const mesh = meshes.get(object.id);
+    if (!mesh.visible) continue;
+    const reacts = object.components?.health || object.eventRules?.some(rule=>rule.event==='hit');
+    if (!reacts && object.behavior!=='solid' && object.behavior!=='door' && !(includeDecor && object.behavior==='decor')) continue;
+    targets.push({object,reacts,boxes:activeChaserIds.has(object.id) ? [mesh.userData.bounds] : mesh.userData.colliders ?? [mesh.userData.bounds]});
+  }
+  return targets;
+}
+function applyWeaponHits(hits,weaponId) {
+  for (const hit of hits) {
+    const damage = damageObject(objectHealthStates,hit,weaponId);
+    showObjectDamage(hit,damage,true);
+  }
+}
+function showObjectDamage(hit,damage,isShot=false) {
+  if (damage?.health>0) presentEventEffect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
+  if (isShot) encounters.objectEvent('hit',hit);
+  if (isShot || damage) encounters.objectEvent('receiveHit',hit);
+  if (damage?.health===0) {
+    if (damage.hide) { consumedHealing.add(hit.id); meshes.get(hit.id).visible = false; }
+    encounters.objectEvent('destroyed',hit);
+  }
+}
+const characterActions = new Map();
+function updateCharacterActions(now) {
+  for (const [id,animation] of characterActions) {
+    const mesh = meshes.get(id);
+    const model = mesh?.userData.characterModel;
+    const pose = model && mesh.visible && characterAnimationPose(animation.kind,(now-animation.started)/1000);
+    if (!pose) {
+      characterActions.delete(id);
+      if (model && !activeChaserIds.has(id)) poseAvatar(model,{lift:standingHalfHeight});
+    } else {
+      poseAvatar(model,{...pose,lift:standingHalfHeight+(pose.lift ?? 0)});
+    }
+  }
+}
+function clearCharacterActions() {
+  for (const id of characterActions.keys()) {
+    const model = meshes.get(id)?.userData.characterModel;
+    if (model) poseAvatar(model,{lift:standingHalfHeight});
+  }
+  characterActions.clear();
+}
+function startCharacterPunch(action) {
+  const id = action.target;
+  const mesh = meshes.get(id);
+  if (!playing || !health || won || !mesh?.visible || !mesh.userData.characterModel) return false;
+  const now = performance.now();
+  if (now<(pendingPunches.get(id)?.until ?? 0)) return false;
+  presentEventEffect({action:'animateCharacter',target:id,animation:'punch'});
+  const animation = characterActions.get(id);
+  const timer = setTimeout(()=>{
+    if (!playing || !health || won || !mesh.visible || characterActions.get(id)!==animation) return;
+    const position = mesh.position.clone().add(new T.Vector3(0,.62,0));
+    const direction = mesh.getWorldDirection(new T.Vector3());
+    const cover = localShotTargets().filter(({object})=>object.id!==id &&
+      (object.behavior==='solid' || object.behavior==='door'));
+    if (punchHitsPlayer({position,direction,boxes:[mesh.userData.bounds],player:avatar.position,range:action.range,cover})) {
+      applyEventDamage(action.amount,true);
+    }
+  },punchImpactMs);
+  pendingPunches.set(id,{timer,until:now+punchDurationMs});
+  return true;
+}
+function presentEventEffect(action) {
+  if (action.action==='playerPunch') { playerPunchTime = performance.now(); return true; }
+  if (action.action==='punchPlayer') return startCharacterPunch(action);
+  if(action.action==='alertPursuer'){
+    const mesh=meshes.get(action.target);
+    if(!playing || !health || !mesh?.visible || !isChaseTarget(mesh.userData.object))return false;
+    encounters.alert(action.target);
+    return true;
+  }
+  if(action.action==='changeScene'){
+    if(!playing || roomId || pendingScene || action.scene===activeSceneId || !projectScenes.has(action.scene))return false;
+    pendingScene=action;
+    return true;
+  }
+  const effect=effectSwitches[action.action];
+  if(effect){
+    if(!playing)return false;
+    if(effect.component==='flashlight')return setFlashlight(effect.enabled);
+    const object=meshes.get(action.target)?.userData.object;
+    const attachment=effect.component==='light' && accessoryLights(catalog.get(object?.assetId)?.appearance).length>0;
+    if(!object?.components?.[effect.component] && !attachment)return false;
+    if(attachment)accessoryLightOverrides.set(object.id,effect.enabled);
+    if(object.components?.[effect.component])setEffectEnabled(disabledEffects[effect.component],object.id,effect.enabled);
+    return true;
+  }
+  if (action.action==='animateModel') {
+    const mesh=meshes.get(action.target);
+    if(!playing || !mesh)return false;
+    const item=catalog.get(mesh.userData.object.assetId);
+    const clip=item.animations?.find(entry=>modelClipKey(entry)===action.clip);
+    return modelPlayback.play(mesh,item,clip,performance.now());
+  }
+  if (action.action==='animateCharacter') {
+    const mesh = meshes.get(action.target);
+    if (!playing || !mesh?.visible || !mesh.userData.characterModel) return false;
+    characterActions.set(action.target,{kind:action.animation,started:performance.now()});
+    return true;
+  }
+  if (action.action==='weaponBlast') {
+    if (playing) shotVisuals.explode(action.position,action.radius);
+    return true;
+  }
+  if (action.action==='weaponFired' || action.action==='weaponTrace') {
+    if (playing) shotVisuals.add(action);
+    if (action.action==='weaponFired') playShot(action.weapon);
+    return true;
+  }
+  if (!playing) return false;
+  if (['startObjectives','completeObjective','completeMission'].includes(action.action) && (!health || won)) return false;
+  const updated = updatePlayerProgress(playerProgress,action,objectives);
+  if (updated!==undefined) {
+    if (updated) {
+      const completed = ['completeObjective','completeMission'].includes(action.action) && playerProgress.stage===objectives.length;
+      if (completed) won = true;
+      score();
+      if (completed) encounters.playerEvent('missionCompleted');
+    }
+    return updated;
+  }
+  if (action.action==='collectObject') {
+    const mesh = meshes.get(action.target);
+    if (!mesh?.visible || mesh.userData.object.behavior!=='collect' || collected.has(action.target) ||
+        isChaseTarget(mesh.userData.object)) return false;
+    return collectPlacement(mesh.userData.object,mesh,true);
+  }
+  if (action.action==='healPlayer') {
+    if (!health || health===playerSettings.health) return false;
+    setHealth(Math.min(playerSettings.health,health+action.amount));
+    return true;
+  }
+  if (action.action==='damagePlayer') return applyEventDamage(action.amount);
+  if (action.action==='teleportPlayer') {
+    if (!health || won) return false;
+    teleportPlayer(action);
+    return true;
+  }
+  if (action.action==='showMessage') {
+    const message = $('event-message');
+    message.textContent = action.text;
+    message.hidden = false;
+    clearTimeout(messageTimer);
+    messageTimer = setTimeout(()=>{ message.hidden = true; },3500);
+  } else if (action.action==='playSound' && eventAudio?.state==='running') {
+    if (!Object.hasOwn(eventSounds,action.sound)) { playUploadedSound(action.sound); return true; }
+    for (const [index,frequency] of eventSounds[action.sound].entries()) {
+      const start = eventAudio.currentTime+index*.12;
+      const tone = eventAudio.createOscillator();
+      const volume = eventAudio.createGain();
+      tone.frequency.value = frequency;
+      volume.gain.setValueAtTime(.001,start);
+      volume.gain.exponentialRampToValueAtTime(.075,start+.02);
+      volume.gain.exponentialRampToValueAtTime(.001,start+.18);
+      tone.connect(volume).connect(eventAudio.destination);
+      tone.onended = ()=>{ tone.disconnect(); volume.disconnect(); };
+      tone.start(start);
+      tone.stop(start+.19);
+    }
+  }
+}
+function recordEventResult(source,index,result) {
+  if (shared) return;
+  const key = (source?.id ?? source ?? 'scene')+':'+index;
+  const t = performance.now();
+  const last = eventResults.get(key);
+  if (last?.result===result && t-last.time<500) return;
+  eventResults.set(key,{result,time:t});
+  const location = typeof source==='string' ? source
+    : source ? pieceName(source) : 'Cena';
+  const item = document.createElement('li');
+  item.textContent = location+' · Evento '+(index+1)+' · '+result;
+  const list = $('event-log');
+  list.prepend(item);
+  if (list.children.length>12) list.lastElementChild.remove();
+}
+
+function commitSceneChange(){
+  const transition=pendingScene;
+  if(!transition || !playing)return;
+  pendingScene=undefined;
+  const carry={
+    health:transition.keepHealth ? health || undefined : undefined,
+    inventory:transition.keepInventory ? new Map(playerProgress.items) : undefined,
+    equippedItem:transition.keepInventory ? playerProgress.equippedItem : null,
+    points:transition.keepScore ? playerProgress.points : undefined,
+    scoring:transition.keepScore && playerProgress.scoring
+  };
+  mountGameScene(transition.scene,{arrival:transition.arrival,carry});
+}
+function mountGameScene(id,entry){
+  dialoguePlayer.close();
+  inventoryUI.close();
+  releaseMouseLock();
+  stopCameraDrag();
+  keys.clear();
+  clearTimeout(messageTimer);
+  $('event-message').hidden=true;
+  encounters.reset();
+  restorePaths();
+  clearVehicles();
+  activeSceneId=id;
+  loadSceneData(projectScenes.get(id).data);
+  enterPlay(entry);
+}
+function enterPlay(transition) {
+  $('event-diagnostics').hidden = Boolean(shared);
+  $('event-log').replaceChildren();
+  eventResults.clear();
+  finishDrag();
+  if (!playing) {
+    if(projectScenes.size>1)storeActiveScene();
+    editorSceneId=activeSceneId;
+    cameraReturn = {position:camera.position.clone(),target:controls.target.clone()};
+    if(activeSceneId!==startSceneId){
+      activeSceneId=startSceneId;
+      loadSceneData(projectScenes.get(startSceneId).data);
+    }
+  }
+  if(!playing || transition){
+    sceneEntry=transition;
+    playCameraYaw = 0;
+    playCameraPitch = defaultCameraPitch;
+    firstPersonPitch = 0;
+    playCameraDistance = (playerSettings.camera==='first' || (playerSettings.camera==='both' && shared && pageQuery.get('visao')==='primeira-pessoa'))
+      ? minCameraDistance : defaultCameraDistance;
+  }
+  terrainTool.mode(false);
+  transform.detach();
+  playing=true;
+  pathEditor.preview(null);
+  resetPaths();
+  applyLighting(true);
+  controls.enabled=false;
+  grid.visible=false;
+  outline.visible=false;
+  document.body.classList.add('playing');
+  $('play').textContent=shared || viewingDraft ?'↻ Reiniciar':'■ Voltar ao editor';
+  $('mode').textContent='Modo jogo';
+  updatePlayCameraMode();
+  $('health').hidden = hud.health===false;
+  reset(false,Boolean(transition?.server));
+}
+function exitPlay() {
+  modelPlayback.clear();
+  particles.reset();
+  dialoguePlayer.close();
+  inventoryUI.close();
+  syncInventoryDrops([]);
+  $('open-inventory').hidden=true;
+  stopEventSounds();
+  resetSwimming();
+  releaseMouseLock();
+  stopCameraDrag();
+  playing=false;
+  pendingScene=undefined;
+  updateFlashlightHUD();
+  restorePaths();
+  if(activeSceneId!==editorSceneId){
+    activeSceneId=editorSceneId;
+    const entry=projectScenes.get(activeSceneId);
+    loadSceneData(entry.data,entry.selectedIds);
+  }
+  pathEditor.preview(selection.length===1?selection[0]:null);
+  clearVehicles();
+  applyLighting();
+  encounters.reset();
+  controls.enabled=true;
+  grid.visible=true;
+  outline.visible=selection.length>0;
+  attachSelection();
+  avatar.visible=false;
+  $('crosshair').hidden = true;
+  document.body.classList.remove('playing');
+  $('play').textContent='▶ Testar jogo';
+  $('mode').textContent='Editor 3D';
+  updateEditorHint();
+  $('score').hidden=true;
+  $('player-progress').hidden=true;
+  $('current-objective').hidden=true;
+  $('event-diagnostics').hidden = true;
+  $('event-message').hidden = true;
+  clearTimeout(messageTimer);
+  $('health').hidden=true;
+  $('checkpoint-status').hidden=true;
+  restoreScenePieces();
+  camera.position.copy(cameraReturn.position);
+  controls.target.copy(cameraReturn.target);
+  controls.update();
+  keys.clear();
+}
+function setCheckpoint(value) {
+  checkpoint = value ?? null;
+  $('checkpoint-status').hidden = !checkpoint || !playing;
+}
+function reset(keepCheckpoint=false,serverTransition=false) {
+  const transition=keepCheckpoint && checkpoint ? undefined : sceneEntry;
+  pendingScene=undefined;
+  configureFlashlight();
+  particles.reset();
+  jumping=false;
+  jumpsUsed=0;
+  modelPlayback.clear();
+  dialoguePlayer.close();
+  inventoryUI.close();
+  if(!roomId && (!keepCheckpoint || !checkpoint))syncInventoryDrops([]);
+  if(!roomId)resetPaths();
+  resetSwimming();
+  shotTime = -Infinity;
+  clearVehicles();
+  stopEventSounds();
+  if (!serverTransition && multiplayer?.respawn(keepCheckpoint)) awaitingRoomRespawn = true;
+  if (!keepCheckpoint) setCheckpoint(null);
+  won=false;
+  deathTime = null;
+  halfHeight = standingHalfHeight;
+  crouchPose = 0;
+  jumpRequested = false;
+  damageClock = 0;
+  damageCooldowns.clear();
+  healingContacts.clear();
+  setHealth(Math.min(transition?.carry?.health ?? playerSettings.health,playerSettings.health));
+  if (!checkpoint || multiplayerWorld) {
+    objectHealthStates.clear();
+    consumedHealing.clear();
+    collected.clear();
+    if (!multiplayerWorld) {
+      playerProgress = createPlayerProgress(playerSettings.weapon,hud.objectivesAtStart!==false);
+      const carry=transition?.carry;
+      if(carry?.inventory){
+        playerProgress.items=new Map(carry.inventory);
+        if(carry.inventory.has(carry.equippedItem))playerProgress.equippedItem=carry.equippedItem;
+      }
+      if(carry?.points!==undefined){
+        playerProgress.points=carry.points;
+        playerProgress.scoring=carry.scoring;
+      }
+    }
+    encounters.reset();
+    disabledObjectIds.clear();
+    disabledEffects=initialDisabledEffects(objects);
+    accessoryLightOverrides.clear();
+    for (const object of objects) {
+      const activation = activationSpec(object);
+      if (activation && activation.startsDisabled!==false) disabledObjectIds.add(object.id);
+    }
+    restoreScenePieces();
+    if (multiplayerWorld) applySharedWorld(multiplayerWorld);
+  }
+  if (!roomId && terrain) {
+    for (const object of objects) {
+      if (!object.components?.vehicle) continue;
+      movedVehicles.add(object);
+      syncMesh({...object,y:object.y+terrainHeight(terrain,object.x,object.z)});
+    }
+  }
+  const spawnPoints=objects.filter(o=>o.behavior==='spawn' && !isChaseTarget(o) && !disabledObjectIds.has(o.id));
+  const spawn=spawnPoints.find(o=>o.id===transition?.arrival) ?? spawnPoints[0];
+  avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? [spawn?.x??0,Math.max(spawn?.y??0,terrainHeight(terrain,spawn?.x??0,spawn?.z??0))+.62,spawn?.z??0]);
+  avatar.rotation.y = Math.PI;
+  strideDistance = 0;
+  setPlayerPose();
+  playCameraFocus.copy(avatar.position);
+  cameraClearance = null;
+  followAvatar(0);
+  velocity=0;
+  grounded=true;
+  updateAvatarBox();
+  touchContactBox.copy(avatarBox).expandByScalar(.015);
+  encounters.update(0);
+  resetRace();
+  updateDoorHint();
+  score();
+}
+const inventoryDrops=new Map();
+function syncInventoryDrops(drops){
+  const ids=new Set(drops.map(drop=>drop.id));
+  for(const [id,{mesh}] of inventoryDrops){
+    if(ids.has(id))continue;
+    mesh.removeFromParent();
+    mesh.material.dispose();
+    inventoryDrops.delete(id);
+  }
+  for(const drop of drops){
+    if(inventoryDrops.has(drop.id))continue;
+    const mesh=new T.Mesh(geometries.gem,new T.MeshStandardMaterial({color:'#f5c561',emissive:'#80551b',emissiveIntensity:.45}));
+    mesh.position.set(drop.x,drop.y,drop.z);
+    mesh.scale.setScalar(.52);
+    scene.add(mesh);
+    inventoryDrops.set(drop.id,{drop,mesh});
+  }
+}
+function nearbyInventoryDrop(){
+  const position=avatar.position.toArray();
+  return [...inventoryDrops.values()].find(({drop})=>dropInRange(drop,position))?.drop;
+}
+function collectInventoryDrop(drop){
+  if(roomId)return multiplayer?.sendAction({type:'inventoryPickup',id:drop.id});
+  if(!updatePlayerProgress(playerProgress,{action:'giveItem',item:drop.item,amount:1}))return false;
+  syncInventoryDrops([...inventoryDrops.values()].filter(entry=>entry.drop.id!==drop.id).map(entry=>entry.drop));
+  renderPlayerProgress();
+  encounters.playerEvent('inventoryCollect',drop.item);
+  return true;
+}
+function inventoryRecipient(item){
+  if(!item || driving || roomCar)return null;
+  let recipient=null,best=inventoryReach;
+  for(const object of objects){
+    const rules=object.eventRules;
+    if(!rules?.some(rule=>rule.event==='inventoryDeliver' && (!rule.inventoryItem || rule.inventoryItem===item)))continue;
+    if(!roomId && !matchingDeliveryRule(rules,item,playerProgress.items,encounters.variables,100*health/playerSettings.health))continue;
+    const mesh=meshes.get(object.id);
+    if(!mesh.visible)continue;
+    const distance=mesh.userData.bounds.distanceToPoint(avatar.position);
+    if(distance>best)continue;
+    best=distance;
+    recipient={id:object.id,name:pieceName(object),object};
+  }
+  return recipient;
+}
+function performInventoryAction(operation,item){
+  if(!playing || !health || won || !playerProgress.items.has(item))return false;
+  if(['drop','deliver'].includes(operation) && (driving || roomCar))return false;
+  const recipient=operation==='deliver'?inventoryRecipient(item):null;
+  if(operation==='deliver' && !recipient)return false;
+  if(roomId)return multiplayer?.sendAction({type:'inventoryAction',operation,item,id:recipient?.id});
+  if(operation==='drop' && inventoryDrops.size>=maxInventoryDrops)return false;
+  const inventoryBefore=recipient?new Map(playerProgress.items):undefined;
+  if(!inventoryAction(playerProgress,operation,item))return false;
+  if(operation==='drop'){
+    const x=avatar.position.x+Math.sin(avatar.rotation.y)*.75,z=avatar.position.z+Math.cos(avatar.rotation.y)*.75;
+    const drop={id:T.MathUtils.generateUUID().toLowerCase(),item,x,y:avatar.position.y-halfHeight+.24,z};
+    syncInventoryDrops([...inventoryDrops.values()].map(entry=>entry.drop).concat(drop));
+  }
+  if(recipient)encounters.objectEvent('inventoryDeliver',recipient.object,undefined,undefined,item,inventoryBefore);
+  encounters.playerEvent(inventoryEventByAction[operation],item);
+  renderPlayerProgress();
+  return true;
+}
+function renderPlayerProgress() {
+  const panel = $('player-progress');
+  const weapon = weaponById(playerProgress.weapon);
+  const labels = hud.points!==false && playerProgress.scoring ? ['Pontos '+playerProgress.points] : [];
+  if (weapon) labels.push(weapon.name+' · '+(playerProgress.reloadUntil ? 'Recarregando…' : playerProgress.ammo+'/'+weapon.capacity)+' · F para disparar');
+  const items = [...playerProgress.items];
+  $('open-inventory').hidden=!playing || hud.inventory===false;
+  if(playerProgress.equippedItem && hud.inventory!==false)labels.push('Equipado: '+playerProgress.equippedItem);
+  inventoryUI.render();
+  if (hud.inventory!==false && items.length) labels.push('Inventário '+items.map(([item,count])=>item+' ×'+count).join(', '));
+  panel.hidden = !playing || !labels.length;
+  const text = labels.join(' · ');
+  if (panel.textContent!==text) panel.textContent = text;
+  const objective = $('current-objective');
+  const current = objectives[playerProgress.stage];
+  objective.hidden = !playing || hud.objectives===false || playerProgress.objectivesActive===false || !current || won;
+  const description = current ? 'Etapa '+(playerProgress.stage+1)+'/'+objectives.length+' · '+current.title : '';
+  if (objective.textContent!==description) objective.textContent = description;
+}
+function score() {
+  renderPlayerProgress();
+  $('score').hidden = !playing || (!won && hud.collectibles===false && deathTime===null);
+  const total = objects.filter(o=>o.behavior==='collect' && !isChaseTarget(o)).length;
+  $('score').textContent = won ? 'Objetivo alcançado! · R reinicia' : 'Coletados '+collected.size+'/'+total;
+}
+const pressed = (...names)=>names.some(name=>keys.has(name));
+const avatarBox = new T.Box3();
+const radius=.27;
+const runSpeedMultiplier=8.2/defaultPlayerSettings.speed, crouchSpeedMultiplier=2.55/defaultPlayerSettings.speed;
+function restoreScenePieces() {
+  $('interaction').hidden = true;
+  for (const mesh of meshes.values()) {
+    const object=mesh.userData.object;
+    mesh.visible = !playing || (!isEncounterMarker(object) && !disabledObjectIds.has(object.id));
+    if (catalog.get(object.assetId)?.prefab==='empty') mesh.children[0].material.visible=!playing;
+    if (mesh.userData.doorOpen) {
+      mesh.userData.doorOpen = false;
+      syncMesh(mesh.userData.object);
+    }
+  }
+}
+function hasInteraction(object) {
+  return object.eventRules?.some(rule=>rule.event==='interact');
+}
+let driving;
+let vehicleSpeed=0;
+const movedVehicles=new Set();
+let race,roomRace;
+let roomVehicles=new Map();
+let roomCar=null,roomSeat=null,roomDriver=false;
+let soloSeat=-1;
+
+function placeSeatedPlayer(mesh,index,dt,driver,speed){
+  const seat=objectSeats(mesh.userData.object)[index];
+  if(!seat)return false;
+  const yaw=mesh.rotation.y;
+  avatar.position.fromArray(seatPosition(seat,mesh.position.x,mesh.position.y,mesh.position.z,yaw));
+  avatar.rotation.y=yaw;
+  halfHeight=standingHalfHeight;
+  setPlayerPose({seatPose:driver?'driver':'passenger',halfHeight});
+  if(driver && !cameraDrag){
+    const difference=yaw+Math.PI-playCameraYaw;
+    playCameraYaw+=Math.atan2(Math.sin(difference),Math.cos(difference))*(1-Math.exp(-5*dt));
+  }
+  $('vehicle-hud').hidden=false;
+  $('vehicle-hud').textContent=driver ? Math.round(Math.abs(speed)*3.6)+' km/h · Espaço freia · E sai' :
+    (seat.role==='passenger'?'Passageiro':'Assento do motorista')+' · E sai';
+  return true;
+}
+
+function availableSeat(object){
+  return freeSeat(objectSeats(object),roomVehicles.get(object.id)?.occupants);
+}
+
+function vehicleInput(){
+  const active=!document.hidden && !document.querySelector('dialog[open]');
+  return {
+    throttle:active ? Number(pressed('w','arrowup'))-Number(pressed('s','arrowdown')) : 0,
+    steer:active ? Number(pressed('a','arrowleft'))-Number(pressed('d','arrowright')) : 0,
+    brake:!active || pressed(' ')
+  };
+}
+
+function updateRoomVehicles(dt){
+  const smoothing=1-Math.exp(-dt*21);
+  for(const [id,state] of roomVehicles){
+    const mesh=meshes.get(id);
+    if(!mesh)continue;
+    const object=mesh.userData.object;
+    if(!object.components?.vehicle)continue;
+    const [x,y,z]=state.position;
+    const distance=(mesh.position.x-x)**2+(mesh.position.y-y)**2+(mesh.position.z-z)**2;
+    const initialized=movedVehicles.has(object);
+    const amount=initialized && distance<25 ? smoothing : 1;
+    const difference=state.yaw-mesh.rotation.y;
+    const angle=Math.atan2(Math.sin(difference),Math.cos(difference));
+    if(!initialized || distance>.000001 || Math.abs(angle)>.0001){
+      const yaw=mesh.rotation.y+angle*amount;
+      syncMesh({...object,x:T.MathUtils.lerp(mesh.position.x,x,amount),y:T.MathUtils.lerp(mesh.position.y,y,amount),
+        z:T.MathUtils.lerp(mesh.position.z,z,amount),rotation:T.MathUtils.radToDeg(yaw)});
+    }
+    movedVehicles.add(object);
+  }
+}
+
+function driveRoomVehicle(dt){
+  const state=roomVehicles.get(roomCar),mesh=meshes.get(roomCar);
+  if(!state || !mesh)return false;
+  return placeSeatedPlayer(mesh,roomSeat,dt,roomDriver,state.speed);
+}
+
+function clearVehicles(){
+  driving=undefined;
+  roomCar=roomSeat=null;
+  roomDriver=false;
+  soloSeat=-1;
+  vehicleSpeed=0;
+  for(const object of movedVehicles)if(meshes.has(object.id))syncMesh(object);
+  movedVehicles.clear();
+  $('vehicle-hud').hidden=true;
+  renderRace(null);
+  race=roomRace=undefined;
+}
+function enterVehicle(object,index){
+  driving=object;
+  soloSeat=index;
+  vehicleSpeed=0;
+  if(object.components?.vehicle)movedVehicles.add(object);
+  velocity=0;
+  jumpRequested=false;
+  const mesh=meshes.get(object.id);
+  playCameraYaw=mesh.rotation.y+Math.PI;
+  if(isSoloDriver())encounters.objectEvent('vehicleEnter',object);
+}
+function isSoloDriver(){
+  return Boolean(driving?.components?.vehicle && objectSeats(driving)[soloSeat]?.role==='driver');
+}
+function leaveVehicle(){
+  const object=driving, mesh=meshes.get(object.id);
+  const halfWidth=(mesh.userData.bounds.max.x-mesh.userData.bounds.min.x)/2;
+  const halfDepth=(mesh.userData.bounds.max.z-mesh.userData.bounds.min.z)/2;
+  const positions=[[halfWidth+.55,0],[-halfWidth-.55,0],[0,halfDepth+.55],[0,-halfDepth-.55]];
+  for(const [dx,dz] of positions){
+    const x=mesh.position.x+dx,z=mesh.position.z+dz,feet=terrainHeight(terrain,x,z);
+    if(Math.abs(x)>79 || Math.abs(z)>79 || solidBounds(true).some(box=>overlapsSideHeight(box,x,z,feet)))continue;
+    const wasDriver=isSoloDriver();
+    driving=undefined;soloSeat=-1;vehicleSpeed=0;velocity=0;
+    avatar.position.set(x,feet+standingHalfHeight,z);
+    $('vehicle-hud').hidden=true;
+    if(wasDriver)encounters.objectEvent('vehicleExit',object);
+    return;
+  }
+  presentEventEffect({action:'showMessage',text:'Sem espaço para sair. Mova o veículo.'});
+}
+function driveVehicle(dt){
+  if(!driving)return false;
+  const object=driving, mesh=meshes.get(object.id), config=object.components.vehicle;
+  if(!mesh.visible){driving=undefined;vehicleSpeed=0;$('vehicle-hud').hidden=true;return false;}
+  if(!isSoloDriver())return placeSeatedPlayer(mesh,soloSeat,dt,false,0);
+  if(race && !race.isRacing('solo'))return placeSeatedPlayer(mesh,soloSeat,dt,true,0);
+  const throttle=Number(pressed('w','arrowup'))-Number(pressed('s','arrowdown'));
+  const steer=Number(pressed('a','arrowleft'))-Number(pressed('d','arrowright'));
+  const target=pressed(' ') ? 0 : throttle*config.maxSpeed*(throttle<0?.45:1);
+  const change=(pressed(' ')?config.acceleration*3:config.acceleration)*dt;
+  vehicleSpeed+=T.MathUtils.clamp(target-vehicleSpeed,-change,change);
+  const yaw=mesh.rotation.y+steer*config.steering*dt*T.MathUtils.clamp(vehicleSpeed/3,-1,1);
+  let x=mesh.position.x+Math.sin(yaw)*vehicleSpeed*dt,z=mesh.position.z+Math.cos(yaw)*vehicleSpeed*dt;
+  let y=terrainHeight(terrain,x,z)+object.y;
+  const own=mesh.userData.bounds;
+  const radius=Math.min(1.4,Math.max(.35,Math.min(own.max.x-own.min.x,own.max.z-own.min.z)*.48));
+  const height=Math.max(.5,own.max.y-own.min.y);
+  const blocking=objects.some(other=>{
+    if(other===object || other.components?.water || activeChaserIds.has(other.id) || !['solid','door'].includes(other.behavior))return false;
+    const view=meshes.get(other.id);
+    if(!view.visible)return false;
+    return (view.userData.colliders ?? [view.userData.bounds]).some(box=>box.max.y>y+.06 && box.min.y<y+height &&
+      x+radius>box.min.x && x-radius<box.max.x && z+radius>box.min.z && z-radius<box.max.z);
+  });
+  if(blocking || Math.abs(x)>78 || Math.abs(z)>78){x=mesh.position.x;y=mesh.position.y;z=mesh.position.z;vehicleSpeed=0;}
+  syncMesh({...object,x,y,z,rotation:T.MathUtils.radToDeg(yaw)});
+  return placeSeatedPlayer(mesh,soloSeat,dt,true,vehicleSpeed);
+}
+function resetRace(){
+  const route=roomId?[]:raceRoute(objects);
+  if(route===null){presentEventEffect({action:'showMessage',text:'Corrida: numere os pontos em ordem e marque apenas o último como chegada.'});return;}
+  if(route.length)race=createRaceSession(route);
+}
+function syncSoloRace(){
+  if(!race)return;
+  const driverRequired=race.view('solo').driversOnly;
+  const eligible=health && (isSoloDriver() || !driverRequired);
+  race.sync(performance.now()/1000,eligible?[{id:'solo',name:'Você',order:1}]:[]);
+}
+function updateRace(){
+  if(!race)return;
+  const result=race.advance('solo',avatar.position.toArray(),isSoloDriver(),id=>meshes.get(id).visible);
+  if(result){
+    encounters.objectEvent('racePass',result.gate);
+    if(result.finished){won=true;vehicleSpeed=0;score();}
+  }
+  renderRace(race.view('solo'));
+}
+function raceReady(){
+  const current=roomId?roomRace:race?.view('solo');
+  if(!current)return;
+  if(roomId){
+    multiplayer?.sendAction({type:current.phase==='finished'?'raceRestart':'raceReady'});
+  }else if(current.phase==='finished')reset();
+  else{
+    syncSoloRace();
+    race.toggle('solo');
+    syncSoloRace();
+    renderRace(race.view('solo'));
+  }
+}
+$('race-ready').onclick=raceReady;
+
+function nearbyInteraction(matches=()=>true) {
+  let nearest;
+  let best = 2.1;
+  for (const object of objects) {
+    const mesh = meshes.get(object.id);
+    if (!matches(object) || !mesh.visible || (object.behavior!=='door' && !object.dialogue && !hasInteraction(object) && !object.eventRules?.some(rule=>rule.event==='keyPressed') && availableSeat(object)<0)) continue;
+    if (object.behavior==='door' && activeChaserIds.has(object.id) && !hasInteraction(object)) continue;
+    const distance = mesh.userData.bounds.distanceToPoint(avatar.position);
+    if (distance<best) {
+      best = distance;
+      nearest = mesh;
+    }
+  }
+  return nearest;
+}
+function updateDoorHint() {
+  const mesh = playing && !won && deathTime===null && !driving && !roomCar ? nearbyInteraction() : null;
+  const hint = $('interaction');
+  const drop=playing && !won && deathTime===null && !driving && !roomCar ? nearbyInventoryDrop() : null;
+  hint.hidden=!mesh && !drop;
+  if(drop){hint.textContent='E · Recolher '+drop.item;return;}
+  if (!mesh) return;
+  const object = mesh.userData.object;
+  const keyRule=object.eventRules?.find(rule=>rule.event==='keyPressed');
+  if (keyRule && (!mesh.userData.doorOpen || !hasInteraction(object))) {
+    const key=keyRule.inputKey ?? 'q';
+    hint.hidden=Boolean(mesh.userData.doorOpen);
+    hint.textContent=(key===' ' ? 'Espaço' : key.toUpperCase())+' · '+(object.behavior==='door' ? 'Usar porta' : 'Interagir com '+pieceName(object));
+    return;
+  }
+  const seat=objectSeats(object)[availableSeat(object)];
+  hint.textContent = object.dialogue ? 'E · Conversar com '+object.dialogue.name : seat ? (seat.role==='driver' && object.components?.vehicle ? 'E · Dirigir ' :
+    seat.role==='passenger' ? 'E · Entrar como passageiro em ' : 'E · Sentar em ')+pieceName(object) :
+    hasInteraction(object) ? 'E · Interagir com '+pieceName(object)
+    : mesh.userData.doorOpen ? 'E · Fechar porta' : 'E · Abrir porta';
+}
+function updateAvatarBox() {
+  const p = avatar.position;
+  avatarBox.min.set(p.x-radius,p.y-halfHeight,p.z-radius);
+  avatarBox.max.set(p.x+radius,p.y+halfHeight,p.z+radius);
+}
+function changeDoor(door,open,send=true) {
+  const object = door.userData.object;
+  if (object.behavior!=='door' || Boolean(door.userData.doorOpen)===open) return;
+  updateAvatarBox();
+  door.userData.doorOpen = open;
+  syncMesh(object);
+  const blocked = door.userData.colliders.some(box=>box.intersectsBox(avatarBox));
+  if (blocked || (send && sharedRoomObject(object) && multiplayer?.sendAction({type:'door',id:object.id,open}))) {
+    door.userData.doorOpen = !open;
+    syncMesh(object);
+  }
+}
+function interactNearby() {
+  if (deathTime!==null) return;
+  if(roomCar){multiplayer?.sendAction({type:'vehicleExit'});return;}
+  if (won) return;
+  if (driving) { leaveVehicle();updateDoorHint();return; }
+  const drop=nearbyInventoryDrop();
+  if(drop){collectInventoryDrop(drop);updateDoorHint();return;}
+  const mesh = nearbyInteraction();
+  if (!mesh) return;
+  const object = mesh.userData.object;
+  const index=availableSeat(object);
+  if(object.dialogue){
+    if(roomId)multiplayer?.sendAction({type:'dialogueOpen',id:object.id});
+    else showLocalDialogue(object,object.dialogue.start);
+  }else if(index>=0){
+    if(roomId)multiplayer?.sendAction({type:'vehicleEnter',id:object.id});
+    else enterVehicle(object,index);
+  }
+  else if (hasInteraction(object)) {
+    if (!multiplayer?.sendAction({type:'interact',id:object.id})) {
+      encounters.objectEvent('interact',object,object.behavior==='door' ? open=>changeDoor(mesh,open,false) : undefined);
+    }
+  } else if (!object.eventRules?.some(rule=>rule.event==='keyPressed')) {
+    changeDoor(mesh,!mesh.userData.doorOpen);
+  }
+  updateDoorHint();
+}
+function solidBounds(includeDoors=false,forChase=false) {
+  return objects.filter(object=>meshes.get(object.id).visible &&
+    !object.components?.water && !activeChaserIds.has(object.id) && !(forChase && isChaseTarget(object)) &&
+    (object.behavior==='solid' || (includeDoors && object.behavior==='door'))).flatMap(object=>{
+    const {bounds,colliders} = meshes.get(object.id).userData;
+    return colliders ?? [bounds];
+  });
+}
+function openDoorsForMonster(x,feet,z) {
+  for (const object of objects) {
+    if (object.behavior!=='door' || activeChaserIds.has(object.id) || !meshes.get(object.id).visible) continue;
+    const mesh = meshes.get(object.id);
+    if (mesh.userData.doorOpen || !mesh.userData.colliders.some(box=>overlapsSideHeight(box,x,z,feet,standingHalfHeight))) continue;
+    if (hasInteraction(object) || object.eventRules?.some(rule=>rule.event==='keyPressed') || (multiplayer && sharedRoomObject(object))) return false;
+    updateAvatarBox();
+    mesh.userData.doorOpen = true;
+    syncMesh(object);
+    if (mesh.userData.colliders.some(box=>box.intersectsBox(avatarBox))) {
+      mesh.userData.doorOpen = false;
+      syncMesh(object);
+      return false;
+    }
+  }
+  return true;
+}
+function setHealth(value) {
+  health = value;
+  $('health').textContent = 'Vida '+health+'/'+playerSettings.health;
+}
+const touchContactBox = new T.Box3();
+function touchesPlayer(object,mesh) {
+  if (!mesh.visible) return false;
+  const hitboxes = activeChaserIds.has(object.id) ? [mesh.userData.bounds] : mesh.userData.colliders ?? [mesh.userData.bounds];
+  return hitboxes.some(box=>touchContactBox.intersectsBox(box));
+}
+function applyTouchDamage(elapsed) {
+  damageClock += elapsed;
+  for (const object of objects) {
+    const legacyActor = activeLegacyChasers.get(object.id);
+    const damage = legacyActor ? {amount:playerSettings.health,interval:1} : object.components?.damageOnTouch;
+    if (!damage || (object.components?.pursue && (object.components.pursue.vision || object.components.path) && !encounters.isAlerted(object.id)) || damageClock<(damageCooldowns.get(object.id) ?? 0)) continue;
+    const mesh = legacyActor ?? meshes.get(object.id);
+    if (!touchesPlayer(object,mesh)) continue;
+    damageCooldowns.set(object.id,damageClock+damage.interval);
+    applyEventDamage(damage.amount,true);
+    if (!health) return true;
+  }
+  return false;
+}
+function applyTouchHealing() {
+  for (const object of objects) {
+    const healing = object.components?.healOnTouch;
+    if (!healing || consumedHealing.has(object.id)) continue;
+    const mesh = meshes.get(object.id);
+    if (!touchesPlayer(object,mesh)) {
+      healingContacts.delete(object.id);
+      continue;
+    }
+    if (health>=playerSettings.health || healingContacts.has(object.id)) continue;
+    setHealth(Math.min(playerSettings.health,health+healing.amount));
+    if (healing.consume && !object.components?.inventoryPickup) {
+      consumedHealing.add(object.id);
+      mesh.visible = false;
+      if (object.behavior==='collect' && !isChaseTarget(object) && !object.components?.inventoryPickup) {
+        collected.add(object.id);
+        score();
+      }
+    } else {
+      healingContacts.add(object.id);
+    }
+  }
+}
+function activateChaser(object) {
+  const legacy = object.behavior==='monster-spawn';
+  const view = legacy
+    ? makeCharacterPiece({...defaultAppearance,skin:'#acb885',hair:'none',shirt:'#71384d',pants:'#363448',shoes:'#242235'})
+    : meshes.get(object.id);
+  const character = view.userData.characterModel;
+  if (legacy) {
+    view.position.set(object.x,object.y,object.z);
+    scene.add(view);
+    activeLegacyChasers.set(object.id,view);
+  }
+  const hasContactEffect = legacy || object.components?.damageOnTouch || object.components?.healOnTouch || object.components?.checkpoint;
+  const hitbox = (object.components?.health || hasContactEffect || hasInteraction(object) || object.eventRules?.some(rule=>rule.event==='hit' || rule.event==='near')) ? (view.userData.bounds ??= new T.Box3()) : null;
+  hitbox?.setFromObject(view);
+  activeChaserIds.add(object.id);
+  view.visible = true;
+  return {
+    mesh:view,position:view.position,isVisible:()=>view.visible,get yaw(){return view.rotation.y;},
+    idle(){if(character)poseAvatar(character,{lift:standingHalfHeight});},
+    move(x,z,yaw,stride,running=true,y=view.position.y,moving=true) {
+      view.position.x = x;
+      view.position.y = y;
+      view.position.z = z;
+      view.rotation.y = yaw;
+      if (character) poseAvatar(character,{...(moving ? locomotionPose(stride,running) : {}),lift:standingHalfHeight});
+      hitbox?.setFromObject(view);
+    },
+    release() {
+      activeChaserIds.delete(object.id);
+      if (legacy) {
+        activeLegacyChasers.delete(object.id);
+        disposeItem(view);
+      } else {
+        view.visible = !disabledObjectIds.has(object.id) && !consumedHealing.has(object.id) && !collected.has(object.id);
+        if (character) poseAvatar(character,{lift:standingHalfHeight});
+        syncMesh(object);
+      }
+    }
+  };
+}
+const encounters = createEncounters({
+  player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
+  triggerZones:()=>shared && roomId ? [] : objects.filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(object=>meshes.get(object.id)),
+  isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
+  distanceTo:mesh=>mesh.visible ? mesh.userData.bounds.distanceToPoint(avatar.position) : Infinity,
+  canSee:(mesh,config)=>mesh.visible && Boolean(health) &&
+    seesPlayer(mesh.position,mesh.rotation.y,avatar.position,config,solidBounds(true,true),
+      mesh.userData.colliders ?? [mesh.userData.bounds]),
+  channelTargets:(channel,enabled)=>objects.filter(object=>disabledObjectIds.has(object.id)===enabled &&
+    activationSpec(object)?.channel===channel && !consumedHealing.has(object.id) && !collected.has(object.id)),
+  setEnabled:setObjectEnabled,effect:presentEventEffect,diagnose:recordEventResult,items:()=>playerProgress.items,
+  enabledChasers:()=>shared && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
+    !consumedHealing.has(object.id) && !collected.has(object.id)),
+  chaseVision:object=>object.components?.pursue?.vision,
+  chaseSpeed:object=>object.components?.pursue?.speed ?? 4.3,
+  activateChaser,solidBounds:()=>solidBounds(false,true),openDoors:openDoorsForMonster,
+  playerFeet:()=>avatar.position.y-halfHeight
+});
+function overlapsSideHeight(box, x, z, feet, height=halfHeight) {
+  return x+radius>box.min.x && x-radius<box.max.x && z+radius>box.min.z && z-radius<box.max.z
+    && feet+height*2>box.min.y && feet<box.max.y-.03;
+}
+function movePlayerOnAxis(position,axis,delta,feet,solids) {
+  if (!delta) return;
+  const start = position[axis];
+  let next = start+delta;
+  for (const box of solids) {
+    const x = axis==='x' ? next : position.x;
+    const z = axis==='z' ? next : position.z;
+    if (!overlapsSideHeight(box,x,z,feet)) continue;
+    next = delta>0 ? Math.max(start,box.min[axis]-radius) : Math.min(start,box.max[axis]+radius);
+  }
+  position[axis] = next;
+}
+function beginDeath(reason='Você morreu.') {
+  if (deathTime!==null) return;
+  dialoguePlayer.close();
+  inventoryUI.close();
+  setHealth(0);
+  deathTime = 0;
+  encounters.playerEvent('death');
+  keys.clear();
+  $('score').hidden = false;
+  $('score').textContent = reason+' Voltando ao início…';
+  updateDoorHint();
+}
+function cameraObstacleDistance(distance) {
+  playCameraRay.far = distance;
+  const relief=terrainTool.mesh();
+  if(relief){
+    playCameraRay.intersectObject(relief,false,cameraHits);
+    if(cameraHits.length)playCameraRay.far=cameraHits[0].distance;
+    cameraHits.length=0;
+  }
+  for (const mesh of meshes.values()) {
+    if (!mesh.visible || catalog.get(mesh.userData.object.assetId)?.prefab==='empty' || mesh.userData.object.components?.water || mesh.userData.object.id===(roomCar ?? driving?.id) || activeChaserIds.has(mesh.userData.object.id) || !playCameraRay.ray.intersectsBox(mesh.userData.bounds)) continue;
+    playCameraRay.intersectObject(mesh,true,cameraHits);
+    if (cameraHits.length) {
+      playCameraRay.far = cameraHits[0].distance;
+      cameraHits.length = 0;
+    }
+  }
+  return playCameraRay.far;
+}
+function followAvatar(dt) {
+  if(isPlatformCamera()){
+    if(camera.aspect!==platformAspect){
+      platformAspect=camera.aspect;
+      const halfWidth=Math.max(6,5.2*platformAspect);
+      const halfHeight=halfWidth/platformAspect;
+      Object.assign(platformCamera,{left:-halfWidth,right:halfWidth,top:halfHeight,bottom:-halfHeight});
+      platformCamera.updateProjectionMatrix();
+    }
+    playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*8));
+    playCameraAim.copy(playCameraFocus);
+    playCameraAim.x+=1.6;
+    playCameraAim.y+=.8;
+    platformCamera.position.copy(playCameraAim).add(playCameraOffset.set(0,2.25,26));
+    platformCamera.lookAt(playCameraAim);
+    return;
+  }
+  playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*7));
+  playCameraAim.copy(avatar.position);
+  if (isFirstPerson()) {
+    const fall = deathTime===null ? 0 : T.MathUtils.smoothstep(deathTime,0,deathDuration);
+    const pitch = firstPersonPitch+.16*fall;
+    const horizontal = Math.cos(pitch);
+    playCameraAim.y += T.MathUtils.lerp(halfHeight*.73,-halfHeight+.18,fall);
+    camera.position.copy(playCameraAim);
+    playCameraOffset.set(
+      -horizontal*Math.sin(playCameraYaw),-Math.sin(pitch),-horizontal*Math.cos(playCameraYaw)
+    );
+    camera.lookAt(playCameraAim.add(playCameraOffset));
+    return;
+  }
+  playCameraAim.y += .2;
+  const horizontal = playCameraDistance*Math.cos(playCameraPitch);
+  playCameraOffset.set(
+    horizontal*Math.sin(playCameraYaw),
+    playCameraDistance*Math.sin(playCameraPitch),
+    horizontal*Math.cos(playCameraYaw)
+  ).add(playCameraFocus).sub(playCameraAim);
+  const desired = playCameraOffset.length();
+  if (desired<.001) return;
+  playCameraOffset.multiplyScalar(1/desired);
+  playCameraRay.set(playCameraAim,playCameraOffset);
+  const hit = cameraObstacleDistance(desired);
+  const blocked = hit<desired;
+  const limit = blocked ? Math.max(hit*.5,hit-cameraWallMargin) : desired;
+  if (blocked || cameraClearance!==null) {
+    const previous = cameraClearance ?? desired;
+    cameraClearance = limit<previous ? limit : T.MathUtils.damp(previous,limit,9,dt);
+    if (!blocked && desired-cameraClearance<.015) cameraClearance = null;
+  }
+  camera.position.copy(playCameraAim).addScaledVector(playCameraOffset,cameraClearance ?? desired);
+  camera.lookAt(playCameraAim);
+}
+const waterRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+const waterHits=[];
+let swimming=false, swimPhase=0;
+function resetSwimming() {
+  swimming=false;
+  swimPhase=0;
+  $('swim-hud').hidden=true;
+}
+
+function waterAt(position,feet) {
+  const {x,y,z}=position;
+  const bed=terrainHeight(terrain,x,z);
+  let surface;
+  for(const object of objects){
+    const water=object.components?.water;
+    if(!water)continue;
+    const mesh=meshes.get(object.id), box=mesh.userData.bounds;
+    if(!mesh.visible || x<box.min.x || x>box.max.x || z<box.min.z || z>box.max.z ||
+       feet>box.max.y-.12 || y<box.min.y-water.depth-.12)continue;
+    waterRay.ray.origin.set(x,box.max.y+.1,z);
+    waterRay.intersectObject(mesh,true,waterHits);
+    const level=waterHits[0]?.point.y;
+    waterHits.length=0;
+    if(level===undefined || feet>level-.12 || y<level-water.depth-.12 || bed>level-.54)continue;
+    if(!surface || level>surface.level)surface={level,speed:water.speed,current:waterCurrent(water,mesh.rotation.y)};
+  }
+  return surface;
+}
+
+function swim(dt,dx,dz,water,solids) {
+  jumping=false;
+  jumpsUsed=0;
+  const p=avatar.position;
+  const x=p.x,z=p.z;
+  halfHeight=crouchingHalfHeight;
+  crouchPose=0;
+  grounded=false;
+  velocity=0;
+  jumpRequested=false;
+  const speed=water.speed*dt/(Math.hypot(dx,dz)||1);
+  const feet=water.level+.12-halfHeight;
+  movePlayerOnAxis(p,'x',dx*speed+water.current.x*dt,feet,solids);
+  if(!isPlatformCamera())movePlayerOnAxis(p,'z',dz*speed+water.current.z*dt,feet,solids);
+  p.y=Math.max(water.level+.12,terrainHeight(terrain,p.x,p.z)+halfHeight);
+  const paddling=Boolean(dx || dz);
+  if(paddling && (p.x!==x || p.z!==z))avatar.rotation.y=Math.atan2(dx,dz);
+  swimPhase=(swimPhase+dt*(paddling?6.5:1.6))%(2*Math.PI);
+  swimming=true;
+  const hud=$('swim-hud');
+  hud.hidden=false;
+  const strength=Math.hypot(water.current.x,water.current.z);
+  hud.textContent=strength>0?'Nadando · Correnteza '+strength.toFixed(1)+' u/s':'Nadando · WASD para se mover';
+  setPlayerPose({swim:true,swimPhase,halfHeight});
+}
+function walk(dt,dx,dz,feet,solids) {
+  const p=avatar.position;
+  const previousX=p.x, previousZ=p.z;
+  if(swimming)resetSwimming();
+  const wasCrouched = halfHeight===crouchingHalfHeight;
+  const needsClearance = wasCrouched && solids.some(box=>overlapsSideHeight(box,p.x,p.z,feet,standingHalfHeight));
+  const crouched = (grounded && keys.has('c')) || needsClearance;
+  halfHeight = crouched ? crouchingHalfHeight : standingHalfHeight;
+  crouchPose = T.MathUtils.damp(crouchPose,Number(crouched),19,dt);
+  const running = !crouched && keys.has('shift');
+  const speed = playerSettings.speed*(crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1)*dt/(Math.hypot(dx,dz)||1);
+  movePlayerOnAxis(p,'x',dx*speed,feet,solids);
+  movePlayerOnAxis(p,'z',dz*speed,feet,solids);
+  const {jumpHeight,jumpDuration}=playerSettings;
+  const jumpSpeed=4*jumpHeight/jumpDuration;
+  const spent=grounded ? 0 : Math.max(1,jumpsUsed);
+  if (jumpRequested && !crouched && spent<playerSettings.maxJumps) {
+    jumpsUsed=spent+1;
+    velocity=jumpSpeed;
+    jumping=true;
+    grounded=false;
+    const beforeJump = p.clone();
+    encounters.playerEvent('jump');
+    if (!p.equals(beforeJump) || deathTime!==null) { jumpRequested = false; return false; }
+  }
+  jumpRequested = false;
+  const gravity=jumping ? 2*jumpSpeed/jumpDuration : 17;
+  let nextFeet=feet+(velocity-gravity*dt/2)*dt;
+  velocity-=gravity*dt;
+  grounded=false;
+  for (const box of solids) {
+    if (p.x+radius<=box.min.x || p.x-radius>=box.max.x || p.z+radius<=box.min.z || p.z-radius>=box.max.z) continue;
+    if (feet>=box.max.y-.035 && nextFeet<=box.max.y && nextFeet<=feet) {
+      nextFeet=box.max.y;
+      velocity=0;
+      grounded=true;
+    } else if (feet+halfHeight*2<=box.min.y && nextFeet+halfHeight*2>=box.min.y && nextFeet>feet) {
+      nextFeet=box.min.y-halfHeight*2;
+      velocity=0;
+    }
+  }
+  const surface = terrainHeight(terrain,p.x,p.z);
+  if (Math.abs(p.x)<=80 && Math.abs(p.z)<=80 && nextFeet<=surface && (terrain || feet>=-.04)) {
+    nextFeet=surface;
+    grounded=true;
+    velocity=0;
+  }
+  p.y=nextFeet+halfHeight;
+  const movedX = p.x-previousX, movedZ = p.z-previousZ;
+  const distance = Math.hypot(movedX,movedZ);
+  if (distance>0) avatar.rotation.y = Math.atan2(movedX,movedZ);
+  if (grounded) {
+    jumping=false;
+    jumpsUsed=0;
+    strideDistance += distance;
+  }
+  const movement=jumping ? 'jumping' : grounded && distance>1e-5 && !crouched ? (running ? 'running' : 'walking') : undefined;
+  setPlayerPose({
+    ...(grounded && distance>0 ? locomotionPose(strideDistance,running,crouched) : {}),
+    movement,jumpCount:jumpsUsed,crouch:crouchPose,airborne:!grounded && !crouched,rise:T.MathUtils.clamp(velocity/jumpSpeed,-1,1),halfHeight
+  });
+}
+let movingPaths=[],pathClock=0,roomPathTime=null;
+function restorePaths(){
+  for(const {object} of movingPaths)if(meshes.has(object.id))syncMesh(object);
+  movingPaths=[];
+}
+function resetPaths(){
+  restorePaths();
+  pathClock=0;
+  roomPathTime=null;
+  movingPaths=objects.filter(object=>object.components?.path && !object.components.vehicle && !object.components.pursue)
+    .map(object=>({object,path:compilePath(object)}));
+}
+
+function updatePaths(dt){
+  if(!movingPaths.length || (roomId && !roomPathTime))return;
+  const next=roomId ? Math.max(pathClock,roomPathTime.time+Math.min(.15,(performance.now()-roomPathTime.received)/1000)) : pathClock+dt;
+  const player=avatar.position, feet=player.y-halfHeight;
+  let rider=null;
+  for(const {object,path} of movingPaths){
+    const mesh=meshes.get(object.id);
+    const bounds=mesh.userData.bounds;
+    const {x,y,z}=pathPosition(path,next);
+    if(!rider && mesh.visible && object.behavior==='solid' && grounded && !swimming && !driving && !roomCar &&
+      Math.abs(bounds.max.y-feet)<.08 && player.x>=bounds.min.x && player.x<=bounds.max.x &&
+      player.z>=bounds.min.z && player.z<=bounds.max.z && next-pathClock<.2){
+      rider={mesh,dx:x-mesh.position.x,dy:y-mesh.position.y,dz:z-mesh.position.z};
+    }
+    if(mesh.position.x!==x || mesh.position.y!==y || mesh.position.z!==z)syncMesh({...object,x,y,z});
+    if(!roomId && mesh.visible){
+      for(const point of pathArrivals(path,pathClock,next))encounters.objectEvent('pathArrival',object,undefined,point);
+    }
+  }
+  if(rider && (rider.dx || rider.dy || rider.dz)){
+    const own=rider.mesh.userData.colliders ?? [rider.mesh.userData.bounds];
+    const blockers=solidBounds(true).filter(box=>!own.includes(box));
+    movePlayerOnAxis(player,'x',rider.dx,feet,blockers);
+    if(!isPlatformCamera())movePlayerOnAxis(player,'z',rider.dz,feet,blockers);
+    player.y+=rider.dy;
+  }
+  pathClock=next;
+}
+function simulate(dt,elapsed=dt) {
+  updatePaths(dt);
+  if (deathTime!==null) {
+    if(swimming)resetSwimming();
+    deathTime += dt;
+    if (deathTime>=deathDuration) {
+      if(playerSettings.restartOnDeath){
+        if(roomId){
+          setPlayerPose({death:1,crouch:crouchPose,halfHeight});
+          followAvatar(dt);
+        }else if(activeSceneId!==startSceneId)mountGameScene(startSceneId,{});
+        else{
+          sceneEntry=undefined;
+          reset();
+        }
+      }else reset(true);
+    } else {
+      setPlayerPose({death:deathTime/deathDuration,crouch:crouchPose,halfHeight});
+      followAvatar(dt);
+    }
+    return;
+  }
+  if (won) { if(roomCar)driveRoomVehicle(dt);return followAvatar(dt); }
+  syncSoloRace();
+  const p = avatar.position;
+  const drivingNow=roomId ? driveRoomVehicle(dt) : driveVehicle(dt);
+  if (drivingNow) {
+    jumping=false;
+    jumpsUsed=0;
+    if(swimming)resetSwimming();
+  }
+  if (!drivingNow) {
+    const feet = p.y-halfHeight;
+    const sideways = Number(pressed('d','arrowright'))-Number(pressed('a','arrowleft'));
+    const backward = Number(pressed('s','arrowdown'))-Number(pressed('w','arrowup'));
+    const sin = Math.sin(playCameraYaw), cos = Math.cos(playCameraYaw);
+    const dx = isPlatformCamera() ? sideways : sideways*cos+backward*sin;
+    const dz = isPlatformCamera() ? 0 : backward*cos-sideways*sin;
+    const solids = solidBounds(true);
+    const water=waterAt(p,feet);
+    if(water)swim(dt,dx,dz,water,solids);
+    else if(walk(dt,dx,dz,feet,solids)===false)return;
+  }
+
+  if (p.y< -12 && !multiplayerWorld) return beginDeath();
+  updateAvatarBox();
+  touchContactBox.copy(avatarBox).expandByScalar(.015);
+  followAvatar(dt);
+  encounters.update(dt,elapsed,health && !drivingNow && !roomId ? playerPose.movement : undefined);
+  if (deathTime!==null || won) return;
+  updateRace();
+  if (won) return;
+  if (roomId) {
+    updateDoorHint();
+    return;
+  }
+  if (applyTouchDamage(elapsed)) return;
+  const reached = objects.find(object=>object.components?.checkpoint && touchesPlayer(object,meshes.get(object.id)));
+  if (reached && reached.id!==checkpoint?.id) {
+    setCheckpoint({id:reached.id,position:[p.x,p.y-halfHeight+.62,p.z]});
+  }
+  applyTouchHealing();
+  for (const object of objects) {
+    const mesh = meshes.get(object.id);
+    if (!mesh.visible || activeChaserIds.has(object.id) || !avatarBox.intersectsBox(mesh.userData.bounds)) continue;
+    if (object.behavior==='hazard') {
+      applyEventDamage(playerSettings.health);
+      return;
+    }
+    if (object.behavior==='collect' && !collected.has(object.id)) {
+      collectPlacement(object,mesh);
+    }
+    if (object.behavior==='goal' && !objectives.length) {
+      won=true;
+      score();
+      break;
+    }
+  }
+  updateDoorHint();
+}
+const kitDialog = $('kits-dialog');
+const kitStorage = 'mundo-lab.kits.v1';
+function readKits() {
+  try {
+    const kits = JSON.parse(localStorage.getItem(kitStorage) ?? '[]');
+    return Array.isArray(kits) ? kits : [];
+  } catch { return []; }
+}
+function writeKits(kits) {
+  try {
+    localStorage.setItem(kitStorage,JSON.stringify(kits));
+    return true;
+  } catch {
+    $('kit-status').textContent = 'Sem espaço disponível para salvar neste navegador.';
+    return false;
+  }
+}
+function renderKits() {
+  const list = $('kits-list');
+  const kits = readKits();
+  list.replaceChildren();
+  for (const kit of kits) {
+    const row = document.createElement('li');
+    const title = document.createElement('span');
+    title.textContent = kit.name+' · '+kit.objects.length+(kit.objects.length===1 ? ' peça' : ' peças');
+    const insert = document.createElement('button');
+    insert.type = 'button';
+    insert.textContent = 'Inserir';
+    insert.setAttribute('aria-label','Inserir '+kit.name);
+    insert.onclick = ()=>insertKit(kit);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Excluir';
+    remove.setAttribute('aria-label','Excluir '+kit.name+' da biblioteca');
+    remove.onclick = ()=>{
+      if (!confirm('Excluir “'+kit.name+'” da biblioteca de conjuntos?')) return;
+      if (writeKits(readKits().filter(item=>item.id!==kit.id))) renderKits();
+    };
+    row.append(title,insert,remove);
+    list.append(row);
+  }
+  if (!kits.length) {
+    const empty = document.createElement('li');
+    empty.textContent = 'Nenhum conjunto salvo neste navegador.';
+    list.append(empty);
+  }
+}
+function showKits() {
+  $('kit-name').value = commonGroup(selection) ? groupName(selection) : '';
+  $('save-kit').hidden = !selection.length;
+  $('kit-help').hidden = Boolean(selection.length);
+  $('kit-status').textContent = '';
+  renderKits();
+  kitDialog.showModal();
+}
+$('open-kits').onclick = ()=>showKits();
+$('save-kit').onsubmit = event=>{
+  event.preventDefault();
+  const name = $('kit-name').value.trim();
+  if (!name || !selection.length) return;
+  const kit = {id:T.MathUtils.generateUUID().toLowerCase(),name,objects:selection};
+  if (!writeKits([kit,...readKits()])) return;
+  $('kit-status').textContent = 'Conjunto salvo neste navegador.';
+  renderKits();
+};
+
+function copyEventRules(original,ids) {
+  return original.eventRules?.map(rule=>({...rule,actions:rule.actions.map(action=>
+    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
+  )}));
+}
+function insertKit(kit) {
+  const entries = kit.objects;
+  const error = entries.some(object=>!catalog.has(object.assetId)) ? 'Este conjunto contém peças indisponíveis.'
+    : objects.length+entries.length>140 ? 'O conjunto ultrapassa o limite de 140 objetos.'
+    : pointLights.size+entries.filter(object=>object.components?.light).length>12 ? 'O conjunto ultrapassa o limite de 12 luzes locais.'
+    : '';
+  if (error) { $('kit-status').textContent = error; return; }
+  const ids = new Map(entries.map(object=>[object.id,T.MathUtils.generateUUID().toLowerCase()]));
+  const groupId = entries.length>1 ? T.MathUtils.generateUUID().toLowerCase() : undefined;
+  const originBounds = new T.Box3().setFromPoints(entries.map(({x,y,z})=>new T.Vector3(x,y,z)));
+  const center = originBounds.getCenter(new T.Vector3());
+  const offset = controls.target.clone().sub(center);
+  offset.y = -originBounds.min.y;
+  const snap = snapsToGrid(entries);
+  for (const axis of ['x','z']) offset[axis] = snapPosition(offset[axis],snap);
+  offset.clamp(positionMin.clone().sub(originBounds.min),positionMax.clone().sub(originBounds.max));
+  editScene(()=>{
+    const copies = entries.map(original=>{
+      const copy = {...original,id:ids.get(original.id),groupId,groupName:groupId ? kit.name : undefined,
+        x:original.x+offset.x,y:original.y+offset.y,z:original.z+offset.z,eventRules:copyEventRules(original,ids)};
+      return add(copy.assetId,copy.x,copy.z,copy.y,copy);
+    });
+    setSelection(copies);
+  });
+  kitDialog.close();
+  status('Conjunto inserido: '+kit.name+'.');
+}
+
+function duplicateSelected() {
+  if (pointLights.size+selection.filter(object=>object.components?.light).length>12) return status('Use até 12 luzes locais por cena.');
+  if (objects.length+selection.length>140) return status('Não há espaço para duplicar a seleção (limite de 140 objetos).');
+  const step = snapsToGrid(selection) ? 1 : .01;
+  const distance = Math.ceil((bounds.max.x-bounds.min.x+.25)/step)*step;
+  const right = positionMax.x-Math.max(...selection.map(object=>object.x));
+  const left = Math.min(...selection.map(object=>object.x))-positionMin.x;
+  const offset = right>=distance || right>=left ? Math.min(distance,right) : -Math.min(distance,left);
+  if (offset===0) return status('Não há espaço ao lado da seleção para duplicá-la.');
+  const copiedGroups = new Map();
+  const copiedIds = new Map(selection.map(object=>[object.id,T.MathUtils.generateUUID().toLowerCase()]));
+  const copies = selection.map(original=>{
+    const x = T.MathUtils.clamp(original.x+offset,positionMin.x,positionMax.x);
+    const copy = {...original,id:copiedIds.get(original.id),x};
+    if (original.eventRules) copy.eventRules = copyEventRules(original,copiedIds);
+    if (original.groupId) {
+      if (!copiedGroups.has(original.groupId)) {
+        copiedGroups.set(original.groupId,T.MathUtils.generateUUID().toLowerCase());
+      }
+      copy.groupId = copiedGroups.get(original.groupId);
+    }
+    return add(original.assetId,x,original.z,original.y,copy);
+  });
+  setSelection(copies);
+  status(copies.length===1 ? 'Peça duplicada.' : copies.length+' peças duplicadas.');
+}
+window.addEventListener('keydown',event=>{
+  const key = event.key.toLowerCase();
+  const editorShortcut = !playing && !shared && !event.isComposing && event.ctrlKey &&
+    !event.altKey && !event.metaKey && !document.querySelector('dialog[open]');
+  if (editorShortcut && key==='g' && (event.shiftKey
+    ? selection.some(object=>object.groupId)
+    : selection.length>1)) {
+    event.preventDefault();
+    if (!event.repeat) editScene(event.shiftKey ? ungroupSelection : groupSelection);
+    return;
+  }
+  if (editorShortcut && !event.shiftKey && key==='d' && selection.length) {
+    event.preventDefault();
+    if (!event.repeat) editScene(duplicateSelected);
+    return;
+  }
+  if (editorShortcut && !event.shiftKey && (key==='z' || key==='y') &&
+      !event.target.matches?.('textarea,input:not([type=number]),[contenteditable=true]')) {
+    event.preventDefault();
+    if (!event.repeat) replayEdit(key==='y');
+    return;
+  }
+  if (!playing && !shared && selection.length && key==='delete' &&
+      !document.querySelector('dialog[open]') && !event.target.matches?.('input,textarea,[contenteditable=true]')) {
+    event.preventDefault();
+    if (!event.repeat) editScene(removeSelected);
+    return;
+  }
+  if(key==='i' && $('inventory-dialog').open){
+    event.preventDefault();
+    if(!event.repeat)inventoryUI.close();
+    return;
+  }
+  if (document.querySelector('dialog[open]') || !playing || event.target.matches?.('input,textarea,select,[contenteditable]')) return;
+  if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
+      health && !won && /^[a-z0-9 ]$/.test(key)) {
+    const matchesKey = rule=>rule.event==='keyPressed' && (rule.inputKey ?? 'q')===key;
+    const hasPlayerRule = playerRules.some(matchesKey);
+    const mesh = !driving && !roomCar && nearbyInteraction(object=>object.eventRules?.some(matchesKey));
+    if (roomId) {
+      if (hasPlayerRule || mesh) multiplayer?.sendAction({type:'eventKey',key});
+    } else {
+      if (hasPlayerRule) encounters.playerEvent('keyPressed',undefined,key);
+      if (mesh && health && !won) {
+        const object = mesh.userData.object;
+        encounters.objectEvent('keyPressed',object,object.behavior==='door' ? open=>changeDoor(mesh,open,false) : undefined,
+          undefined,undefined,undefined,undefined,key);
+      }
+    }
+  }
+  if(key==='l' && hasFlashlight() && !event.ctrlKey && !event.altKey && !event.metaKey){
+    event.preventDefault();
+    if(!event.repeat)toggleFlashlight();
+    return;
+  }
+  if (!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift',' ','c','e','f','r','i','k','escape'].includes(key)) return;
+  event.preventDefault();
+  if (key==='r' && !event.repeat) reset();
+  if(key==='i'){if(!event.repeat && hud.inventory!==false)inventoryUI.open();return;}
+  if(key==='k'){if(!event.repeat)raceReady();return;}
+  if (key==='f') {
+    if (!event.repeat) { keys.add(key); fireEquippedWeapon(); }
+    return;
+  }
+  if (key==='e') {
+    if (!event.repeat) interactNearby();
+    return;
+  }
+  if (key==='escape') {
+    if (isFirstPerson()) releaseMouseLock();
+    else if (!shared) exitPlay();
+    return;
+  }
+  if (key===' ') {
+    if (isSoloDriver() || roomDriver) keys.add(key);
+    else if (!driving && !roomCar && !swimming && !event.repeat) jumpRequested = true;
+    return;
+  }
+  keys.add(key);
+});
+window.addEventListener('keyup',event=>keys.delete(event.key.toLowerCase()));
+window.addEventListener('blur',()=>{
+  keys.clear();
+  releaseMouseLock();
+  stopCameraDrag();
+});
+$('play').onclick = ()=>playing && !shared && !viewingDraft ? exitPlay() : enterPlay();
+
+const avatarForm = $('avatar-form');
+const avatarDialog = $('avatar-dialog');
+let avatarStage, avatarOrbit, previewAvatar, avatarPreviewDirty = false;
+let previewAnimation;
+for (const button of avatarDialog.querySelectorAll('[data-avatar-animation]')) {
+  button.onclick = ()=>{
+    previewAnimation = {kind:button.dataset.avatarAnimation,elapsed:0};
+  };
+}
+function animatePreview(dt) {
+  if (!previewAnimation) return;
+  const {kind} = previewAnimation;
+  const time = previewAnimation.elapsed += dt;
+  const pose = characterAnimationPose(kind,time);
+  if (pose) poseAvatar(previewAvatar,pose);
+  else {
+    previewAnimation = null;
+    poseAvatar(previewAvatar);
+  }
+}
+const accessorySlotKeys = {headAccessory:'head',backAccessory:'back',armAccessory:'arms',legAccessory:'legs'};
+const accessoryLabels = new Map();
+let draftAccessories = {};
+function showDraftAccessories() {
+  for (const [slot,caption] of accessoryLabels) {
+    const custom = draftAccessories[slot];
+    caption.hidden = !custom;
+    caption.textContent = custom ? 'Criado: '+custom.name : '';
+  }
+}
+for (const [name,{label,options}] of Object.entries(accessorySlots)) {
+  const row = document.createElement('label');
+  row.textContent = label;
+  const select = document.createElement('select');
+  select.name = name;
+  select.setAttribute('aria-label',label+' · acessório');
+  for (const [id,title] of Object.entries(options)) select.add(new Option(title,id));
+  const slot = accessorySlotKeys[name];
+  const caption = document.createElement('small');
+  caption.hidden = true;
+  accessoryLabels.set(slot,caption);
+  select.addEventListener('change',()=>{ delete draftAccessories[slot]; showDraftAccessories(); });
+  row.append(select,caption);
+  $('avatar-accessory-slots').append(row);
+}
+const proportionOutputs = new Map();
+for (const [name,{label,min,max}] of Object.entries(proportions)) {
+  const row = document.createElement('label');
+  const caption = document.createElement('span');
+  caption.textContent = label;
+  const input = document.createElement('input');
+  Object.assign(input,{type:'range',name,min:String(Math.round(min*100)),max:String(Math.round(max*100)),step:'1',value:'100'});
+  input.setAttribute('aria-label',label);
+  const output = document.createElement('output');
+  const update = ()=>{ output.textContent = input.value+'%'; };
+  input.addEventListener('input',update);
+  proportionOutputs.set(name,update);
+  row.append(caption,input,output);
+  $('avatar-proportions').append(row);
+  update();
+}
+function fillAvatarForm(values) {
+  draftAccessories = normalizeAccessories(values?.customAccessories);
+  showDraftAccessories();
+  for (const [name,value] of Object.entries(normalizeAppearance(values))) {
+    if (name==='customAccessories') continue;
+    const input = avatarForm.elements.namedItem(name);
+    if (proportionOutputs.has(name)) {
+      input.value = Math.round(value*100);
+      proportionOutputs.get(name)();
+    } else input.value = value;
+  }
+  avatarPreviewDirty = true;
+}
+function avatarFormValues() {
+  const values = Object.fromEntries(new FormData(avatarForm));
+  for (const name of proportionOutputs.keys()) values[name] = Number(values[name])/100;
+  return normalizeAppearance({...values,customAccessories:draftAccessories});
+}
+const openAccessoryEditor = setupAccessoryEditor({appearance:avatarFormValues,onEquip(slot,model){
+  if (model) draftAccessories[slot] = model;
+  else delete draftAccessories[slot];
+  showDraftAccessories();
+  avatarPreviewDirty = true;
+}});
+$('open-accessory-editor').onclick = openAccessoryEditor;
+function showCharacterEditor(values,name='') {
+  keys.clear();
+  releaseMouseLock();
+  stopCameraDrag();
+  jumpRequested = false;
+  fillAvatarForm(values);
+  $('catalog-character-name').value = name;
+  $('catalog-character-status').textContent = '';
+  previewAnimation = null;
+  avatarDialog.showModal();
+  if (!avatarStage) {
+    avatarStage = setup($('avatar-preview'));
+    avatarStage.scene.background.set('#353e60');
+    const pedestal = new T.Mesh(new T.CylinderGeometry(.67,.77,.14,32),new T.MeshStandardMaterial({color:'#495878'}));
+    pedestal.position.y = -.68;
+    avatarStage.scene.add(pedestal);
+    avatarStage.camera.position.set(1.4,.75,2.7);
+    avatarOrbit = new OrbitControls(avatarStage.camera,avatarStage.renderer.domElement);
+    avatarOrbit.target.set(0,.05,0);
+    avatarOrbit.enablePan = false;
+    avatarOrbit.enableDamping = true;
+    avatarOrbit.minDistance = 1.65;
+    avatarOrbit.maxDistance = 4;
+    avatarOrbit.maxPolarAngle = Math.PI*.58;
+    avatarOrbit.update();
+  }
+  avatarStage.resize();
+}
+$('open-avatar').onclick = ()=>showCharacterEditor(appearance);
+$('edit-scene-character').onclick = ()=>{
+  const asset = catalog.get(selection[0]?.assetId);
+  if (asset?.prefab==='character') showCharacterEditor(asset.appearance ?? defaultAppearance,asset.appearance ? asset.name : '');
+};
+$('save-catalog-character').onclick = async ()=>{
+  const input = $('catalog-character-name');
+  const message = $('catalog-character-status');
+  const button = $('save-catalog-character');
+  const name = input.value.trim();
+  if (!name) { message.textContent = 'Digite um nome para o personagem.'; input.focus(); return; }
+  button.disabled = true;
+  try {
+    const item = await api('catalog/characters',{name,appearance:avatarFormValues()});
+    catalog.set(item.id,item);
+    renderCatalog();
+    message.textContent = 'Salvo no Catálogo de personagens.';
+  } catch(error) { message.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+$('close-avatar').onclick = ()=>avatarDialog.close();
+$('reset-avatar').onclick = ()=>fillAvatarForm(defaultAppearance);
+avatarForm.oninput = ()=>{ avatarPreviewDirty = true; };
+function applyAppearance(value) {
+  appearance = value;
+  disposeAvatar(avatarModel);
+  avatarModel = makeAvatar(appearance);
+  setAvatarWeapon(avatarModel,playerProgress.weapon);
+  poseAvatar(avatarModel,playerPose);
+  avatar.add(avatarModel);
+  updateFlashlightHUD();
+}
+avatarForm.onsubmit = async event=>{
+  event.preventDefault();
+  const submit = avatarForm.querySelector('[type=submit]');
+  if (submit.disabled) return;
+  submit.disabled = true;
+  try {
+    const value = avatarFormValues();
+    if (account) {
+      const {avatar} = await api('account/avatar',value,{method:'PUT'});
+      account.avatar = avatar;
+      applyAppearance(avatar);
+      status('Personagem salvo na sua conta.');
+    } else {
+      saveAppearance(value);
+      applyAppearance(value);
+      status('Personagem salvo neste navegador.');
+    }
+    avatarDialog.close();
+  } catch (error) {
+    status(error.message || 'Não foi possível salvar o personagem.');
+  } finally {
+    submit.disabled = false;
+  }
+};
+$('search').oninput = renderCatalog;
+const generatedEditor=setupGeneratedEditor({setup,makeItem,disposeItem});
+const aiDialog=$('ai-dialog');
+let editingCatalogItem;
+function openGeneratedCopy(item){
+  if(loading || saving)return;
+  $('ai-title').textContent='Editar modelo do catálogo';
+  $('ai-form').hidden=true;
+  editingCatalogItem=item;
+  $('ai-status').textContent=item.canArchive?'Salvar alterações atualiza o item nas cenas que já o usam.':'';
+  $('save-copy-item').hidden=!item.canArchive;
+  $('save-copy-item').disabled=false;
+  $('save-item').textContent=item.canArchive?'Salvar alterações':'Salvar como novo item';
+  $('save-item').disabled=false;
+  aiDialog.showModal();
+  generatedEditor.open(item);
+}
+$('open-ai').onclick = ()=>{
+  if(loading || saving)return;
+  editingCatalogItem=undefined;
+  $('save-copy-item').hidden=true;
+  $('ai-title').textContent='Criar item com IA';
+  $('ai-form').hidden=false;
+  $('ai-status').textContent='';
+  $('save-item').textContent='Salvar no catálogo';
+  $('save-item').disabled=true;
+  aiDialog.showModal();
+};
+$('close-ai').onclick = ()=>aiDialog.close();
+aiDialog.addEventListener('close',()=>generatedEditor.clear());
+$('ai-form').onsubmit = async event=>{
+  event.preventDefault();
+  if (loading || saving) return;
+  loading=true;
+  $('save-item').disabled=true;
+  $('generate').disabled=true;
+  $('ai-status').textContent='Gerando modelo…';
+  try {
+    const item=await api('generate',{prompt:$('prompt').value});
+    if(!aiDialog.open)return;
+    generatedEditor.open(item);
+    $('ai-status').textContent='Modelo pronto para editar.';
+  } catch(error) {
+    $('ai-status').textContent=error.message;
+  } finally {
+    loading=false;
+    $('generate').disabled=false;
+    $('save-item').disabled=!generatedEditor.data();
+  }
+};
+async function saveGeneratedItem(update){
+  const data=generatedEditor.data();
+  if (!data || loading || saving) return;
+  if(!$('generated-name').reportValidity() || !data.name){
+    $('ai-status').textContent='Digite um nome para salvar o modelo.';
+    return;
+  }
+  saving=true;
+  $('save-item').disabled=true;
+  $('save-copy-item').disabled=true;
+  $('generate').disabled=true;
+  try {
+    const item=update ? await api('catalog/'+encodeURIComponent(editingCatalogItem.id),
+      {...data,revision:editingCatalogItem.revision ?? 0},{method:'PUT'}) : await api('catalog',data);
+    const changed=applyCatalogItem(item);
+    $('search').value='';
+    renderCatalog();
+    if(changed)renderSceneObjects();
+    aiDialog.close();
+    status(update?item.name+' foi atualizado no catálogo.':item.name+' está disponível no catálogo compartilhado.');
+  } catch(error) {
+    $('ai-status').textContent=error.message;
+    $('save-item').disabled=false;
+  } finally {
+    saving=false;
+    $('generate').disabled=false;
+    $('save-copy-item').disabled=false;
+  }
+}
+$('save-item').onclick=()=>saveGeneratedItem(Boolean(editingCatalogItem?.canArchive));
+$('save-copy-item').onclick=()=>saveGeneratedItem(false);
+function setPlayerPose(pose={}) {
+  playerPose = {...idlePose,...pose};
+  setAvatarWeapon(avatarModel,playerProgress.weapon);
+  const now = performance.now();
+  const punch = !pose.death && actionPose('punch',(now-playerPunchTime)/1000);
+  const attack = punch || (!pose.death && actionPose('shoot',.29+(now-shotTime)/1000));
+  fist.visible = playing && isFirstPerson() && Boolean(punch);
+  if (fist.visible) {
+    const reach = Math.max(0,-punch.action.frontArm/1.56);
+    fist.position.set(.26-.17*reach,-.28+.17*reach,-.28-.26*reach);
+    fist.material.color.set(appearance.skin);
+  }
+  poseAvatar(avatarModel,{...playerPose,...(attack || {})});
+}
+function sharedRoomObject(object) {
+  return !isChaseTarget(object);
+}
+function applySharedWorld(state) {
+  accessoryLightOverrides=new Map(state.accessoryLightOverrides ?? []);
+  if(state.disabledLights && state.disabledParticles){
+    disabledEffects={light:new Set(state.disabledLights),particles:new Set(state.disabledParticles)};
+  }
+  const doors = new Set(state.doors);
+  const pickups = new Set(state.collected);
+  const disabled = new Set(state.disabled);
+  const consumed = new Set(state.consumed);
+  consumedHealing.clear();
+  for (const id of consumed) consumedHealing.add(id);
+  for (const object of objects) {
+    const mesh = meshes.get(object.id);
+    if (activationSpec(object)) {
+      if (disabled.has(object.id)) disabledObjectIds.add(object.id);
+      else disabledObjectIds.delete(object.id);
+    }
+    if (!isEncounterMarker(object)) {
+      const pickedUp = pickups.has(object.id);
+      mesh.visible = !disabled.has(object.id) && !consumed.has(object.id) &&
+        (!pickedUp || Boolean(object.components?.healOnTouch));
+    }
+    if (!sharedRoomObject(object)) continue;
+    if (object.behavior==='door' && Boolean(mesh.userData.doorOpen)!==doors.has(object.id)) {
+      mesh.userData.doorOpen = doors.has(object.id);
+      syncMesh(object);
+    }
+    if (object.behavior==='collect') {
+      if (pickups.has(object.id)) collected.add(object.id);
+      else collected.delete(object.id);
+    }
+  }
+  score();
+  updateDoorHint();
+}
+function updateRemoteChasers(dt) {
+  const visible = new Map(roomActors.filter(state=>!consumedHealing.has(state.id) && !collected.has(state.id))
+    .map(state=>[state.id,state]));
+  for (const [id,actor] of remoteChasers) {
+    if (visible.has(id)) continue;
+    actor.release();
+    remoteChasers.delete(id);
+  }
+  const smoothing = 1-Math.exp(-dt*17);
+  for (const [id,state] of visible) {
+    let actor = remoteChasers.get(id);
+    if (!actor) {
+      const object = meshes.get(id)?.userData.object;
+      if (!object || !isChaseTarget(object)) continue;
+      actor = activateChaser(object);
+      remoteChasers.set(id,actor);
+      actor.move(state.position[0],state.position[2],state.yaw,state.stride,state.running,state.position[1],state.moving);
+      continue;
+    }
+    const [x,y,z] = state.position;
+    actor.move(T.MathUtils.lerp(actor.position.x,x,smoothing),
+      T.MathUtils.lerp(actor.position.z,z,smoothing),state.yaw,state.stride,state.running,
+      T.MathUtils.lerp(actor.position.y,y,smoothing),state.moving);
+  }
+}
+function applyRoomSelf(state) {
+  if (!state) {
+    clearVehicles();
+    roomRespawns = 0;
+    awaitingRoomRespawn = false;
+    playerProgress = createPlayerProgress(null,hud.objectivesAtStart!==false);
+    renderPlayerProgress();
+    return;
+  }
+  if (awaitingRoomRespawn && state.respawns<=roomRespawns) return;
+  roomRespawns = state.respawns;
+  awaitingRoomRespawn = false;
+  if(roomCar!==state.car || roomSeat!==state.seat){
+    roomCar=state.car;
+    roomSeat=state.seat;
+    roomDriver=state.driver;
+    if(roomCar){
+      const car=roomVehicles.get(roomCar);
+      if(car)playCameraYaw=car.yaw+Math.PI;
+      jumpRequested=false;
+    }else{
+      if(state.exit)avatar.position.fromArray(state.exit);
+      velocity=0;
+      $('vehicle-hud').hidden=true;
+    }
+  }
+  roomRace=state.race;
+  renderRace(roomRace);
+  const progress = state.progress;
+  if (progress) {
+    playerProgress = {...progress,items:new Map(progress.items)};
+    renderPlayerProgress();
+  }
+  setCheckpoint(state.checkpoint);
+  if (health!==state.health) setHealth(state.health);
+  if (!state.health && deathTime===null) beginDeath('Você ficou sem vida.');
+  if (won!==state.won) {
+    won = state.won;
+    score();
+  }
+}
+function joinRoom() {
+  if (!shared || !roomId || multiplayer) return;
+  clearVehicles();
+  resetPaths();
+  encounters.reset();
+  multiplayer = connectRoom({
+    scene,world:shared,room:roomId,
+    localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
+      vehicleInput:roomDriver ? vehicleInput() : undefined}),
+    setStatus:text=>{ $('room-status').textContent = text; },
+    setActors:actors=>{ roomActors = actors; },
+    setDrops:syncInventoryDrops,
+    setDialogue:presentation=>dialoguePlayer.show(presentation),
+    setVehicles:states=>{roomVehicles=new Map(states.map(state=>[state.id,state]));},
+    setPathTime:time=>{
+      if(Number.isFinite(time)){roomPathTime={time,received:performance.now()};}
+      else if(roomPathTime){resetPaths();}
+    },
+    setSelf:applyRoomSelf,onEffect:presentEventEffect,
+    setScene:(id,position,transition)=>{
+      if(!projectScenes.has(id) || (!transition && id===activeSceneId))return;
+      roomActors=[];
+      roomVehicles.clear();
+      updateRemoteChasers(0);
+      multiplayerWorld=undefined;
+      awaitingRoomRespawn=false;
+      roomRespawns=0;
+      mountGameScene(id,{position,server:true});
+    },
+    setWorld:state=>{
+      multiplayerWorld = state;
+      applySharedWorld(state);
+    }
+  });
+}
+function disconnectRoom() {
+  multiplayer?.close();
+  multiplayer = undefined;
+  multiplayerWorld = undefined;
+  roomActors = [];
+  roomVehicles.clear();
+  syncInventoryDrops([]);
+  clearVehicles();
+  updateRemoteChasers(0);
+}
+const roomDialog = $('room-dialog');
+$('open-room').onclick = ()=>{
+  releaseMouseLock();
+  keys.clear();
+  if (!roomId) {
+    roomId = T.MathUtils.generateUUID().toLowerCase();
+    const address = new URL(location.href);
+    address.searchParams.set('sala',roomId);
+    history.replaceState(null,'',address);
+  }
+  joinRoom();
+  $('room-url').value = location.href;
+  roomDialog.showModal();
+};
+$('close-room').onclick = ()=>roomDialog.close();
+$('copy-room').onclick = async ()=>{
+  $('room-url').select();
+  try { await navigator.clipboard.writeText($('room-url').value); status('Convite copiado.'); }
+  catch { status('O link está selecionado para copiar.'); }
+};
+$('leave-room').onclick = ()=>{
+  disconnectRoom();
+  roomId = null;
+  reset();
+  const address = new URL(location.href);
+  address.searchParams.delete('sala');
+  history.replaceState(null,'',address);
+  roomDialog.close();
+};
+window.addEventListener('pagehide',disconnectRoom);
+window.addEventListener('pageshow',event=>{ if (event.persisted) joinRoom(); });
+
+function sceneData() {
+  const entries=[...projectScenes];
+  const dataFor=(id,entry)=>id===activeSceneId && (!playing || projectScenes.size===1) ? currentSceneData() : entry.data;
+  const first=entries[0][1];
+  const result={title:$('title').value.trim(),...dataFor('initial',first)};
+  if(first.name!=='Cena inicial' || entries.length>1)result.firstSceneName=first.name;
+  if(startSceneId!=='initial')result.startScene=startSceneId;
+  if(entries.length>1)result.scenes=entries.slice(1).map(([id,entry])=>({...dataFor(id,entry),id,name:entry.name}));
+  return result;
+}
+async function saveProjectDraft(scene) {
+  if (!account) throw new Error('Entre na sua conta para salvar o projeto.');
+  if (collaborationPath) {
+    const result = await api(collaborationPath,{scene,revision:draftRevision},{method:'PUT'});
+    draftRevision = result.revision;
+  } else {
+    const id = accountDraftId ?? T.MathUtils.generateUUID().toLowerCase();
+    const link = publication?.version ? {id:publication.id,key:publication.key} : undefined;
+    const result = await api('account/drafts/'+id,{scene,publication:link,revision:draftRevision},{method:'PUT'});
+    draftRevision = result.revision;
+    if (result.publication) publication = {id:result.publication.id,version:publication.version};
+    accountDraftId = id;
+    draftId = null;
+    history.replaceState(null,'','/?'+new URLSearchParams({contaProjeto:id}));
+  }
+  savedScene = JSON.stringify(scene);
+}
+function updatePublicationLabel() {
+  $('publish').textContent = publication?.version ? 'Atualizar publicação' : 'Publicar link';
+}
+setupProjectDialogs(api,()=>account);
+const updateModeration = setupModerationUI({api,world:shared,account:()=>account});
+const renderAccount = setupAccountUI({
+  api,current:()=>account,
+  onOpen:()=>{ releaseMouseLock(); keys.clear(); },
+  onLogin:async (user,registered)=>{
+    account = user;
+    updateModeration();
+    if (registered && !account.avatar) {
+      try { account.avatar = (await api('account/avatar',appearance,{method:'PUT'})).avatar; } catch {}
+    }
+    applyAppearance(account.avatar ?? defaultAppearance);
+    if ((accountDraftId || collaborationPath) && savedScene===undefined) location.reload();
+    else status('Você entrou na sua conta.');
+  },
+  onLogout:()=>{
+    account = null;
+    updateModeration();
+    applyAppearance(readAppearance());
+    if (accountDraftId || collaborationPath) location.assign('/?novo=1');
+    else status('Você saiu da conta.');
+  }
+});
+$('save-draft').onclick = async ()=>{
+  if (!account) {
+    $('open-account').click();
+    status('Entre na sua conta para salvar ou publicar o projeto.');
+    return;
+  }
+  finishDrag();
+  const scene = sceneData();
+  if (!scene.title) {
+    status('Digite um nome para salvar seu projeto.');
+    $('title').focus();
+    return;
+  }
+  try {
+    $('save-draft').disabled=true;
+    await saveProjectDraft(JSON.parse(JSON.stringify(scene)));
+    status(collaborationPath ? 'Rascunho compartilhado salvo.' : 'Rascunho salvo na sua conta.');
+  } catch (error) {
+    status(error.message || 'Não foi possível salvar o rascunho.');
+  } finally {
+    $('save-draft').disabled=false;
+  }
+};
+window.addEventListener('beforeunload',event=>{
+  if (shared || savedScene===undefined || savedScene===JSON.stringify(sceneData())) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
+$('publish').onclick = async ()=>{
+  if (!account) {
+    $('open-account').click();
+    status('Entre na sua conta para salvar ou publicar o projeto.');
+    return;
+  }
+  if (collaborationPath) return;
+  $('publish').disabled=true;
+  try {
+    finishDrag();
+    const scene = JSON.parse(JSON.stringify(sceneData()));
+    if (!scene.title) {
+      status('Digite um nome para publicar seu projeto.');
+      $('title').focus();
+      return;
+    }
+    publication ??= {id:T.MathUtils.generateUUID().toLowerCase(),version:0};
+    await saveProjectDraft(scene);
+    const published = await api('publications/'+publication.id,{scene,version:publication.version},
+      {method:'PUT',headers:publication.key ? {Authorization:'Bearer '+publication.key} : {}});
+    publication = {...publication,version:published.version};
+    await saveProjectDraft(scene);
+    updatePublicationLabel();
+    $('share-url').value=new URL('?projeto='+publication.id,location.href).href;
+    $('share-dialog').showModal();
+  } catch(error) {
+    status(error.message);
+  } finally {
+    $('publish').disabled=false;
+  }
+};
+$('close-share').onclick = ()=>$('share-dialog').close();
+$('copy').onclick = async ()=>{
+  $('share-url').select();
+  try { await navigator.clipboard.writeText($('share-url').value); status('Link copiado.'); }
+  catch { status('O link está selecionado para copiar.'); }
+};
+let lastFrame;
+document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
+renderer.setAnimationLoop(now=>{
+  const elapsed = lastFrame===undefined ? 0 : (now-lastFrame)/1000;
+  const dt = Math.min(elapsed,.035);
+  lastFrame = now;
+  if (multiplayer) {updateRemoteChasers(dt);updateRoomVehicles(dt);}
+  if (playing && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
+  commitSceneChange();
+  multiplayer?.update(now,dt);
+  if (!playing) controls.update();
+  for (const [mesh,light] of pointLights) {
+    light.visible = mesh.visible && (!playing || !disabledEffects.light.has(mesh.userData.object.id));
+    if (light.visible) {
+      const height=mesh.userData.object.components.light.height ?? defaultPointLight.height;
+      if(light.isSpotLight){
+        light.position.set(0,height,0);
+        mesh.localToWorld(light.position);
+        lightDirection.set(0,-1,0).transformDirection(mesh.matrixWorld);
+        light.target.position.copy(light.position).add(lightDirection);
+      }else{
+        mesh.getWorldPosition(light.position);
+        light.position.y+=height*mesh.scale.y;
+      }
+    }
+  }
+  if (playing && !roomId && refreshWeapon(playerProgress,performance.now())) renderPlayerProgress();
+  if (playing && weaponById(playerProgress.weapon)?.automatic && !document.querySelector('dialog[open]')) {
+    if (cameraDrag && !cameraDrag.moved && performance.now()-cameraDrag.started>=mouseHoldDelay) cameraDrag.firing = true;
+    if (keys.has('f') || ((isFirstPerson() || isPlatformCamera()) ? automaticMousePress!==null : cameraDrag?.firing && !cameraDrag.moved)) fireEquippedWeapon();
+  }
+  const selectedLight=!playing && selection.length===1 ? pointLights.get(meshes.get(selection[0].id)) : null;
+  if(selectedLight?.isSpotLight){
+    sceneSpotlightGuide.update(selectedLight.position,selectedLight.target.position,selectedLight.angle,selectedLight.distance);
+  }else sceneSpotlightGuide.guide.visible=false;
+  updateFlashlight();
+  const animationTime=performance.now();
+  if(playing){
+    for(const object of objects){
+      const item=catalog.get(object.assetId);
+      if(item?.animations?.length)modelPlayback.update(meshes.get(object.id),item,animationTime);
+    }
+  }
+  updateCharacterActions(animationTime);
+  updateCurrentIndicator();
+  shotVisuals.update(dt);
+  particles.update(dt,mesh=>{
+    const object=mesh.userData.object;
+    return playing ? !disabledEffects.particles.has(object.id) : selection.length===1 && selection[0]===object;
+  });
+  const view=playing && isPlatformCamera() ? platformCamera : camera;
+  updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
+  renderer.render(scene,view);
+  if (avatarDialog.open && avatarStage) {
+    if (avatarPreviewDirty) {
+      if (previewAvatar) disposeAvatar(previewAvatar);
+      previewAvatar = makeAvatar(avatarFormValues());
+      avatarStage.scene.add(previewAvatar);
+      avatarPreviewDirty = false;
+    }
+    animatePreview(dt);
+    avatarOrbit.update();
+    updateAccessoryEffects(avatarStage.scene,avatarStage.camera,dt);
+    avatarStage.renderer.render(avatarStage.scene,avatarStage.camera);
+  }
+  if (aiDialog.open) generatedEditor.update();
+});
+const openDialogueEditor=setupDialogueEditor((object,value)=>editScene(()=>{
+  if(value)object.dialogue=value;
+  else delete object.dialogue;
+}));
+function showLocalDialogue(object,nodeId){
+  const node=dialogueLine(object,nodeId);
+  const mesh=meshes.get(object.id);
+  if(!playing || !health || won || !node || !mesh?.visible ||
+     mesh.userData.bounds.distanceToPoint(avatar.position)>dialogueDistance){
+    dialoguePlayer.close();
+    return;
+  }
+  dialoguePlayer.show(dialoguePresentation(object,node,playerProgress.items));
+}
+const dialoguePlayer=setupDialoguePlayer({
+  beforeOpen:()=>{releaseMouseLock();keys.clear();},
+  end:session=>{if(roomId)multiplayer?.sendAction({type:'dialogueClose',id:session.npc,node:session.node});},
+  choose:(session,replyId)=>{
+    if(roomId){
+      multiplayer?.sendAction({type:'dialogueReply',id:session.npc,node:session.node,reply:replyId});
+      return;
+    }
+    const object=meshes.get(session.npc)?.userData.object;
+    const reply=object && dialogueLine(object,session.node)?.replies.find(reply=>reply.id===replyId);
+    if(!reply || !replyAllowed(reply,playerProgress.items))return;
+    const mesh=meshes.get(object.id);
+    if(!mesh.visible || !health || won || mesh.userData.bounds.distanceToPoint(avatar.position)>dialogueDistance){
+      dialoguePlayer.close();
+      return;
+    }
+    encounters.objectEvent('dialogueChoice',object,undefined,undefined,undefined,undefined,reply.id);
+    showLocalDialogue(object,reply.next);
+  }
+});
+const inventoryUI=setupInventoryUI({
+  read:()=>({progress:playerProgress,canAct:playing && Boolean(health) && !won}),
+  recipientFor:inventoryRecipient,
+  onAction:performInventoryAction,
+  beforeOpen:()=>{releaseMouseLock();keys.clear();}
+});
+const seatEditor=createSeatEditor(value=>editScene(()=>{
+  if(selection.length===1 && !isEncounterMarker(selection[0]))setObjectComponent(selection[0],'seats',value);
+}));
+const pathEditor=createPathEditor({scene,change:value=>editScene(()=>{
+  if(selection.length===1 && !isEncounterMarker(selection[0]))setObjectComponent(selection[0],'path',value);
+})});
+const terrainTool=terrainEditor({scene,canvas,camera,ground,controls,get:()=>terrain,set:value=>{terrain=value;},
+  snapshot:sceneSnapshot,commit:recordEdit,edit:editScene,onMode:enabled=>{
+    if(enabled){finishDrag();transform.detach();}
+    else if(!playing)attachSelection();
+  }});
+function renderTerrain(){terrainTool.render();}
+const currentArrow=new T.ArrowHelper(new T.Vector3(0,0,1),new T.Vector3(),1,'#70eeff');
+const currentDirection=new T.Vector3();
+currentArrow.visible=false;
+currentArrow.line.material.depthTest=false;
+currentArrow.cone.material.depthTest=false;
+currentArrow.line.renderOrder=currentArrow.cone.renderOrder=6;
+scene.add(currentArrow);
+function updateCurrentIndicator(){
+  const object=selection.length===1?selection[0]:null;
+  const water=object?.components?.water;
+  currentArrow.visible=!playing && !terrainTool.active() && Boolean(water?.strength);
+  if(!currentArrow.visible)return;
+  const mesh=meshes.get(object.id);
+  const vector=waterCurrent(water,mesh.rotation.y);
+  const length=Math.min(5,1+water.strength*.65);
+  currentDirection.set(vector.x,0,vector.z).normalize();
+  currentArrow.position.set(mesh.position.x,mesh.userData.bounds.max.y+.22,mesh.position.z);
+  currentArrow.setDirection(currentDirection);
+  currentArrow.setLength(length,.55,.35);
+}
+function frameObjects(items=objects) {
+  const box = new T.Box3();
+  const relief = terrainTool.mesh();
+  if (items===objects && relief) box.setFromObject(relief);
+  for (const object of items) box.union(meshes.get(object.id).userData.bounds);
+  if (box.isEmpty()) return;
+  const sphere = box.getBoundingSphere(new T.Sphere());
+  const vertical = T.MathUtils.degToRad(camera.fov/2);
+  const halfAngle = Math.min(vertical,Math.atan(Math.tan(vertical)*camera.aspect));
+  const distance = Math.min(controls.maxDistance,Math.max(1.5,1.12*sphere.radius/Math.sin(halfAngle)));
+  controls.target.copy(sphere.center);
+  camera.position.copy(sphere.center).add(new T.Vector3(.42,.77,.55).normalize().multiplyScalar(distance));
+  controls.update();
+}
+$('frame-scene').onclick = ()=>{ if (!playing) { finishDrag(); frameObjects(selection.length ? selection : objects); } };
+
+async function initialize() {
+  $('play').disabled=true;
+  $('publish').disabled=true;
+  updateEditorHint();
+  try {
+    const projectLink = pageQuery.get('projeto');
+    if (projectLink && !shared) {
+      const {id} = await api('publications/'+encodeURIComponent(projectLink));
+      const address = new URL(location.href);
+      address.searchParams.set('jogo',id);
+      address.searchParams.delete('projeto');
+      location.replace(address);
+      return;
+    }
+    if (shared) {
+      document.body.classList.add('shared','playing','published-play');
+      $('title').readOnly=true;
+      const returnPath = pageQuery.get('voltar');
+      if (returnPath?.startsWith('/?') || returnPath?.startsWith('/#')) {
+        const catalogPage = new URL(returnPath,location.origin);
+        if (catalogPage.origin===location.origin && catalogPage.pathname==='/') {
+          const allowed = catalogPage.searchParams.has('explorar')
+            ? ['explorar','q','category','sort','offset','rolagem']
+            : ['jogos','rolagem'];
+          const query = new URLSearchParams([...catalogPage.searchParams].filter(([key])=>allowed.includes(key)));
+          $('leave-game').href = (query.size ? '/?'+query : '/') + (query.has('explorar') ? '' : '#jogos');
+        }
+      }
+      const exitButton = $('open-game-exit');
+      exitButton.hidden = false;
+      exitButton.onclick = ()=>{
+        releaseMouseLock();
+        keys.clear();
+        $('game-exit-menu').showModal();
+      };
+    }
+    if (!shared) soundLibrary.refresh().catch(()=>{});
+    $('publish').disabled = true;
+    const accountSession = api('account/session').then(session=>{
+      if (account===undefined) {
+        account = session.account;
+        if (account) applyAppearance(account.avatar ?? defaultAppearance);
+      }
+      renderAccount();
+      updateModeration();
+    }).catch(error=>{
+      console.warn('Falha ao carregar a sessão',error);
+      $('open-account').title = 'Não foi possível carregar a sessão. Abra Entrar para autenticar novamente.';
+    });
+    api('health').then(health=>{
+      $('connection').textContent = health.ai ? 'PostgreSQL · OpenAI' : 'PostgreSQL · IA sem chave';
+    }).catch(()=>{ $('connection').textContent = 'Servidor indisponível'; });
+    await refreshCatalog();
+    if (shared || editId || draftId || accountDraftId || collaborationPath) {
+      const world = shared || editId ? await api('worlds/'+encodeURIComponent(shared || editId))
+        : collaborationPath ? await api(collaborationPath) : accountDraftId ? await api('account/drafts/'+encodeURIComponent(accountDraftId)) : readDraft(draftId);
+      if (!world) throw new Error('Rascunho não encontrado neste navegador. Abra Projetos para escolher outro.');
+      normalizeWeaponScene(world);
+      $('title').value=world.title;
+      draftRevision = world.revision;
+      if (collaborationPath) {
+        viewingDraft = world.role==='viewer';
+        $('publish').hidden = true;
+        if (viewingDraft) { document.body.classList.add('shared'); $('title').readOnly = true; }
+      }
+      if ((draftId || accountDraftId) && !shared && !editId) publication = world.publication;
+      loadProjectScenes(world);
+      if (shared || viewingDraft) {
+        enterPlay();
+        if (shared) {
+          fetch('/api/worlds/'+encodeURIComponent(shared)+'/play',{method:'POST',keepalive:true}).catch(()=>{});
+          $('open-room').hidden=false;
+          joinRoom();
+        }
+      } else {
+        frameObjects();
+      }
+    } else if (pageQuery.has('exemplo')) {
+      const id = pageQuery.get('exemplo');
+      const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
+      let demo;
+      if (id==='estacao') {
+        const {stationExample} = await import('./examples/estacao.js');
+        demo = stationExample(makeId,{unarmed:pageQuery.get('desarmado')==='1'});
+      } else if (id==='quarentena') {
+        const {quarantineExample}=await import('./examples/quarantine.js');
+        demo=quarantineExample(makeId);
+      } else if (id==='vale') {
+        const {valleyExample}=await import('./examples/valley.js');
+        demo=valleyExample(makeId);
+      } else if (id==='corrida' || id==='cidade') {
+        const {raceExample,cityExample} = await import('./examples/driving.js');
+        demo = (id==='corrida' ? raceExample : cityExample)(makeId);
+      } else {
+        const {arenaExample,platformExample,sideScrollerExample} = await import('./examples/quickstarts.js');
+        const examples = {arena:arenaExample,plataforma:platformExample,travessia:sideScrollerExample};
+        if (!Object.hasOwn(examples,id)) throw new Error('Exemplo não encontrado. Abra a página inicial para escolher outro.');
+        demo = examples[id](makeId);
+      }
+      $('title').value = demo.title;
+      loadProjectScenes(demo);
+      frameObjects();
+    } else if (pageQuery.has('novo')) {
+      $('title').value='Meu novo jogo';
+    } else {
+      for (const [id,x,z,y] of [
+        ['spawn',0,3,0],['platform',0,0,0],['gem',0,0,.5],['lava',0,-2.5,0],
+        ['platform',0,-4.6,0],['gem',0,-4.6,.5],['finish',0,-7,0],
+        ['tree',-3,-2,0],['tree',3,-5,0],['crate',3,0,0]
+      ]) add(id,x,z,y);
+    }
+    if (!shared && !viewingDraft) {
+      select(null);
+      const updateCatalog = ()=>refreshCatalog().catch(error=>status(error.message));
+      window.addEventListener('focus',updateCatalog);
+      setInterval(()=>{ if (!document.hidden) updateCatalog(); },15000);
+    }
+    $('play').disabled=false;
+    if (!shared && !viewingDraft) {
+      updatePublicationLabel();
+      accountSession.then(()=>{
+        const accountRequired = accountDraftId || collaborationPath;
+        $('save-draft').disabled = Boolean(accountRequired && !account);
+        $('publish').disabled = Boolean(collaborationPath || (accountRequired && !account));
+      });
+      $('open-events').disabled=false;
+      $('open-scenes').disabled=false;
+      savedScene = JSON.stringify(sceneData());
+    }
+    status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':'Arraste uma peça do catálogo para a cena.');
+  } catch(error) {
+    if (shared) document.body.classList.add('published-load-error');
+    status(error.message);
+  }
+}
+initialize();

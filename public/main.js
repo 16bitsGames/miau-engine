@@ -1,3 +1,4 @@
+import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
 import { geometries, makeItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
@@ -240,6 +241,8 @@ const activeChaserIds = new Set(), disabledObjectIds = new Set();
 const healingContacts = new Set(), consumedHealing = new Set();
 let loading=false,saving=false;
 const keys = new Set();
+const gamepad = createGamepadInput();
+let gamepadFrame;
 const collected = new Set();
 let disabledEffects=initialDisabledEffects([]);
 let playerProgress = createPlayerProgress();
@@ -1888,7 +1891,7 @@ document.addEventListener('pointerlockchange',()=>{
 canvas.addEventListener('click',event=>{
   if (!playing || !isFirstPerson() || event.button!==0 || document.querySelector('dialog[open]')) return;
   requestMouseLock();
-  if (!weaponById(playerProgress.weapon)?.automatic) attackWithMouse();
+  if (!weaponById(playerProgress.weapon)?.automatic) usePlayerAttack();
 });
 canvas.addEventListener('mousemove',event=>{
   if (!playing || !isFirstPerson() || !hasMouseLock()) return;
@@ -1909,7 +1912,7 @@ canvas.addEventListener('pointerdown',event=>{
     if(weaponById(playerProgress.weapon)?.automatic){
       automaticMousePress=event.pointerId;
       fireEquippedWeapon();
-    }else attackWithMouse();
+    }else usePlayerAttack();
     return;
   }
   if (isFirstPerson()) {
@@ -1940,7 +1943,7 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) {
     const shoot = type==='pointerup' && !cameraDrag.moved && !cameraDrag.firing &&
       Math.hypot(event.clientX-cameraDrag.x,event.clientY-cameraDrag.y)<5;
     stopCameraDrag();
-    if (shoot && playing && !isFirstPerson() && !document.querySelector('dialog[open]')) attackWithMouse();
+    if (shoot && playing && !isFirstPerson() && !document.querySelector('dialog[open]')) usePlayerAttack();
   });
 }
 
@@ -1951,25 +1954,28 @@ for (const type of ['pointerup','pointercancel']) {
 }
 window.addEventListener('blur',()=>{ automaticMousePress = null; stopCameraDrag(); });
 
-canvas.addEventListener('wheel',event=>{
-  if (!playing || event.ctrlKey || event.metaKey || !event.deltaY) return;
-  if (playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
-  event.preventDefault();
-  const pixelsPerUnit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
-  const factor = Math.exp(event.deltaY*pixelsPerUnit*.0015);
+function zoomPlayCamera(factor,lockOnEnter=false) {
   const wasFirstPerson = isFirstPerson();
   playCameraDistance = T.MathUtils.clamp(playCameraDistance*factor,playerSettings.camera==='third' ? Math.max(2.5,minCameraDistance+.5) : minCameraDistance,24);
   if (isFirstPerson()!==wasFirstPerson) {
     cameraClearance = null;
     if (isFirstPerson()) {
       stopCameraDrag();
-      if (navigator.userActivation?.isActive) requestMouseLock();
+      if (lockOnEnter && navigator.userActivation?.isActive) requestMouseLock();
     } else {
       releaseMouseLock();
     }
     updatePlayCameraMode();
   }
   followAvatar(0);
+}
+canvas.addEventListener('wheel',event=>{
+  if (!playing || event.ctrlKey || event.metaKey || !event.deltaY) return;
+  if (playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
+  event.preventDefault();
+  const pixelsPerUnit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
+  const factor = Math.exp(event.deltaY*pixelsPerUnit*.0015);
+  zoomPlayCamera(factor,true);
 },{passive:false});
 
 let cameraReturn;
@@ -2073,7 +2079,7 @@ function playShot(id) {
 function attackDirection() {
   return isFirstPerson() ? camera.getWorldDirection(new T.Vector3()) : avatar.getWorldDirection(new T.Vector3());
 }
-function attackWithMouse() {
+function usePlayerAttack() {
   if (playerProgress.weapon) { fireEquippedWeapon(); return; }
   if (!playing || !health || won || deathTime!==null || performance.now()-playerPunchTime<punchDurationMs) return;
   const direction = attackDirection();
@@ -2585,6 +2591,17 @@ function score() {
   $('score').textContent = won ? 'Objetivo alcançado! · R reinicia' : 'Coletados '+collected.size+'/'+total;
 }
 const pressed = (...names)=>names.some(name=>keys.has(name));
+function movementInput() {
+  const right = pressed('d','arrowright'), left = pressed('a','arrowleft');
+  const back = pressed('s','arrowdown'), forward = pressed('w','arrowup');
+  return {
+    x:right || left ? Number(right)-Number(left) : gamepadFrame?.x ?? 0,
+    y:back || forward ? Number(back)-Number(forward) : gamepadFrame?.y ?? 0
+  };
+}
+function vehicleBrake() {
+  return pressed(' ') || Boolean(gamepadFrame?.held.jump);
+}
 const avatarBox = new T.Box3();
 const radius=.27;
 const runSpeedMultiplier=8.2/defaultPlayerSettings.speed, crouchSpeedMultiplier=2.55/defaultPlayerSettings.speed;
@@ -2635,10 +2652,11 @@ function availableSeat(object){
 
 function vehicleInput(){
   const active=!document.hidden && !document.querySelector('dialog[open]');
+  const {x,y} = movementInput();
   return {
-    throttle:active ? Number(pressed('w','arrowup'))-Number(pressed('s','arrowdown')) : 0,
-    steer:active ? Number(pressed('a','arrowleft'))-Number(pressed('d','arrowright')) : 0,
-    brake:!active || pressed(' ')
+    throttle:active && Math.abs(y)>.25 ? -Math.sign(y) : 0,
+    steer:active && Math.abs(x)>.25 ? -Math.sign(x) : 0,
+    brake:!active || vehicleBrake()
   };
 }
 
@@ -2719,10 +2737,10 @@ function driveVehicle(dt){
   if(!mesh.visible){driving=undefined;vehicleSpeed=0;$('vehicle-hud').hidden=true;return false;}
   if(!isSoloDriver())return placeSeatedPlayer(mesh,soloSeat,dt,false,0);
   if(race && !race.isRacing('solo'))return placeSeatedPlayer(mesh,soloSeat,dt,true,0);
-  const throttle=Number(pressed('w','arrowup'))-Number(pressed('s','arrowdown'));
-  const steer=Number(pressed('a','arrowleft'))-Number(pressed('d','arrowright'));
-  const target=pressed(' ') ? 0 : throttle*config.maxSpeed*(throttle<0?.45:1);
-  const change=(pressed(' ')?config.acceleration*3:config.acceleration)*dt;
+  const {x:sideways,y:backward} = movementInput();
+  const throttle = -backward, steer = -sideways, brake = vehicleBrake();
+  const target=brake ? 0 : throttle*config.maxSpeed*(throttle<0?.45:1);
+  const change=(brake ? config.acceleration*3 : config.acceleration)*dt;
   vehicleSpeed+=T.MathUtils.clamp(target-vehicleSpeed,-change,change);
   const yaw=mesh.rotation.y+steer*config.steering*dt*T.MathUtils.clamp(vehicleSpeed/3,-1,1);
   let x=mesh.position.x+Math.sin(yaw)*vehicleSpeed*dt,z=mesh.position.z+Math.cos(yaw)*vehicleSpeed*dt;
@@ -2791,26 +2809,32 @@ function nearbyInteraction(matches=()=>true) {
   }
   return nearest;
 }
+function contextualInteractionKey(mesh) {
+  const object = mesh?.userData.object;
+  if (!object) return;
+  const rule = object.eventRules?.find(entry=>entry.event==='keyPressed');
+  if (rule && (!mesh.userData.doorOpen || !hasInteraction(object))) return rule.inputKey ?? 'q';
+}
 function updateDoorHint() {
   const mesh = playing && !won && deathTime===null && !driving && !roomCar ? nearbyInteraction() : null;
   const hint = $('interaction');
   const drop=playing && !won && deathTime===null && !driving && !roomCar ? nearbyInventoryDrop() : null;
   hint.hidden=!mesh && !drop;
-  if(drop){hint.textContent='E · Recolher '+drop.item;return;}
+  const interactLabel = gamepadFrame ? 'X · ' : 'E · ';
+  if(drop){hint.textContent=interactLabel+'Recolher '+drop.item;return;}
   if (!mesh) return;
   const object = mesh.userData.object;
-  const keyRule=object.eventRules?.find(rule=>rule.event==='keyPressed');
-  if (keyRule && (!mesh.userData.doorOpen || !hasInteraction(object))) {
-    const key=keyRule.inputKey ?? 'q';
+  const key = contextualInteractionKey(mesh);
+  if (key!==undefined) {
     hint.hidden=Boolean(mesh.userData.doorOpen);
-    hint.textContent=(key===' ' ? 'Espaço' : key.toUpperCase())+' · '+(object.behavior==='door' ? 'Usar porta' : 'Interagir com '+pieceName(object));
+    hint.textContent=(gamepadFrame ? interactLabel : (key===' ' ? 'Espaço' : key.toUpperCase())+' · ')+(object.behavior==='door' ? 'Usar porta' : 'Interagir com '+pieceName(object));
     return;
   }
   const seat=objectSeats(object)[availableSeat(object)];
-  hint.textContent = object.dialogue ? 'E · Conversar com '+object.dialogue.name : seat ? (seat.role==='driver' && object.components?.vehicle ? 'E · Dirigir ' :
-    seat.role==='passenger' ? 'E · Entrar como passageiro em ' : 'E · Sentar em ')+pieceName(object) :
-    hasInteraction(object) ? 'E · Interagir com '+pieceName(object)
-    : mesh.userData.doorOpen ? 'E · Fechar porta' : 'E · Abrir porta';
+  hint.textContent = interactLabel+(object.dialogue ? 'Conversar com '+object.dialogue.name : seat ? (seat.role==='driver' && object.components?.vehicle ? 'Dirigir ' :
+    seat.role==='passenger' ? 'Entrar como passageiro em ' : 'Sentar em ')+pieceName(object) :
+    hasInteraction(object) ? 'Interagir com '+pieceName(object)
+    : mesh.userData.doorOpen ? 'Fechar porta' : 'Abrir porta');
 }
 function updateAvatarBox() {
   const p = avatar.position;
@@ -3124,7 +3148,7 @@ function swim(dt,dx,dz,water,solids) {
   grounded=false;
   velocity=0;
   jumpRequested=false;
-  const speed=water.speed*dt/(Math.hypot(dx,dz)||1);
+  const speed=water.speed*dt/Math.max(1,Math.hypot(dx,dz));
   const feet=water.level+.12-halfHeight;
   movePlayerOnAxis(p,'x',dx*speed+water.current.x*dt,feet,solids);
   if(!isPlatformCamera())movePlayerOnAxis(p,'z',dz*speed+water.current.z*dt,feet,solids);
@@ -3145,11 +3169,11 @@ function walk(dt,dx,dz,feet,solids) {
   if(swimming)resetSwimming();
   const wasCrouched = halfHeight===crouchingHalfHeight;
   const needsClearance = wasCrouched && solids.some(box=>overlapsSideHeight(box,p.x,p.z,feet,standingHalfHeight));
-  const crouched = (grounded && keys.has('c')) || needsClearance;
+  const crouched = (grounded && (keys.has('c') || Boolean(gamepadFrame?.held.crouch))) || needsClearance;
   halfHeight = crouched ? crouchingHalfHeight : standingHalfHeight;
   crouchPose = T.MathUtils.damp(crouchPose,Number(crouched),19,dt);
-  const running = !crouched && keys.has('shift');
-  const speed = playerSettings.speed*(crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1)*dt/(Math.hypot(dx,dz)||1);
+  const running = !crouched && (keys.has('shift') || Boolean(gamepadFrame?.held.run));
+  const speed = playerSettings.speed*(crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1)*dt/Math.max(1,Math.hypot(dx,dz));
   movePlayerOnAxis(p,'x',dx*speed,feet,solids);
   movePlayerOnAxis(p,'z',dz*speed,feet,solids);
   const {jumpHeight,jumpDuration}=playerSettings;
@@ -3275,8 +3299,7 @@ function simulate(dt,elapsed=dt) {
   }
   if (!drivingNow) {
     const feet = p.y-halfHeight;
-    const sideways = Number(pressed('d','arrowright'))-Number(pressed('a','arrowleft'));
-    const backward = Number(pressed('s','arrowdown'))-Number(pressed('w','arrowup'));
+    const {x:sideways,y:backward} = movementInput();
     const sin = Math.sin(playCameraYaw), cos = Math.cos(playCameraYaw);
     const dx = isPlatformCamera() ? sideways : sideways*cos+backward*sin;
     const dz = isPlatformCamera() ? 0 : backward*cos-sideways*sin;
@@ -3447,6 +3470,27 @@ function duplicateSelected() {
   setSelection(copies);
   status(copies.length===1 ? 'Peça duplicada.' : copies.length+' peças duplicadas.');
 }
+function fireInputRule(key) {
+  if (!health || won) return;
+  const matchesKey = rule=>rule.event==='keyPressed' && (rule.inputKey ?? 'q')===key;
+  const hasPlayerRule = playerRules.some(matchesKey);
+  const mesh = !driving && !roomCar && nearbyInteraction(object=>object.eventRules?.some(matchesKey));
+  if (roomId) {
+    if (hasPlayerRule || mesh) multiplayer?.sendAction({type:'eventKey',key});
+  } else {
+    if (hasPlayerRule) encounters.playerEvent('keyPressed',undefined,key);
+    if (mesh && health && !won) {
+      const object = mesh.userData.object;
+      encounters.objectEvent('keyPressed',object,object.behavior==='door' ? open=>changeDoor(mesh,open,false) : undefined,
+        undefined,undefined,undefined,undefined,key);
+    }
+  }
+}
+
+function requestPlayerJump() {
+  if (!driving && !roomCar && !swimming) jumpRequested = true;
+}
+
 window.addEventListener('keydown',event=>{
   const key = event.key.toLowerCase();
   const editorShortcut = !playing && !shared && !event.isComposing && event.ctrlKey &&
@@ -3483,19 +3527,7 @@ window.addEventListener('keydown',event=>{
   if (document.querySelector('dialog[open]') || !playing || event.target.matches?.('input,textarea,select,[contenteditable]')) return;
   if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
       health && !won && /^[a-z0-9 ]$/.test(key)) {
-    const matchesKey = rule=>rule.event==='keyPressed' && (rule.inputKey ?? 'q')===key;
-    const hasPlayerRule = playerRules.some(matchesKey);
-    const mesh = !driving && !roomCar && nearbyInteraction(object=>object.eventRules?.some(matchesKey));
-    if (roomId) {
-      if (hasPlayerRule || mesh) multiplayer?.sendAction({type:'eventKey',key});
-    } else {
-      if (hasPlayerRule) encounters.playerEvent('keyPressed',undefined,key);
-      if (mesh && health && !won) {
-        const object = mesh.userData.object;
-        encounters.objectEvent('keyPressed',object,object.behavior==='door' ? open=>changeDoor(mesh,open,false) : undefined,
-          undefined,undefined,undefined,undefined,key);
-      }
-    }
+    fireInputRule(key);
   }
   if(key==='l' && hasFlashlight() && !event.ctrlKey && !event.altKey && !event.metaKey){
     event.preventDefault();
@@ -3522,7 +3554,7 @@ window.addEventListener('keydown',event=>{
   }
   if (key===' ') {
     if (isSoloDriver() || roomDriver) keys.add(key);
-    else if (!driving && !roomCar && !swimming && !event.repeat) jumpRequested = true;
+    else if (!event.repeat) requestPlayerJump();
     return;
   }
   keys.add(key);
@@ -4176,6 +4208,70 @@ $('copy').onclick = async ()=>{
   try { await navigator.clipboard.writeText($('share-url').value); status('Link copiado.'); }
   catch { status('O link está selecionado para copiar.'); }
 };
+const gameOptions = $('game-exit-menu');
+function openGameOptions(fromController=false) {
+  releaseMouseLock();
+  stopCameraDrag();
+  keys.clear();
+  $('restart-gamepad').hidden = !fromController;
+  $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
+  $('leave-game').hidden = !shared || html5Game;
+  gameOptions.showModal();
+}
+$('restart-gamepad').onclick = ()=>{
+  gameOptions.close();
+  reset();
+};
+$('leave-test-gamepad').onclick = ()=>{
+  gameOptions.close();
+  exitPlay();
+};
+
+function updateGamepad(dt,dialog) {
+  const frame = gamepad.sample(playing && !document.hidden && document.hasFocus());
+  gamepadFrame = dialog ? null : frame;
+  if (!frame) return;
+  const {held,justPressed,lookX,lookY} = frame;
+  if (dialog) {
+    if (['game-exit-menu','inventory-dialog','dialogue-player'].includes(dialog.id)) navigateGameDialog(dialog,justPressed);
+    return;
+  }
+  if (justPressed.menu) {
+    openGameOptions(true);
+    gamepadFrame = null;
+    return;
+  }
+  if (!isPlatformCamera()) {
+    if (justPressed.camera && playerSettings.camera==='both') {
+      zoomPlayCamera(isFirstPerson() ? defaultCameraDistance/minCameraDistance : 0);
+    }
+    if (lookX || lookY) {
+      playCameraYaw -= lookX*2.75*dt;
+      if (isFirstPerson()) firstPersonPitch = T.MathUtils.clamp(firstPersonPitch+lookY*2.25*dt,-1.35,1.35);
+      else playCameraPitch = T.MathUtils.clamp(playCameraPitch+lookY*1.8*dt,.15,1.23);
+      followAvatar(0);
+    }
+  }
+  if (justPressed.jump) { fireInputRule(' '); requestPlayerJump(); }
+  if (justPressed.interact) {
+    const key = !driving && !roomCar && !nearbyInventoryDrop()
+      ? contextualInteractionKey(nearbyInteraction()) : undefined;
+    fireInputRule(key ?? 'e');
+    if (key===undefined || key==='e') interactNearby();
+    if (document.querySelector('dialog[open]')) return;
+  }
+  if (justPressed.inventory && hud.inventory!==false) {
+    inventoryUI.open();
+    return;
+  }
+  if (justPressed.up && hasFlashlight()) toggleFlashlight();
+  if (justPressed.down) raceReady();
+  if (justPressed.attack && !driving && !roomCar) {
+    unlockEventAudio();
+    fireInputRule('f');
+    usePlayerAttack();
+  } else if (held.attack && !driving && !roomCar && weaponById(playerProgress.weapon)?.automatic) fireEquippedWeapon();
+}
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
 renderer.setAnimationLoop(now=>{
@@ -4183,7 +4279,9 @@ renderer.setAnimationLoop(now=>{
   const dt = Math.min(elapsed,.035);
   lastFrame = now;
   if (multiplayer) {updateRemoteChasers(dt);updateRoomVehicles(dt);}
-  if (playing && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
+  const activeDialog = document.querySelector('dialog[open]');
+  updateGamepad(dt,activeDialog);
+  if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
   commitSceneChange();
   multiplayer?.update(now,dt);
   if (!playing) controls.update();
@@ -4374,11 +4472,7 @@ async function initialize() {
       }
       const exitButton = $('open-game-exit');
       exitButton.hidden = false;
-      exitButton.onclick = ()=>{
-        releaseMouseLock();
-        keys.clear();
-        $('game-exit-menu').showModal();
-      };
+      exitButton.onclick = ()=>openGameOptions();
     }
     if (!shared) soundLibrary.refresh().catch(()=>{});
     $('publish').disabled = true;

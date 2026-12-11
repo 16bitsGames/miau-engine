@@ -11,7 +11,7 @@ export function setupRoomEffects(room,world) {
     if (!['hazard','collect','goal','monster-spawn'].includes(object.behavior) &&
         !object.components?.damageOnTouch && !object.components?.healOnTouch && !object.components?.checkpoint) continue;
     const asset = object.behavior==='monster-spawn' ? undefined : builtins.get(object.assetId) ?? assets.get(object.assetId);
-    entries.push({object,asset,bounds:colliderBounds(object,asset)});
+    entries.push({object,asset,bounds:object.vectorId ? room.sources.get(object.id).bounds : colliderBounds(object,asset)});
   }
   const playerBox = new T.Box3();
   const movedBox = new T.Box3();

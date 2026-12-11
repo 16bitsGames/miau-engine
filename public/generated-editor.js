@@ -1,3 +1,4 @@
+import { mountAnimationTimeline, putTimelineKey, renderTimelineKeys } from './animation-timeline.js';
 import * as T from 'three';
 import {applyPose,rootPose,samplePose} from './model-animation.js';
 import {modelCollisionBoxes} from './model-collision.js';
@@ -27,7 +28,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
   let model,modelView,stage,orbit,transform,outline,selected=-1,dragBefore,dragPose,pointerStart;
   let undo=[],redo=[];
   let animating=false,clipIndex=-1,time=0,playStart;
-  const timeline=$('generated-timeline'),clips=$('generated-clips'),scrubber=$('generated-scrubber');
+  const timeline=mountAnimationTimeline($('generated-timeline-mount'),'generated'),clips=$('generated-clips'),scrubber=$('generated-scrubber');
   const timeField=$('generated-time'),timelineStatus=$('generated-timeline-status');
   const activeClip=()=>model?.animations[clipIndex];
   const selectedMesh=()=>selected<0 ? modelView : modelView?.children[selected];
@@ -284,36 +285,16 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
     const playing=playStart!==undefined;
     $('generated-delete-key').disabled=playing || !keys.some(key=>key.time===time);
     $('generated-set-key').disabled=playing;
-    $('generated-track').replaceChildren(...keys.map(key=>{
-      const tick=document.createElement('i');
-      tick.style.left=(key.time/clip.duration*100)+'%';
-      return tick;
-    }));
-    $('generated-keys').replaceChildren(...keys.map(({time:keyTime})=>{
-      const key=document.createElement('button');
-      key.type='button';
-      key.textContent='◆ '+(keyTime/1000).toLocaleString('pt-BR')+' s';
-      key.setAttribute('aria-pressed',String(keyTime===time));
-      key.onclick=()=>seek(keyTime);
-      return key;
-    }));
+    renderTimelineKeys({track:$('generated-track'),buttons:$('generated-keys'),keys,duration:clip.duration,time,seek});
   }
 
   function saveKey(){
     const clip=activeClip();
     if(!clip)return false;
-    let track=clip.tracks.find(track=>track.part===selected);
-    const key={...readPose(selectedMesh()),time};
-    const index=track?.keys.findIndex(entry=>entry.time===time) ?? -1;
-    if(index>=0){track.keys[index]=key;return true;}
-    const count=model.animations.reduce((total,entry)=>total+entry.tracks.reduce((sum,item)=>sum+item.keys.length,0),0);
-    if(count>=400 || track?.keys.length>=100){
+    if (!putTimelineKey(clip,selected,{...readPose(selectedMesh()),time},model.animations)) {
       timelineStatus.textContent='Limite de 100 quadros por faixa e 400 por item. Remova um quadro para continuar.';
       return false;
     }
-    if(!track){track={part:selected,keys:[]};clip.tracks.push(track);}
-    track.keys.push(key);
-    track.keys.sort((a,b)=>a.time-b.time);
     timelineStatus.textContent='Quadro gravado.';
     return true;
   }

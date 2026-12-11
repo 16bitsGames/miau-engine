@@ -7,14 +7,14 @@ export function applyPose(mesh,{x,y,z,rx,ry,rz,w,h,d}){
   mesh.rotation.set(...[rx,ry,rz].map(T.MathUtils.degToRad));
   mesh.scale.set(w,h,d);
 }
-export function samplePose(keys,base,time){
+export function samplePose(keys,base,time,fields=transformFields){
   const after=keys.findIndex(key=>key.time>=time);
   if(after<0)return keys.at(-1);
   const next=keys[after];
   if(next.time===time)return next;
   const previous=keys[after-1] ?? {...base,time:0};
   const ratio=(time-previous.time)/(next.time-previous.time);
-  return Object.fromEntries(transformFields.map(key=>[key,T.MathUtils.lerp(previous[key],next[key],ratio)]));
+  return Object.fromEntries(fields.map(key=>[key,T.MathUtils.lerp(previous[key],next[key],ratio)]));
 }
 
 export const modelClipKey=clip=>clip.id ?? clip.name;

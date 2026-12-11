@@ -1,3 +1,4 @@
+import { vectorColliderEntries } from './public/vector-collision.js';
 import * as T from 'three';
 import { starter } from './catalog.js';
 import {createPatrol,advancePatrol,returnToPatrol,patrolMemory} from './public/patrol.js';
@@ -30,6 +31,7 @@ export function colliderBounds(object,asset,doorOpen=false) {
 export function setupRoomPursuit(room,world) {
   const assets = new Map((world.assetDefinitions ?? []).map(asset=>[asset.id,asset]));
   const colliders = new Map();
+  const vectorSolids = vectorColliderEntries(world.vector);
   for (const object of room.objects.values()) {
     if (hasPursuit(object) || object.components?.water || !['solid','door'].includes(object.behavior)) continue;
     colliders.set(object.id,colliderBounds(object,builtins.get(object.assetId) ?? assets.get(object.assetId)));
@@ -53,7 +55,7 @@ export function setupRoomPursuit(room,world) {
 
   function visionWalls(){
     return [...colliders].filter(([id])=>!room.disabled.has(id) && !room.consumed.has(id))
-      .flatMap(([id,boxes])=>room.doors.has(id) ? room.sources.get(id)?.openBounds ?? [] : boxes);
+      .flatMap(([id,boxes])=>room.doors.has(id) ? room.sources.get(id)?.openBounds ?? [] : boxes).concat(vectorSolids.filter(([id])=>!room.disabled.has(id)).map(([,box])=>box));
   }
   function canSee(object,target,config,obstacles=visionWalls()){
     if(room.disabled.has(object.id) || room.consumed.has(object.id) || room.collected.has(object.id))return false;

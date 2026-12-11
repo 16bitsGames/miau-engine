@@ -1,3 +1,5 @@
+import { stationVectorHUD } from '../vector-demos.js';
+
 export function stationExample(makeId=()=>crypto.randomUUID(),{unarmed=false}={}) {
   const objects = [];
   const group = name=>({groupId:makeId(),groupName:name});
@@ -132,7 +134,8 @@ export function stationExample(makeId=()=>crypto.randomUUID(),{unarmed=false}={}
   return {
     title:unarmed?'Estação 17 · Sem armas':'Estação 17 · Protocolo de Evacuação',category:'terror',objects,objectives:goals,
     playerSettings:{weapon:unarmed?null:'pistol',health:120,camera:'both',punchDamage:38,punchRange:1.15},
-    hud:{health:true,collectibles:true,points:true,inventory:true,objectives:true},
+    hud:{health:false,collectibles:true,points:true,inventory:true,objectives:true},
+    vector:stationVectorHUD(makeId),
     lighting:{sky:'#121728',ambient:.74,sun:.42,sunColor:'#91adff',fog:true,visibility:35},
     sceneRules:[rule('start',[say(unarmed ? 'Estação 17. Use E para interagir e clique para dar socos. Encontre o cartão na primeira sala à esquerda.' : 'Estação 17. Use E para interagir e F para disparar. Encontre o cartão na primeira sala à esquerda.')])],
     playerRules:[

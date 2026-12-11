@@ -28,6 +28,11 @@ const objectTiming = [
   ['Percurso', [['pathArrival','Ao chegar a um ponto do percurso']]],
   ['Inventário', [['inventoryCollect','Quando este item for coletado'],['inventoryDeliver','Ao receber uma entrega']]]
 ];
+const vectorTiming = [
+  ['Contato e proximidade', [['enter','Ao tocar o objeto'],['exit','Ao parar de tocar'],
+    ['while','Enquanto toca o objeto'],['near','Quando o jogador estiver perto']]],
+  ['Interação', [['interact','Ao pressionar E perto do objeto'],['keyPressed','Ao pressionar uma tecla perto do objeto']]]
+];
 const timing = [['Zona', [['enter','Ao entrar'],['exit','Ao sair'],['while','Enquanto estiver na zona']]]];
 const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
@@ -233,7 +238,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
       heading.textContent = 'Evento '+(index+1);
       const conditions = document.createElement('div');
       conditions.className = 'event-conditions';
-      const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : objectTiming) : sceneTiming;
+      const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : zone.vectorId ? vectorTiming : objectTiming) : sceneTiming;
       conditions.append(
         renderEventPicker('Quando','gatilho',rule.event,value=>{
           patchRule(index,current=>({...current,event:value,...(value==='keyPressed' ? {inputKey:current.inputKey ?? 'q'} : {}),

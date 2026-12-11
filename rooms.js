@@ -1,3 +1,5 @@
+import { vectorClipsForObject } from './public/vector-animation.js';
+import { vectorEventSources } from './public/vector-collision.js';
 import {dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed} from './public/dialogue.js';
 import { appearanceSchema } from './appearance-schema.js';
 import { defaultPlayerSettings,damageObject,damageObjectByAmount } from './public/object-health.js';
@@ -376,15 +378,17 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
   function buildRoom(world) {
     normalizeWeaponScene(world);
-    const objects = new Map(world.objects.map(object=>[object.id,object]));
+    const drawings=world.vector?.mode==='2d' ? vectorEventSources(world.vector) : [];
+    const drawingBounds=new Map(drawings.map(({object,bounds})=>[object.id,bounds]));
+    const objects = new Map([...world.objects,...drawings.map(({object})=>object)].map(object=>[object.id,object]));
     const zones = [], channels = new Map(), disabled = new Set(), rules = new Map(), sources = new Map();
     const assets = new Map([...starter,...(world.assetDefinitions ?? [])].map(asset=>[asset.id,asset]));
     for (const object of objects.values()) {
-      if (object.behavior==='trigger' || object.dialogue || object.eventRules?.length || object.components?.health || object.components?.vehicle || object.components?.seats || object.components?.path) {
+      if (object.behavior==='trigger' || object.dialogue || object.eventRules?.length || object.components?.health || object.components?.damageOnTouch || object.components?.vehicle || object.components?.seats || object.components?.path) {
         const mesh = new T.Object3D();
         mesh.userData.object = object;
         const asset = assets.get(object.assetId);
-        if (object.behavior!=='trigger') mesh.userData.bounds = colliderBounds(object,asset);
+        if (object.behavior!=='trigger') mesh.userData.bounds = object.vectorId ? [drawingBounds.get(object.id)] : colliderBounds(object,asset);
         if (object.behavior==='door' && asset?.behavior==='door') mesh.userData.openBounds = colliderBounds(object,asset,true);
         mesh.position.set(object.x,object.y,object.z);
         mesh.rotation.set(...[object.rotationX ?? 0,object.rotation ?? 0,object.rotationZ ?? 0].map(T.MathUtils.degToRad));
@@ -395,7 +399,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
       if (!sources.has(object.id) && ((['solid','door','decor'].includes(object.behavior) || assets.get(object.assetId)?.prefab==='character'))) {
         const asset = assets.get(object.assetId);
-        sources.set(object.id,{object,bounds:colliderBounds(object,asset),
+        sources.set(object.id,{object,bounds:object.vectorId ? [drawingBounds.get(object.id)] : colliderBounds(object,asset),
           openBounds:object.behavior==='door' ? colliderBounds(object,asset,true) : undefined});
       }
       const activation = activationSpec(object);
@@ -404,7 +408,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       channels.get(activation.channel).push(object);
       if (activation.startsDisabled!==false) disabled.add(object.id);
     }
-    return {peers:new Map(),drops:new Map(),dirty:false,objectHealth:new Map(),playerSettings:{...defaultPlayerSettings,...world.playerSettings},objectives:world.objectives ?? [],objectivesAtStart:world.hud?.objectivesAtStart!==false,objects,assets,zones,channels,disabled,disabledEffects:initialDisabledEffects(world.objects),accessoryLightOverrides:new Map(),rules,sources,characterIds:new Set([...objects.values()].filter(o=>assets.get(o.assetId)?.prefab==='character').map(o=>o.id)),animations:new Map(),punchUntil:new Map(),variables:new Map(),sceneRules:world.sceneRules ?? [],playerRules:world.playerRules ?? [],sceneState:new Map(),doors:new Set(),collected:new Set(),consumed:new Set(),revision:0};
+    return {peers:new Map(),drops:new Map(),dirty:false,vector:world.vector,objectHealth:new Map(),playerSettings:{...defaultPlayerSettings,...world.playerSettings},objectives:world.objectives ?? [],objectivesAtStart:world.hud?.objectivesAtStart!==false,objects,assets,zones,channels,disabled,disabledEffects:initialDisabledEffects(world.objects),accessoryLightOverrides:new Map(),rules,sources,characterIds:new Set([...objects.values()].filter(o=>assets.get(o.assetId)?.prefab==='character').map(o=>o.id)),animations:new Map(),punchUntil:new Map(),variables:new Map(),sceneRules:world.sceneRules ?? [],playerRules:world.playerRules ?? [],sceneState:new Map(),doors:new Set(),collected:new Set(),consumed:new Set(),revision:0};
   }
   const playerPosition = new T.Vector3();
   const playerBounds = new T.Box3(), movingBounds = new T.Box3(), shift = new T.Vector3();
@@ -576,10 +580,11 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if (action.action==='animateCharacter' || action.action==='animateModel') {
           const id = action.target;
           if (room.disabled.has(id) || room.consumed.has(id) || room.collected.has(id)) return false;
-          const item=room.assets.get(room.objects.get(id)?.assetId);
+          const object=room.objects.get(id);
+          const clips=object?.vectorId ? vectorClipsForObject(room.vector,object.vectorId) : room.assets.get(object?.assetId)?.animations ?? [];
           const animation=action.animation ?? action.clip;
           if(action.action==='animateCharacter' ? !room.characterIds.has(id)
-            : !item?.animations?.some(clip=>modelClipKey(clip)===animation && clip.tracks.length)) return false;
+            : !clips.some(clip=>modelClipKey(clip)===animation && clip.tracks.length)) return false;
           const now = performance.now();
           const previous = room.animations.get(id);
           if (previous?.animation===animation && now-previous.time<80) return true;
@@ -638,7 +643,8 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         const spawns=[...room.objects.values()].filter(object=>object.behavior==='spawn' && !room.disabled.has(object.id));
         const spawn=spawns.find(object=>object.id===action.arrival) ?? spawns[0];
         const x=spawn?.x ?? 0,z=spawn?.z ?? 0;
-        const position=[x,Math.max(spawn?.y ?? 0,terrainHeight(data.terrain,x,z))+.62,z];
+        const y=spawn?.y ?? 0;
+        const position=[x,(spawn?.vectorId && !data.terrain ? y : Math.max(y,terrainHeight(data.terrain,x,z)))+.62,z];
         const maxHealth=room.playerSettings.health;
         const nextProgress=createPlayerProgress(room.playerSettings.weapon,room.objectivesAtStart);
         if(action.keepInventory){

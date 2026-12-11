@@ -1,0 +1,51 @@
+import { z } from 'zod';
+
+const coordinate = z.number().finite().min(-4096).max(4096);
+const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+const element = z.object({
+  id:z.string().min(1).max(64),
+  name:z.string().trim().min(1).max(60),
+  type:z.enum(['rect','ellipse','text','path','bar','button']),
+  layer:z.enum(['hud','world','avatar']),
+  anchor:z.enum(['top-left','top-right','bottom-left','bottom-right','center']),
+  x:coordinate,y:coordinate,w:z.number().min(1).max(1920),h:z.number().min(1).max(1080),
+  fill:color,stroke:color,strokeWidth:z.number().min(0).max(32),
+  text:z.string().max(160),fontSize:z.number().min(8).max(100),
+  points:z.array(z.tuple([coordinate,coordinate])).max(256).optional(),
+  closed:z.boolean().optional(),
+  pivotX:coordinate.optional(),
+  pivotY:coordinate.optional(),
+  collision:z.boolean().optional(),
+  channel:z.string().trim().max(40).optional(),
+  startsDisabled:z.boolean().optional(),
+  spawn:z.boolean().optional(),
+  touchDamage:z.number().int().min(0).max(1000).optional(),
+  damageInterval:z.number().min(.2).max(30).optional(),
+  action:z.enum(['none','restart'])
+}).refine(item=>item.type!=='path' || (item.points?.length ?? 0)>=2,'Um traço precisa de pelo menos dois pontos.');
+
+const animationKey = z.object({
+  time:z.number().int().min(0).max(60000),x:coordinate,y:coordinate,
+  rz:z.number().min(-360).max(360),w:z.number().min(.05).max(8),h:z.number().min(.05).max(8)
+});
+const animation = z.object({
+  id:z.uuid(),name:z.string().trim().min(1).max(60),
+  layer:z.enum(['hud','world','avatar']),duration:z.number().int().min(100).max(60000),
+  loop:z.boolean(),autoplay:z.boolean().optional(),trigger:z.literal('walking').optional(),
+  tracks:z.array(z.object({part:z.string().min(1).max(64),keys:z.array(animationKey).min(1).max(100)})).max(97)
+}).refine(clip=>new Set(clip.tracks.map(track=>track.part)).size===clip.tracks.length &&
+  clip.tracks.every(({keys})=>keys.every((key,index)=>key.time<=clip.duration && (!index || keys[index-1].time<key.time))),
+  'As faixas precisam ter quadros em ordem e dentro da duração.');
+
+export const createVectorSceneSchema = eventRule=>z.object({
+  mode:z.enum(['hud','2d']),
+  animations:z.array(animation).max(8).optional(),
+  elements:z.array(element.and(z.object({eventRules:z.array(eventRule).max(24).optional()}))).max(96)
+}).refine(data=>new Set(data.elements.map(item=>item.id)).size===data.elements.length,'IDs de elementos vetoriais repetidos.')
+  .refine(data=>{
+    const clips=data.animations ?? [];
+    const parts=new Map(data.elements.map(item=>[item.id,item.layer]));
+    const count=clips.reduce((total,clip)=>total+clip.tracks.reduce((sum,track)=>sum+track.keys.length,0),0);
+    return count<=400 && new Set(clips.map(clip=>clip.id)).size===clips.length &&
+      clips.every(clip=>clip.tracks.every(track=>track.part==='*' || parts.get(track.part)===clip.layer));
+  },'Animações 2D com alvos inválidos ou mais de 400 quadros.');

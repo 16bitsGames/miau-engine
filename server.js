@@ -1,3 +1,4 @@
+import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
 import { exportHtml5 } from './html5-export.js';
@@ -211,6 +212,7 @@ const placement = z.object({
 const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['start','timer'])});
 const gameCategory = z.enum(Object.keys(gameCategories));
 const sceneSchema = z.object({
+  vector:createVectorSceneSchema(eventRule).optional(),
   terrain:z.object({heights:z.array(z.number().min(-8).max(12)).length(terrainGrid**2),color:z.string().regex(/^#[a-f0-9]{6}$/i),
     materials:z.array(z.union([z.number().int().min(0).max(terrainPaintPalette.length-1),partColor])).length(terrainPaintGrid**2).optional()}).nullable().optional(),
   category:gameCategory.optional(),

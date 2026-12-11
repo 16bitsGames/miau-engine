@@ -178,6 +178,12 @@
           <div class="start-card-copy"><p class="start-genre">Plataforma 3D</p><h2 id="card-plataforma">Saltos do Céu</h2><p>Pule sobre a lava, recolha três cristais e alcance a bandeira no topo.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
         </a>
       </article>
+      <article class="start-card" data-genre="platform">
+        <a href="/?exemplo=farol-2d" aria-labelledby="card-farol-2d">
+          <img loading="lazy" src="/examples/farol-2d.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Plataforma 2D vetorial</p><h2 id="card-farol-2d">Farol de Papel</h2><p>Salte pelas ilhas até o farol em um cenário desenhado dentro do editor.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
       <article class="start-card" data-genre="racing">
         <a href="/?exemplo=corrida" aria-labelledby="card-corrida">
           <img loading="lazy" src="/examples/corrida.webp" width="760" height="430" alt="">
@@ -201,8 +207,9 @@
   </div>
 </main>
 <main>
-<aside class="library">
-<h1>Catálogo</h1>
+<aside id="editor-library" class="library">
+<div id="catalog-3d">
+<h1>Catálogo 3D</h1>
 <input id="search" type="search" placeholder="Buscar itens…" aria-label="Buscar itens">
 <div id="catalog"></div>
 <details id="custom-library" class="catalog-category" hidden><summary>Catálogo personalizado</summary><div id="custom-catalog"></div>
@@ -211,11 +218,91 @@
 <button id="open-kits" type="button">Conjuntos reutilizáveis</button>
 <button id="open-models" type="button">Importar modelo 3D</button>
 <button id="open-weapons" type="button">Biblioteca de armas</button>
-<button id="open-sounds" type="button">Biblioteca de sons</button>
 <button id="open-ai" class="ai">✦ Criar item com IA</button>
+</div>
+<section id="catalog-2d" aria-labelledby="catalog-2d-heading">
+  <h1 id="catalog-2d-heading">Catálogo 2D</h1>
+  <div class="vector-catalog-group" role="group" aria-label="Formas e desenho">
+    <h2>Formas e desenho</h2>
+    <button type="button" data-tool="rect"><span aria-hidden="true">▭</span> Retângulo</button>
+    <button type="button" data-tool="ellipse"><span aria-hidden="true">◯</span> Elipse</button>
+    <button type="button" data-tool="path"><span aria-hidden="true">✎</span> Lápis</button>
+  </div>
+  <div class="vector-catalog-group" role="group" aria-label="Interface">
+    <h2>Interface</h2>
+    <button type="button" data-tool="text"><span aria-hidden="true">Aa</span> Texto</button>
+    <button type="button" data-tool="bar"><span aria-hidden="true">▰</span> Barra de vida</button>
+    <button type="button" data-tool="button"><span aria-hidden="true">▣</span> Botão</button>
+  </div>
+</section>
+<button id="open-sounds" type="button">Biblioteca de sons</button>
 </aside>
-<section id="viewport" aria-label="Cena 3D"><div id="mode">Editor 3D</div><div id="transform-tools" role="group" aria-label="Ferramenta da peça"><button id="translate-tool" type="button" aria-pressed="true">Mover</button><button id="rotate-tool" type="button" aria-pressed="false">Girar</button><button id="scale-tool" type="button" aria-pressed="false">Escalar</button><button id="grid-snap" type="button" aria-pressed="true" title="Encaixe de peças da casa em passos de 1 unidade e giros de 90°">Encaixe</button><button id="frame-scene" type="button" title="Enquadrar seleção ou cena">Enquadrar</button><button id="terrain-tool" type="button" aria-pressed="false">Terreno</button></div><div id="terrain-controls" hidden><label>Pincel<select id="terrain-brush"><option value="raise">Elevar</option><option value="lower">Rebaixar</option><option value="smooth">Suavizar</option><option value="paint">Pintar</option></select></label><label>Raio<input id="terrain-radius" type="number" min="2" max="16" value="6"></label><label id="terrain-paint-field" hidden>Cor do pincel<input id="terrain-paint-color" type="color" value="#795735"></label><button id="terrain-erase-paint" type="button" aria-pressed="false" hidden>Apagar pintura</button><label id="terrain-strength-field">Força<input id="terrain-strength" type="number" min=".1" max="3" step=".1" value=".8"></label><label id="terrain-base-color-field">Cor do terreno<input id="terrain-color" type="color" value="#53784c"></label><button id="terrain-flat" type="button">Nivelar</button><p id="terrain-tool-hint">Arraste para esculpir. Alt + arrastar gira a câmera.</p></div><div id="swim-hud" hidden>Nadando · WASD para se mover</div><div id="vehicle-hud" hidden></div><div id="race-hud" hidden></div><button id="race-ready" type="button" hidden>Marcar pronto</button><section id="race-board" hidden aria-labelledby="race-board-title"><h2 id="race-board-title">Classificação</h2><table><thead><tr><th>Pos.</th><th>Piloto</th><th>Prova</th><th>Melhor volta</th></tr></thead><tbody id="race-board-rows"></tbody></table></section><div id="score" hidden></div><div id="player-progress" hidden></div><button id="open-inventory" type="button" hidden>Inventário · I</button><div id="current-objective" role="status" hidden></div><div id="health" hidden></div><button id="flashlight-hud" type="button" aria-pressed="false" hidden>Lanterna · L</button><div id="checkpoint-status" role="status" hidden>Checkpoint ativo</div><div id="interaction" hidden></div><div id="event-message" role="status" hidden></div><details id="event-diagnostics" hidden><summary>Diagnóstico de eventos</summary><ol id="event-log"></ol></details><div id="crosshair" aria-hidden="true" hidden></div><div id="hint"></div></section>
-<aside class="properties"><h2>Objetos da cena <span id="count"></span></h2><div id="objects"></div><section id="inspect" hidden>
+<section id="viewport" aria-label="Cena do jogo"><svg id="vector-game-stage" hidden></svg><div class="viewport-editor-tabs" role="group" aria-label="Modo do editor">
+  <button id="show-editor-3d" type="button" aria-pressed="true" disabled>Editor 3D</button>
+  <button id="open-vector-editor" type="button" aria-pressed="false" aria-controls="vector-editor" disabled>Editor 2D</button>
+</div>
+<div id="mode">Modo jogo</div>
+<div id="transform-tools" role="group" aria-label="Ferramenta da peça"><button id="translate-tool" type="button" aria-pressed="true">Mover</button><button id="rotate-tool" type="button" aria-pressed="false">Girar</button><button id="scale-tool" type="button" aria-pressed="false">Escalar</button><button id="grid-snap" type="button" aria-pressed="true" title="Encaixe de peças da casa em passos de 1 unidade e giros de 90°">Encaixe</button><button id="frame-scene" type="button" title="Enquadrar seleção ou cena">Enquadrar</button><button id="terrain-tool" type="button" aria-pressed="false">Terreno</button></div><div id="terrain-controls" hidden><label>Pincel<select id="terrain-brush"><option value="raise">Elevar</option><option value="lower">Rebaixar</option><option value="smooth">Suavizar</option><option value="paint">Pintar</option></select></label><label>Raio<input id="terrain-radius" type="number" min="2" max="16" value="6"></label><label id="terrain-paint-field" hidden>Cor do pincel<input id="terrain-paint-color" type="color" value="#795735"></label><button id="terrain-erase-paint" type="button" aria-pressed="false" hidden>Apagar pintura</button><label id="terrain-strength-field">Força<input id="terrain-strength" type="number" min=".1" max="3" step=".1" value=".8"></label><label id="terrain-base-color-field">Cor do terreno<input id="terrain-color" type="color" value="#53784c"></label><button id="terrain-flat" type="button">Nivelar</button><p id="terrain-tool-hint">Arraste para esculpir. Alt + arrastar gira a câmera.</p></div><div id="swim-hud" hidden>Nadando · WASD para se mover</div><div id="vehicle-hud" hidden></div><div id="race-hud" hidden></div><button id="race-ready" type="button" hidden>Marcar pronto</button><section id="race-board" hidden aria-labelledby="race-board-title"><h2 id="race-board-title">Classificação</h2><table><thead><tr><th>Pos.</th><th>Piloto</th><th>Prova</th><th>Melhor volta</th></tr></thead><tbody id="race-board-rows"></tbody></table></section><div id="score" hidden></div><div id="player-progress" hidden></div><button id="open-inventory" type="button" hidden>Inventário · I</button><div id="current-objective" role="status" hidden></div><div id="health" hidden></div><button id="flashlight-hud" type="button" aria-pressed="false" hidden>Lanterna · L</button><div id="checkpoint-status" role="status" hidden>Checkpoint ativo</div><div id="interaction" hidden></div><div id="event-message" role="status" hidden></div><details id="event-diagnostics" hidden><summary>Diagnóstico de eventos</summary><ol id="event-log"></ol></details><div id="crosshair" aria-hidden="true" hidden></div><div id="hint"></div>
+<section id="vector-editor" aria-labelledby="vector-heading" hidden>
+  <div class="dialog-head">
+    <h2 id="vector-heading">Interface e desenho 2D</h2>
+  </div>
+  <div class="vector-toolbar">
+    <label>Visual do jogo <select id="vector-mode"><option value="hud">3D com interface vetorial</option><option value="2d">Plataforma 2D desenhada</option></select></label>
+    <label>Camada <select id="vector-layer"><option value="hud">Interface</option><option value="world">Cenário 2D</option><option value="avatar">Personagem 2D</option></select></label>
+    <button id="vector-select-tool" type="button" data-tool="select">Selecionar</button>
+    <button id="vector-animation-mode" type="button" aria-pressed="false" aria-controls="vector-timeline">Animar</button>
+    <div id="vector-animation-tools" role="group" aria-label="Transformar pose" hidden>
+      <button type="button" data-pose-tool="move" aria-pressed="true">Mover</button>
+      <button type="button" data-pose-tool="rotate" aria-pressed="false">Girar</button>
+      <button type="button" data-pose-tool="scale" aria-pressed="false">Escalar</button>
+      <span id="vector-pose-status" role="status"></span>
+    </div>
+  </div>
+    <svg id="vector-surface" viewBox="0 0 960 540" aria-label="Área de desenho"></svg>
+  <div id="vector-timeline-mount"></div>
+  <div class="vector-toolbar vector-footer">
+    <button id="vector-undo" type="button">Desfazer</button><button id="vector-redo" type="button">Refazer</button>
+    <p id="vector-editor-message" role="status"></p>
+    <button id="vector-apply" class="primary" type="button">Aplicar à cena</button>
+  </div>
+</section>
+</section>
+<aside id="editor-properties" class="properties"><h2>Objetos da cena <span id="count"></span></h2><div id="objects"></div><section id="vector-inspect" aria-labelledby="vector-selected-name" hidden>
+      <div class="vector-order">
+        <button type="button" id="vector-front">Para frente</button><button type="button" id="vector-back">Para trás</button><button type="button" id="vector-delete">Excluir</button>
+      </div>
+      <div class="vector-property-heading">
+        <h3 id="vector-selected-name">Propriedades do desenho</h3>
+        <button id="vector-object-events" type="button" hidden>Eventos</button>
+      </div>
+      <form id="vector-properties" hidden>
+        <label>Nome <input data-field="name" maxlength="60" required></label>
+        <label>Texto <input data-field="text" maxlength="160"><small>Use {{vida}}, {{municao}}, {{pontos}} ou {{var:nome}}.</small></label>
+        <div class="fields">
+          <label>X <input data-field="x" type="number" step="any" min="-4096" max="4096" required></label>
+          <label>Y <input data-field="y" type="number" step="any" min="-4096" max="4096" required></label>
+          <label>Largura <input data-field="w" type="number" step="any" min="1" max="1920" required></label>
+          <label>Altura <input data-field="h" type="number" step="any" min="1" max="1080" required></label>
+          <label>Preenchimento <input data-field="fill" type="color"></label>
+          <label>Contorno <input data-field="stroke" type="color"></label>
+          <label>Pivô X (px) <input data-field="pivotX" type="number" min="-4096" max="4096" step="any"></label>
+          <label>Pivô Y (px) <input data-field="pivotY" type="number" min="-4096" max="4096" step="any"></label>
+          <label>Espessura <input data-field="strokeWidth" type="number" min="0" max="32" required></label>
+          <label>Tamanho do texto <input data-field="fontSize" type="number" min="8" max="100" required></label>
+        </div>
+        <label>Âncora <select data-field="anchor"><option value="top-left">Superior esquerda</option><option value="top-right">Superior direita</option><option value="bottom-left">Inferior esquerda</option><option value="bottom-right">Inferior direita</option><option value="center">Centro</option></select></label>
+        <label>Ação ao clicar <select data-field="action"><option value="none">Nenhuma</option><option value="restart">Reiniciar jogo</option></select></label>
+        <label class="vector-checkbox"><input data-field="closed" type="checkbox"> Fechar caminho e preencher</label>
+        <label class="vector-checkbox"><input data-field="collision" type="checkbox"> Colisão sólida</label>
+        <label class="vector-checkbox"><input data-field="spawn" type="checkbox"> Ponto inicial do jogador</label>
+        <label>Dano ao tocar <input data-field="touchDamage" type="number" min="0" max="1000" required><small>Use 0 para desativar.</small></label>
+        <label>Intervalo do dano (s) <input data-field="damageInterval" type="number" min=".2" max="30" step="any" required></label>
+        <label>Canal de eventos <input data-field="channel" maxlength="40" placeholder="Ex.: portao"></label>
+        <label class="vector-checkbox"><input data-field="startsDisabled" type="checkbox"> Começa desativado</label>
+      </form>
+</section>
+<section id="inspect" hidden>
 <h2 id="selection-heading">Propriedades</h2><form id="rename-group" hidden><label>Nome do grupo<input id="group-name" maxlength="60" required></label><button type="submit">Salvar nome</button></form><button id="toggle-selection-group" type="button" hidden>Agrupar</button><div id="single-properties"><label>Nome da peça<input id="object-name" maxlength="60"></label><label id="behavior-field">Comportamento<select id="behavior"><option value="solid">Sólido</option><option value="decor">Decoração</option><option value="hazard">Perigo</option><option value="collect">Colecionável</option><option value="goal">Objetivo final</option><option value="spawn">Ponto inicial</option><option id="door-behavior" value="door">Porta interativa</option></select></label>
 <div class="fields"><label>X<input id="x" type="number" min="-80" max="80" step=".25"></label><label>Altura<input id="y" type="number" min="-8" max="40" step=".25"></label><label>Z<input id="z" type="number" min="-80" max="80" step=".25"></label><label>Giro X °<input id="rotationX" type="number" min="-360" max="360" step="any"></label><label>Giro Y °<input id="rotation" type="number" min="-360" max="360" step="any"></label><label>Giro Z °<input id="rotationZ" type="number" min="-360" max="360" step="any"></label><label>Escala X<input id="scale" type="number" min=".25" max="5" step="any"></label><label>Escala Y<input id="scaleY" type="number" min=".25" max="5" step="any"></label><label>Escala Z<input id="scaleZ" type="number" min=".25" max="5" step="any"></label></div>
 <button id="edit-scene-character" type="button" hidden>Editar visual do personagem</button><button id="open-object-events" type="button">Eventos do objeto</button><button id="open-dialogue-editor" type="button">Diálogo do objeto</button><section id="object-activation" hidden>
@@ -327,6 +414,8 @@
   </div>
 </section>
 </div><button id="remove" class="danger">Excluir objeto</button></section></aside>
+<div class="editor-splitter" data-splitter="left" role="separator" tabindex="0" aria-label="Largura do catálogo" aria-controls="editor-library" aria-orientation="vertical" aria-valuemin="228"></div>
+<div class="editor-splitter" data-splitter="right" role="separator" tabindex="0" aria-label="Largura de objetos e propriedades" aria-controls="editor-properties" aria-orientation="vertical" aria-valuemin="240"></div>
 </main>
 <div id="catalog-preview" hidden><strong id="catalog-preview-name"></strong><div id="catalog-preview-canvas"></div><small>Arraste a peça para a cena.</small></div>
 <footer><span id="room-status"></span><span id="status" role="status">Carregando catálogo…</span><span id="connection"></span></footer>
@@ -388,6 +477,7 @@
   <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
   <nav aria-label="Opções do menu">
     <a class="dialog-link" href="/?novo=1">Novo Projeto</a>
+    <a class="dialog-link" href="/?novo=2d">Novo Projeto 2D</a>
     <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
     <a class="dialog-link" href="/">Fechar</a>
   </nav>
@@ -596,31 +686,7 @@
         <div id="generated-fields"></div>
       </div>
     </div>
-    <section id="generated-timeline" aria-label="Timeline de animação" hidden>
-      <div class="generated-timeline-header">
-        <label>Animações<select id="generated-clips"></select></label>
-        <button type="button" id="generated-new-clip">Nova animação</button>
-      </div>
-      <div id="generated-clip-controls" hidden>
-        <div class="generated-timeline-header">
-          <label>Nome da animação<input id="generated-clip-name" maxlength="60"></label>
-          <label>Duração (s)<input id="generated-duration" type="number" min="0.1" max="60" step="0.05"></label>
-          <label class="feature-check"><input id="generated-loop" type="checkbox"> Repetir</label>
-          <label class="feature-check"><input id="generated-autoplay" type="checkbox"> Reproduzir automaticamente no jogo</label>
-          <button type="button" id="generated-delete-clip" class="danger">Excluir animação</button>
-        </div>
-        <div class="generated-timeline-header">
-          <button type="button" id="generated-play-clip">Reproduzir</button>
-          <label>Tempo (s)<input id="generated-time" type="number" min="0" step="0.05"></label>
-          <button type="button" id="generated-set-key" class="primary">Gravar quadro</button>
-          <button type="button" id="generated-delete-key">Remover quadro</button>
-        </div>
-        <label class="generated-scrubber">Linha do tempo<input id="generated-scrubber" type="range" min="0" step="50"></label>
-        <div id="generated-track" aria-hidden="true"></div>
-        <div id="generated-keys" class="generated-tools" aria-label="Quadros-chave da seleção"></div>
-        <p id="generated-timeline-status" role="status"></p>
-      </div>
-    </section>
+    <div id="generated-timeline-mount"></div>
   </section>
   <div class="actions"><button type="button" id="save-copy-item" hidden>Salvar como novo item</button><button type="button" id="save-item" class="primary" disabled>Salvar no catálogo</button></div>
 </dialog>
@@ -695,6 +761,33 @@
   </div>
 </dialog>
 <dialog id="share-dialog"><div class="dialog-head"><h2>Jogo publicado</h2><button id="close-share" aria-label="Fechar">×</button></div><label for="share-url">Link para jogar</label><input id="share-url" readonly><button id="copy" class="primary">Copiar link</button></dialog>
+<template id="animation-timeline-template">
+    <section id="generated-timeline" aria-label="Timeline de animação" hidden>
+      <div class="generated-timeline-header">
+        <label>Animações<select id="generated-clips"></select></label>
+        <button type="button" id="generated-new-clip">Nova animação</button>
+      </div>
+      <div id="generated-clip-controls" hidden>
+        <div class="generated-timeline-header">
+          <label>Nome da animação<input id="generated-clip-name" maxlength="60"></label>
+          <label>Duração (s)<input id="generated-duration" type="number" min="0.1" max="60" step="0.05"></label>
+          <label class="feature-check"><input id="generated-loop" type="checkbox"> Repetir</label>
+          <label class="feature-check"><input id="generated-autoplay" type="checkbox"> Reproduzir automaticamente no jogo</label>
+          <button type="button" id="generated-delete-clip" class="danger">Excluir animação</button>
+        </div>
+        <div class="generated-timeline-header">
+          <button type="button" id="generated-play-clip">Reproduzir</button>
+          <label>Tempo (s)<input id="generated-time" type="number" min="0" step="0.05"></label>
+          <button type="button" id="generated-set-key" class="primary">Gravar quadro</button>
+          <button type="button" id="generated-delete-key">Remover quadro</button>
+        </div>
+        <label class="generated-scrubber">Linha do tempo<input id="generated-scrubber" type="range" min="0" step="50"></label>
+        <div id="generated-track" aria-hidden="true"></div>
+        <div id="generated-keys" class="generated-tools" aria-label="Quadros-chave da seleção"></div>
+        <p id="generated-timeline-status" role="status"></p>
+      </div>
+    </section>
+</template>
 <script type="module">
 document.getElementById('open-main-menu').onclick = () => document.getElementById('main-menu').showModal();
 const query = new URLSearchParams(location.search);

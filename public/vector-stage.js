@@ -1,0 +1,57 @@
+import { createVectorPlayback, vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
+import { createVectorVisual, svgNode, vectorHeight, vectorWidth } from './vector-graphics.js';
+
+export function setupVectorStage(svg,onAction) {
+  let nodes = [], data;
+  const playback=createVectorPlayback();
+  const world = svgNode('g'), avatar = svgNode('g'), hud = svgNode('g');
+  svg.append(world,avatar,hud);
+  const layers = {world:svgNode('g'),avatar:svgNode('g'),hud:svgNode('g')};
+  world.append(layers.world);
+  avatar.append(layers.avatar);
+  hud.append(layers.hud);
+  return {
+    update(layout,values,projection,disabled,movement,now) {
+      if (!layout || !layout.elements.length) { svg.setAttribute('hidden',''); return; }
+      svg.removeAttribute('hidden');
+      if (layout!==data) {
+        data=layout;
+        for (const layer of Object.values(layers)) layer.replaceChildren();
+        nodes=layout.elements.map(item=>{
+          const visual=createVectorVisual(item,item.layer==='hud' ? onAction : undefined);
+          layers[item.layer].append(visual.root);
+          return {...visual,item};
+        });
+      }
+      const width=svg.clientWidth, height=svg.clientHeight;
+      if (!width || !height) return;
+      svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
+      const scale=Math.min(width/vectorWidth,height/vectorHeight);
+      const dx=width-vectorWidth*scale, dy=height-vectorHeight*scale;
+      world.style.display=avatar.style.display=projection ? '' : 'none';
+      if (projection) {
+        const {origin,unitX,unitY,player,flip} = projection;
+        world.setAttribute('transform',`matrix(${unitX[0]} ${unitX[1]} ${unitY[0]} ${unitY[1]} ${origin[0]} ${origin[1]})`);
+        avatar.setAttribute('transform',`translate(${player[0]} ${player[1]}) scale(${flip*unitX[0]} ${unitY[1]}) translate(-480 -270)`);
+      }
+      const animation=playback.frame(layout,movement,now);
+      for (const [layer,group] of Object.entries(layers)) {
+        const unit=layer==='hud' ? scale : 1;
+        const [x,y]=vectorLayerPivot(layer);
+        group.setAttribute('transform',vectorTransform(animation.get(layer)?.get(vectorRootTrack),x*unit,y*unit,unit));
+      }
+      for (const {item,root,update} of nodes) {
+        if (item.layer==='world') root.style.display=disabled.has(item.id) ? 'none' : '';
+        const [vertical,horizontal] = item.anchor.split('-');
+        const x=item.x*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : horizontal==='right' ? dx : item.anchor==='center' ? dx/2 : 0);
+        const y=item.y*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : vertical==='bottom' ? dy : item.anchor==='center' ? dy/2 : 0);
+        root.setAttribute('transform',`translate(${x} ${y})`+(item.layer==='hud' ? ` scale(${scale})` : '')
+          +vectorTransform(animation.get(item.layer)?.get(item.id),...vectorItemPivot(item)));
+        update(values);
+      }
+    },
+    play:(clip,now)=>playback.play(clip,now),
+    reset(){playback.reset();},
+    hide(){svg.setAttribute('hidden','');playback.reset();}
+  };
+}

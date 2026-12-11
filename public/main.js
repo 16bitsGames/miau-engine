@@ -1,3 +1,9 @@
+import { vectorClipsForObject } from './vector-animation.js';
+import { setupEditorSplitters } from './editor-splitters.js';
+import { vectorColliderEntries, vectorEventSources } from './vector-collision.js';
+import { vectorWorldOriginX, vectorWorldOriginY, vectorWorldScale } from './vector-graphics.js';
+import { setupVectorEditor } from './vector-editor.js';
+import { setupVectorStage } from './vector-stage.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
 import { geometries, makeItem } from './item-mesh.js';
@@ -212,6 +218,27 @@ const catalog = new Map();
 const meshes = new Map();
 const objects = [];
 let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
+let vectorLayout, cachedVectorLayout;
+let vectorSolids=[], vectorMeshes=new Map();
+
+function syncVectorObjects() {
+  if (cachedVectorLayout===vectorLayout) return;
+  cachedVectorLayout=vectorLayout;
+  vectorSolids=vectorColliderEntries(vectorLayout);
+  vectorMeshes=new Map(vectorEventSources(vectorLayout).map(({object,bounds,position})=>[
+    object.id,{position,rotation:{y:0},userData:{object,bounds},get visible(){return !disabledObjectIds.has(object.id);}}
+  ]));
+}
+function drawingObjects() {
+  syncVectorObjects();
+  return [...vectorMeshes.values()].map(mesh=>mesh.userData.object);
+}
+function sceneEventObjects() {
+  return vectorLayout?.mode==='2d' ? [...objects,...drawingObjects()] : objects;
+}
+function eventMesh(object) {
+  return object.vectorId ? vectorMeshes.get(object.id) : meshes.get(object.id);
+}
 function applyLighting(game=false) {
   const setting = {...defaultLighting,...lighting};
   scene.background.set(setting.sky);
@@ -688,7 +715,10 @@ function objectRow(object,name,groupHeader=false) {
   button.className = 'row'+(active?' selected':'');
   button.setAttribute('aria-pressed',String(active));
   button.textContent = name;
-  button.onclick = event=>select(object,event.shiftKey);
+  button.onclick = event=>{
+    if (vectorEditor.isActive()) vectorEditor.show3D();
+    select(object,event.shiftKey);
+  };
   if (groupHeader) return button;
   const row = document.createElement('div');
   row.className = 'object-entry';
@@ -733,6 +763,42 @@ function renderSceneObjects() {
   properties.onclick = openPlayerSettings;
   playerEntry.append(playerName,properties,playerEvents);
   const rows = [playerEntry];
+  const drawings=vectorEditor.list();
+  const objectList=$('objects');
+  const scroll=objectList.scrollTop;
+  if (drawings.length) {
+    const group=document.createElement('details');
+    group.className='vector-object-list';
+    const selectedId=vectorEditor.selectionId();
+    group.open=Boolean(objectList.querySelector('.vector-object-list[open]') || selectedId);
+    const heading=document.createElement('summary');
+    heading.textContent='Objetos 2D ('+drawings.length+')';
+    group.append(heading);
+    for (const drawing of [...drawings].reverse()) {
+      const row=document.createElement('div'), name=document.createElement('button');
+      row.className='object-entry';
+      name.type='button';
+      name.className='row'+(drawing.id===selectedId ? ' selected' : '');
+      name.setAttribute('aria-pressed',String(drawing.id===selectedId));
+      name.textContent=drawing.name;
+      name.onclick=()=>vectorEditor.selectDrawing(drawing.id);
+      row.append(name);
+      if (drawing.layer==='world') {
+        const events=document.createElement('button');
+        events.type='button';
+        events.className='object-events';
+        events.textContent='Eventos';
+        events.setAttribute('aria-label','Editar eventos de '+drawing.name);
+        events.onclick=()=>{
+          vectorEditor.selectDrawing(drawing.id);
+          $('vector-object-events').click();
+        };
+        row.append(events);
+      }
+      group.append(row);
+    }
+    rows.push(group);
+  }
   for (const object of objects) {
     const members = groups.get(object.groupId);
     if (!members) {
@@ -767,8 +833,9 @@ function renderSceneObjects() {
       rows.push(wrapper);
     }
   }
-  $('count').textContent = objects.length;
-  $('objects').replaceChildren(...rows);
+  $('count').textContent = objects.length+drawings.length;
+  objectList.replaceChildren(...rows);
+  objectList.scrollTop=scroll;
 }
 function commonGroup(items){
   const id=items[0]?.groupId;
@@ -859,14 +926,14 @@ $('toggle-selection-group').onclick=()=>editScene(commonGroup(selection) ? ungro
 function sceneSnapshot(includeTitle=false) {
   return {
     objects:objects.map(object=>({...object})),
-    sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,
+    sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,vectorLayout,
     selectedIds:selection.map(object=>object.id),
     title:includeTitle ? $('title').value : undefined
   };
 }
 function recordEdit(before) {
   const after = sceneSnapshot(before.title!==undefined);
-  if (before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain) return;
+  if (before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
   undoHistory.push({before,after});
   if (undoHistory.length>historyLimit) undoHistory.shift();
   redoHistory.length=0;
@@ -887,6 +954,7 @@ function clearScene() {
   playerSettings = defaultPlayerSettings;
   objectives = [];
   hud = {};
+  vectorLayout = undefined;
   lighting = {};
   terrain = null;
   renderTerrain();
@@ -894,7 +962,7 @@ function clearScene() {
   applyLighting();
 }
 function currentSceneData(){
-  return {objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {})};
+  return {objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(vectorLayout ? {vector:vectorLayout} : {})};
 }
 function storeActiveScene(){
   const entry=projectScenes.get(activeSceneId);
@@ -910,6 +978,7 @@ function loadSceneData(content,selectedIds=[]){
   playerSettings={...defaultPlayerSettings,...data.playerSettings};
   objectives=data.objectives ?? [];
   hud=data.hud ?? {};
+  vectorLayout=data.vector;
   lighting=data.lighting ?? {};
   terrain=data.terrain ?? null;
   category=data.category ?? defaultCategory;
@@ -939,11 +1008,15 @@ function openSceneInEditor(id){
   redoHistory=history?.redo ?? [];
   activeSceneId=id;
   loadSceneData(entry.data,entry.selectedIds);
+  if (vectorLayout?.mode==='2d') vectorEditor.show2D();
+  else vectorEditor.refresh();
   frameObjects();
 }
 function sceneTargets(){
   return [...projectScenes].filter(([id])=>id!==activeSceneId).map(([id,entry])=>({
-    id,name:entry.name,arrivals:entry.data.objects.filter(object=>object.behavior==='spawn').map((object,i)=>
+    id,name:entry.name,arrivals:[...entry.data.objects,...(entry.data.vector?.mode==='2d'
+      ? vectorEventSources(entry.data.vector).map(({object})=>object) : [])]
+      .filter(object=>object.behavior==='spawn').map((object,i)=>
       [object.id,(object.name ?? 'Ponto inicial '+(i+1))+' · X '+object.x+' / Y '+object.y+' / Z '+object.z])
   }));
 }
@@ -976,7 +1049,8 @@ sceneSelector.onchange=()=>{
 $('new-scene').onclick=()=>{
   if(projectScenes.size>=8)return;
   const id=T.MathUtils.generateUUID().toLowerCase();
-  projectScenes.set(id,{name:'Cena '+(projectScenes.size+1),data:{objects:[],category,playerSettings:structuredClone(playerSettings)}});
+  projectScenes.set(id,{name:'Cena '+(projectScenes.size+1),data:{objects:[],category,playerSettings:structuredClone(playerSettings),
+    ...(vectorLayout?.mode==='2d' ? {vector:{mode:'2d',elements:[]}} : {})}});
   openSceneInEditor(id);
   renderSceneList();
   sceneNameInput.focus();
@@ -997,6 +1071,7 @@ function replayEdit(redo) {
   renderTerrain();
   objectives = snapshot.objectives;
   hud = snapshot.hud;
+  vectorLayout = snapshot.vectorLayout;
   lighting = snapshot.lighting;
   category = snapshot.category;
   applyLighting();
@@ -1012,7 +1087,7 @@ function isChaseTarget(object) {
 function setObjectEnabled(object,enabled) {
   if (enabled) disabledObjectIds.delete(object.id);
   else disabledObjectIds.add(object.id);
-  if (!isEncounterMarker(object)) meshes.get(object.id).visible = enabled;
+  if (!object.vectorId && !isEncounterMarker(object)) meshes.get(object.id).visible = enabled;
 }
 function showObjectActivation(object) {
   $('object-activation').hidden = !object;
@@ -1396,7 +1471,7 @@ function encounterSettings(object) {
   return rules;
 }
 function rulesForZone(object) {
-  return zoneRules(object,catalog.get(object.assetId).settings);
+  return zoneRules(object,catalog.get(object.assetId)?.settings);
 }
 const lightingDialog = $('lighting-dialog');
 function renderLightingControls() {
@@ -1507,16 +1582,24 @@ const soundLibrary = setupSoundLibrary(api);
 const openEventSheet = setupEventSheet({
   sceneTargets,
   hasFlashlight,hasObjectLight,
-  modelClips:object=>(catalog.get(object.assetId)?.animations ?? []).filter(clip=>clip.tracks.length),
+  modelClips:object=>object.vectorId
+    ? vectorClipsForObject(vectorLayout,object.vectorId)
+    : (catalog.get(object.assetId)?.animations ?? []).filter(clip=>clip.tracks.length),
   isCharacter:object=>catalog.get(object.assetId)?.prefab==='character',
   uploadedSounds:soundLibrary.list,
   objectives:()=>objectives,
-  sources:()=>[playerSource,...objects],
+  sources:()=>[playerSource,...objects,...drawingObjects()],
   sourceName:object=>object===playerSource ? 'Jogador' : pieceName(object),
   rulesFor:zone=>zone===playerSource ? playerRules : zone ? rulesForZone(zone) : sceneRules,
   saveRules:(zone,rules)=>editScene(()=>{
     if (!zone) { sceneRules = rules; return; }
     if (zone===playerSource) { playerRules = rules; return; }
+    if (zone.vectorId) {
+      vectorLayout={...vectorLayout,elements:vectorLayout.elements.map(item=>item.id===zone.vectorId ? {...item,eventRules:rules} : item)};
+      vectorEditor.refresh();
+      renderSceneObjects();
+      return;
+    }
     zone.eventRules = rules;
     if (selection.length===1 && selection[0]===zone && isEncounterMarker(zone)) showEncounterSettings(zone);
   })
@@ -1850,9 +1933,10 @@ let cameraDrag;
 let automaticMousePress = null;
 const mouseHoldDelay = 180;
 function isFirstPerson() {
+  if (isPlatformCamera()) return false;
   return playerSettings.camera==='first' || (playerSettings.camera==='both' && playCameraDistance===minCameraDistance);
 }
-function isPlatformCamera(){return playerSettings.camera==='platform';}
+function isPlatformCamera(){return vectorLayout?.mode==='2d' || playerSettings.camera==='platform';}
 function hasMouseLock() {
   return document.pointerLockElement===canvas;
 }
@@ -2214,8 +2298,12 @@ function presentEventEffect(action) {
     return true;
   }
   if (action.action==='animateModel') {
+    if (!playing || disabledObjectIds.has(action.target)) return false;
     const mesh=meshes.get(action.target);
-    if(!playing || !mesh)return false;
+    if (!mesh) {
+      const clip=vectorClipsForObject(vectorLayout,action.target).find(entry=>modelClipKey(entry)===action.clip);
+      return vectorStage.play(clip,performance.now());
+    }
     const item=catalog.get(mesh.userData.object.assetId);
     const clip=item.animations?.find(entry=>modelClipKey(entry)===action.clip);
     return modelPlayback.play(mesh,item,clip,performance.now());
@@ -2332,6 +2420,7 @@ function mountGameScene(id,entry){
   enterPlay(entry);
 }
 function enterPlay(transition) {
+  vectorEditor.stopAnimationPreview();
   $('event-diagnostics').hidden = Boolean(shared);
   $('event-log').replaceChildren();
   eventResults.clear();
@@ -2364,7 +2453,6 @@ function enterPlay(transition) {
   outline.visible=false;
   document.body.classList.add('playing');
   $('play').textContent=shared || viewingDraft ?'↻ Reiniciar':'■ Voltar ao editor';
-  $('mode').textContent='Modo jogo';
   updatePlayCameraMode();
   $('health').hidden = hud.health===false;
   reset(false,Boolean(transition?.server));
@@ -2401,7 +2489,7 @@ function exitPlay() {
   $('crosshair').hidden = true;
   document.body.classList.remove('playing');
   $('play').textContent='▶ Testar jogo';
-  $('mode').textContent='Editor 3D';
+  vectorEditor.refresh();
   updateEditorHint();
   $('score').hidden=true;
   $('player-progress').hidden=true;
@@ -2422,6 +2510,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  vectorStage.reset();
   const transition=keepCheckpoint && checkpoint ? undefined : sceneEntry;
   pendingScene=undefined;
   configureFlashlight();
@@ -2468,7 +2557,7 @@ function reset(keepCheckpoint=false,serverTransition=false) {
     disabledObjectIds.clear();
     disabledEffects=initialDisabledEffects(objects);
     accessoryLightOverrides.clear();
-    for (const object of objects) {
+    for (const object of sceneEventObjects()) {
       const activation = activationSpec(object);
       if (activation && activation.startsDisabled!==false) disabledObjectIds.add(object.id);
     }
@@ -2482,9 +2571,12 @@ function reset(keepCheckpoint=false,serverTransition=false) {
       syncMesh({...object,y:object.y+terrainHeight(terrain,object.x,object.z)});
     }
   }
-  const spawnPoints=objects.filter(o=>o.behavior==='spawn' && !isChaseTarget(o) && !disabledObjectIds.has(o.id));
+  const spawnPoints=sceneEventObjects().filter(o=>o.behavior==='spawn' && !isChaseTarget(o) && !disabledObjectIds.has(o.id));
   const spawn=spawnPoints.find(o=>o.id===transition?.arrival) ?? spawnPoints[0];
-  avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? [spawn?.x??0,Math.max(spawn?.y??0,terrainHeight(terrain,spawn?.x??0,spawn?.z??0))+.62,spawn?.z??0]);
+  const spawnX=spawn?.x ?? 0, spawnZ=spawn?.z ?? 0;
+  const spawnY=spawn?.y ?? 0;
+  const ground=spawn?.vectorId && !terrain ? spawnY : Math.max(spawnY,terrainHeight(terrain,spawnX,spawnZ));
+  avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? [spawnX,ground+.62,spawnZ]);
   avatar.rotation.y = Math.PI;
   strideDistance = 0;
   setPlayerPose();
@@ -2569,7 +2661,7 @@ function renderPlayerProgress() {
   const panel = $('player-progress');
   const weapon = weaponById(playerProgress.weapon);
   const labels = hud.points!==false && playerProgress.scoring ? ['Pontos '+playerProgress.points] : [];
-  if (weapon) labels.push(weapon.name+' · '+(playerProgress.reloadUntil ? 'Recarregando…' : playerProgress.ammo+'/'+weapon.capacity)+' · F para disparar');
+  if (weapon && !vectorLayout?.elements.some(item=>item.layer==='hud' && item.type==='text' && item.text.includes('{{municao}}'))) labels.push(weapon.name+' · '+(playerProgress.reloadUntil ? 'Recarregando…' : playerProgress.ammo+'/'+weapon.capacity)+' · F para disparar');
   const items = [...playerProgress.items];
   $('open-inventory').hidden=!playing || hud.inventory===false;
   if(playerProgress.equippedItem && hud.inventory!==false)labels.push('Equipado: '+playerProgress.equippedItem);
@@ -2797,8 +2889,8 @@ $('race-ready').onclick=raceReady;
 function nearbyInteraction(matches=()=>true) {
   let nearest;
   let best = 2.1;
-  for (const object of objects) {
-    const mesh = meshes.get(object.id);
+  for (const object of sceneEventObjects()) {
+    const mesh = eventMesh(object);
     if (!matches(object) || !mesh.visible || (object.behavior!=='door' && !object.dialogue && !hasInteraction(object) && !object.eventRules?.some(rule=>rule.event==='keyPressed') && availableSeat(object)<0)) continue;
     if (object.behavior==='door' && activeChaserIds.has(object.id) && !hasInteraction(object)) continue;
     const distance = mesh.userData.bounds.distanceToPoint(avatar.position);
@@ -2881,12 +2973,14 @@ function interactNearby() {
   updateDoorHint();
 }
 function solidBounds(includeDoors=false,forChase=false) {
-  return objects.filter(object=>meshes.get(object.id).visible &&
+  syncVectorObjects();
+  const pieces=objects.filter(object=>meshes.get(object.id).visible &&
     !object.components?.water && !activeChaserIds.has(object.id) && !(forChase && isChaseTarget(object)) &&
     (object.behavior==='solid' || (includeDoors && object.behavior==='door'))).flatMap(object=>{
     const {bounds,colliders} = meshes.get(object.id).userData;
     return colliders ?? [bounds];
   });
+  return pieces.concat(vectorSolids.filter(([id])=>!disabledObjectIds.has(id)).map(([,box])=>box));
 }
 function openDoorsForMonster(x,feet,z) {
   for (const object of objects) {
@@ -2917,11 +3011,11 @@ function touchesPlayer(object,mesh) {
 }
 function applyTouchDamage(elapsed) {
   damageClock += elapsed;
-  for (const object of objects) {
+  for (const object of sceneEventObjects()) {
     const legacyActor = activeLegacyChasers.get(object.id);
     const damage = legacyActor ? {amount:playerSettings.health,interval:1} : object.components?.damageOnTouch;
     if (!damage || (object.components?.pursue && (object.components.pursue.vision || object.components.path) && !encounters.isAlerted(object.id)) || damageClock<(damageCooldowns.get(object.id) ?? 0)) continue;
-    const mesh = legacyActor ?? meshes.get(object.id);
+    const mesh = legacyActor ?? eventMesh(object);
     if (!touchesPlayer(object,mesh)) continue;
     damageCooldowns.set(object.id,damageClock+damage.interval);
     applyEventDamage(damage.amount,true);
@@ -2994,13 +3088,13 @@ function activateChaser(object) {
 }
 const encounters = createEncounters({
   player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
-  triggerZones:()=>shared && roomId ? [] : objects.filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(object=>meshes.get(object.id)),
+  triggerZones:()=>shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
   isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
   distanceTo:mesh=>mesh.visible ? mesh.userData.bounds.distanceToPoint(avatar.position) : Infinity,
   canSee:(mesh,config)=>mesh.visible && Boolean(health) &&
     seesPlayer(mesh.position,mesh.rotation.y,avatar.position,config,solidBounds(true,true),
       mesh.userData.colliders ?? [mesh.userData.bounds]),
-  channelTargets:(channel,enabled)=>objects.filter(object=>disabledObjectIds.has(object.id)===enabled &&
+  channelTargets:(channel,enabled)=>sceneEventObjects().filter(object=>disabledObjectIds.has(object.id)===enabled &&
     activationSpec(object)?.channel===channel && !consumedHealing.has(object.id) && !collected.has(object.id)),
   setEnabled:setObjectEnabled,effect:presentEventEffect,diagnose:recordEventResult,items:()=>playerProgress.items,
   enabledChasers:()=>shared && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
@@ -3205,7 +3299,7 @@ function walk(dt,dx,dz,feet,solids) {
     }
   }
   const surface = terrainHeight(terrain,p.x,p.z);
-  if (Math.abs(p.x)<=80 && Math.abs(p.z)<=80 && nextFeet<=surface && (terrain || feet>=-.04)) {
+  if (Math.abs(p.x)<=80 && Math.abs(p.z)<=80 && nextFeet<=surface && (terrain || (vectorLayout?.mode!=='2d' && feet>=-.04))) {
     nextFeet=surface;
     grounded=true;
     velocity=0;
@@ -3493,7 +3587,7 @@ function requestPlayerJump() {
 
 window.addEventListener('keydown',event=>{
   const key = event.key.toLowerCase();
-  const editorShortcut = !playing && !shared && !event.isComposing && event.ctrlKey &&
+  const editorShortcut = !playing && !shared && !vectorEditor.isActive() && !event.isComposing && event.ctrlKey &&
     !event.altKey && !event.metaKey && !document.querySelector('dialog[open]');
   if (editorShortcut && key==='g' && (event.shiftKey
     ? selection.some(object=>object.groupId)
@@ -3513,7 +3607,7 @@ window.addEventListener('keydown',event=>{
     if (!event.repeat) replayEdit(key==='y');
     return;
   }
-  if (!playing && !shared && selection.length && key==='delete' &&
+  if (!playing && !shared && !vectorEditor.isActive() && selection.length && key==='delete' &&
       !document.querySelector('dialog[open]') && !event.target.matches?.('input,textarea,[contenteditable=true]')) {
     event.preventDefault();
     if (!event.repeat) editScene(removeSelected);
@@ -3866,6 +3960,10 @@ function applySharedWorld(state) {
       if (pickups.has(object.id)) collected.add(object.id);
       else collected.delete(object.id);
     }
+  }
+  for (const object of drawingObjects()) {
+    if (disabled.has(object.id)) disabledObjectIds.add(object.id);
+    else disabledObjectIds.delete(object.id);
   }
   score();
   updateDoorHint();
@@ -4272,6 +4370,50 @@ function updateGamepad(dt,dialog) {
     usePlayerAttack();
   } else if (held.attack && !driving && !roomCar && weaponById(playerProgress.weapon)?.automatic) fireEquippedWeapon();
 }
+const vectorEditor = setupVectorEditor({
+  read:()=>vectorLayout,
+  sceneKey:()=>activeSceneId,
+  onViewChange:()=>{ finishDrag(); hideCatalogPreview(); },
+  onSelectionChange:()=>renderSceneObjects(),
+  onEvents:id=>openEventSheet(id,true),
+  canOpen:()=>!playing && !shared && !viewingDraft,
+  apply:layout=>{
+    const changed = JSON.stringify(vectorLayout ?? {mode:'hud',elements:[]})!==JSON.stringify(layout);
+    if (!changed) return;
+    editScene(()=>{ vectorLayout=layout; renderSceneObjects(); });
+    status('Interface vetorial aplicada à cena.');
+  }
+});
+const vectorOverlay = $('vector-game-stage');
+const vectorStage = setupVectorStage(vectorOverlay,action=>{
+  if (playing && action==='restart' && !document.querySelector('dialog[open]')) reset();
+});
+const vectorProjectionPoint = new T.Vector3();
+function renderVectorGame(now) {
+  const mode2d = playing && vectorLayout?.mode==='2d';
+  $('viewport').classList.toggle('vector-platform',mode2d);
+  if (!playing || !vectorLayout?.elements.length) { vectorStage.hide(); return; }
+  let projection;
+  if (mode2d) {
+    const project = (x,y,z)=>{
+      vectorProjectionPoint.set(x,y,z).project(platformCamera);
+      return [(vectorProjectionPoint.x+1)*canvas.clientWidth/2,(1-vectorProjectionPoint.y)*canvas.clientHeight/2];
+    };
+    const ox=-vectorWorldOriginX/vectorWorldScale, oy=vectorWorldOriginY/vectorWorldScale, unit=1/vectorWorldScale;
+    const origin=project(ox,oy,0);
+    const x=project(ox+unit,oy,0), y=project(ox,oy-unit,0);
+    projection={
+      origin,unitX:[x[0]-origin[0],x[1]-origin[1]],unitY:[y[0]-origin[0],y[1]-origin[1]],
+      player:project(avatar.position.x,avatar.position.y,avatar.position.z),
+      flip:Math.sin(avatar.rotation.y)<-.01 ? -1 : 1
+    };
+  }
+  vectorStage.update(vectorLayout,{
+    vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
+    municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
+    pontos:playerProgress.points,variables:encounters.variables
+  },projection,disabledObjectIds,playerPose.movement,now);
+}
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
 renderer.setAnimationLoop(now=>{
@@ -4327,6 +4469,7 @@ renderer.setAnimationLoop(now=>{
   const view=playing && isPlatformCamera() ? platformCamera : camera;
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   renderer.render(scene,view);
+  renderVectorGame(now);
   if (avatarDialog.open && avatarStage) {
     if (avatarPreviewDirty) {
       if (previewAvatar) disposeAvatar(previewAvatar);
@@ -4519,7 +4662,10 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if (id==='estacao') {
+      if (id==='farol-2d') {
+        const {lighthouseVectorExample} = await import('./vector-demos.js');
+        demo = lighthouseVectorExample(makeId);
+      } else if (id==='estacao') {
         const {stationExample} = await import('./examples/estacao.js');
         demo = stationExample(makeId,{unarmed:pageQuery.get('desarmado')==='1'});
       } else if (id==='quarentena') {
@@ -4541,7 +4687,9 @@ async function initialize() {
       loadProjectScenes(demo);
       frameObjects();
     } else if (pageQuery.has('novo')) {
-      $('title').value='Meu novo jogo';
+      const is2d=pageQuery.get('novo')==='2d';
+      $('title').value=is2d ? 'Meu jogo 2D' : 'Meu novo jogo';
+      if (is2d) loadProjectScenes({objects:[],vector:{mode:'2d',elements:[]}});
     } else {
       for (const [id,x,z,y] of [
         ['spawn',0,3,0],['platform',0,0,0],['gem',0,0,.5],['lava',0,-2.5,0],
@@ -4557,6 +4705,8 @@ async function initialize() {
     }
     $('play').disabled=false;
     if (!shared && !viewingDraft) {
+      $('show-editor-3d').disabled=false;
+      $('open-vector-editor').disabled=false;
       updatePublicationLabel();
       accountSession.then(()=>{
         const accountRequired = accountDraftId || collaborationPath;
@@ -4566,11 +4716,15 @@ async function initialize() {
       $('open-events').disabled=false;
       $('open-scenes').disabled=false;
       savedScene = JSON.stringify(sceneData());
+      if (vectorLayout?.mode==='2d') vectorEditor.show2D();
     }
-    status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':'Arraste uma peça do catálogo para a cena.');
+    status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':vectorLayout?.mode==='2d'
+      ? 'Desenhe o cenário e configure as propriedades dos objetos 2D.'
+      : 'Arraste uma peça do catálogo para a cena.');
   } catch(error) {
     if (shared) document.body.classList.add('published-load-error');
     status(error.message);
   }
 }
+if (!shared) setupEditorSplitters($('viewport').closest('main'));
 initialize();

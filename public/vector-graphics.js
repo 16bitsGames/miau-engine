@@ -1,0 +1,104 @@
+export const vectorWidth = 960, vectorHeight = 540;
+export const vectorWorldOriginX = 80, vectorWorldOriginY = 350, vectorWorldScale = 32;
+
+export function canCollideAsVector(item) {
+  return item.layer==='world' && (item.type==='rect' || item.type==='ellipse' || (item.type==='path' && item.closed));
+}
+
+export function vectorCollisionRect(item) {
+  if (!item.collision || !canCollideAsVector(item)) return null;
+  return vectorElementRect(item);
+}
+
+export function vectorElementRect(item) {
+  if (item.type!=='path') return {x:item.x,y:item.y,w:item.w,h:item.h};
+  const xs=item.points.map(point=>point[0]), ys=item.points.map(point=>point[1]);
+  const left=Math.min(...xs), top=Math.min(...ys);
+  return {x:item.x+left,y:item.y+top,w:Math.max(1,Math.max(...xs)-left),h:Math.max(1,Math.max(...ys)-top)};
+}
+
+export const vectorTypes = {rect:'Retângulo',ellipse:'Elipse',text:'Texto',path:'Lápis',bar:'Barra de vida',button:'Botão'};
+export const vectorLayers = {hud:'Interface',world:'Cenário 2D',avatar:'Personagem 2D'};
+
+export function vectorElement(id,type,extra={}) {
+  return {
+    id,type,name:vectorTypes[type],layer:'hud',anchor:'top-left',
+    x:0,y:0,w:120,h:40,fill:'#a59aff',stroke:'#22223d',strokeWidth:type==='path' ? 4 : 0,
+    text:type==='text' ? 'Texto' : type==='button' ? 'Botão' : '',fontSize:20,action:'none',...extra
+  };
+}
+
+const svgNamespace = 'http://www.w3.org/2000/svg';
+export function svgNode(tag,attrs={}) {
+  const node = document.createElementNS(svgNamespace,tag);
+  for (const [name,value] of Object.entries(attrs)) node.setAttribute(name,String(value));
+  return node;
+}
+
+function textValue(text,values) {
+  return text.replace(/\{\{\s*([^{}]+?)\s*\}\}/g,(match,key)=>
+    Object.hasOwn(values,key) ? String(values[key]) : key.startsWith('var:') ? String(values.variables?.get(key.slice(4)) ?? 0) : match);
+}
+
+export function createVectorVisual(item,onAction) {
+  const root = svgNode('g',{'data-vector-id':item.id});
+  const {type,w,h,fill,stroke,strokeWidth} = item;
+  const paint = {fill,stroke,'stroke-width':strokeWidth};
+  let text, meter;
+  if (type==='ellipse') {
+    root.append(svgNode('ellipse',{cx:w/2,cy:h/2,rx:w/2,ry:h/2,...paint}));
+  } else if (type==='path') {
+    const path = item.points.map(([x,y],index)=>(index ? 'L' : 'M')+x+' '+y).join(' ')+(item.closed ? ' Z' : '');
+    root.append(svgNode('path',{...paint,fill:item.closed ? fill : 'none',d:path,'stroke-linecap':'round','stroke-linejoin':'round'}));
+  } else if (type==='bar') {
+    meter = svgNode('rect',{width:w,height:h,rx:Math.min(6,h/2),fill});
+    root.append(svgNode('rect',{width:w,height:h,rx:Math.min(6,h/2),fill:stroke}),meter);
+  } else {
+    if (type==='rect' || type==='button') root.append(svgNode('rect',{width:w,height:h,rx:type==='button' ? 8 : 0,...paint}));
+    if (type==='text' || type==='button') {
+      text = svgNode('text',{
+        x:type==='button' ? w/2 : 0,y:type==='button' ? h/2 : item.fontSize,
+        fill:type==='button' ? '#171428' : fill,'font-size':item.fontSize,
+        'font-family':'system-ui,sans-serif','font-weight':650,
+        ...(type==='button' ? {'text-anchor':'middle','dominant-baseline':'central'} : {})
+      });
+      root.append(text);
+      if (type==='button' && onAction && item.action!=='none') {
+        root.classList.add('vector-game-button');
+        root.setAttribute('role','button');
+        root.setAttribute('tabindex','0');
+        root.setAttribute('aria-label',item.text);
+        root.addEventListener('click',()=>onAction(item.action));
+        root.addEventListener('keydown',event=>{
+          if (event.key==='Enter' || event.key===' ') {
+            event.stopPropagation();
+            event.preventDefault();
+            onAction(item.action);
+          }
+        });
+      }
+    }
+  }
+  function update(values) {
+    if (meter) meter.setAttribute('width',String(w*Math.max(0,Math.min(1,values.vidaPercentual ?? 1))));
+    if (text) {
+      const label = textValue(item.text,values);
+      if (text.textContent!==label) text.textContent = label;
+    }
+  }
+  return {root,update};
+}
+
+export function simplifyStroke(points,tolerance=2) {
+  if (points.length<=2) return points;
+  const [ax,ay] = points[0], [bx,by] = points.at(-1);
+  const dx=bx-ax, dy=by-ay, length=dx*dx+dy*dy;
+  let split=0, far=tolerance*tolerance;
+  for (let i=1;i<points.length-1;i++) {
+    const [x,y]=points[i];
+    const t=length ? Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/length)) : 0;
+    const distance=(x-ax-t*dx)**2+(y-ay-t*dy)**2;
+    if (distance>far) { split=i; far=distance; }
+  }
+  return split ? [...simplifyStroke(points.slice(0,split+1),tolerance).slice(0,-1),...simplifyStroke(points.slice(split),tolerance)] : [points[0],points.at(-1)];
+}

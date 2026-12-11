@@ -1,3 +1,6 @@
+import { pipeline } from 'node:stream/promises';
+import { desktopFormats, exportDesktop } from './desktop-export.js';
+import { exportHtml5 } from './html5-export.js';
 import { maxDialogueLines,maxDialogueReplies } from './public/dialogue.js';
 import { playerInventoryEvents } from './public/inventory-interactions.js';
 import { defaultCategory,gameCategories } from './public/game-categories.js';
@@ -263,7 +266,7 @@ if (publicOrigin) {
 const parseJson=express.json({limit:'128kb'});
 const parseProjectJson=express.json({limit:'2mb'});
 app.use((req,res,next)=>{
-  const project=/^\/api\/(worlds\/?$|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
+  const project=/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
   (project ? parseProjectJson : parseJson)(req,res,next);
 });
 app.use('/vendor/three',express.static(join(root,'node_modules','three')));
@@ -380,6 +383,25 @@ async function missingAssets(data) {
   const {rowCount} = await db.query('SELECT id FROM catalog WHERE id = ANY($1::text[])',[ids]);
   return rowCount!==ids.length;
 }
+app.post('/api/exports/:format',async (req,res)=>{
+  const format = z.enum(['html5',...desktopFormats]).parse(req.params.format);
+  if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
+  const scene = world.parse(req.body);
+  try {
+    const options = {root,db,starter,scene};
+    res.set('Cache-Control','no-store');
+    if (format!=='html5') {
+      const zip = await exportDesktop(format,options);
+      res.attachment('mundo-lab-'+format+'.zip');
+      await pipeline(zip,res);
+    } else {
+      res.attachment('mundo-lab-html5.zip').send(await exportHtml5(options));
+    }
+  } catch (error) {
+    if (!res.headersSent && [400,413,503].includes(error.status)) return res.status(error.status).json({error:error.message});
+    throw error;
+  }
+});
 app.post('/api/worlds', async (req,res)=>{
   if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
   const owner = await accountFor(db,req);

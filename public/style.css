@@ -328,3 +328,27 @@ body.published-play.published-load-error>footer{display:flex;position:fixed;z-in
 .project-card-link:focus-visible{outline:2px solid #d8bbff;outline-offset:-3px}
 @media(max-width:760px){#draft-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:450px){#draft-list{grid-template-columns:1fr}}
+
+#publish-page{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:radial-gradient(ellipse at 78% 0,#32234b,#14111f 62%);color:#f6f2ff}
+.publish-page-content{width:min(1020px,100%);margin:auto;padding:clamp(18px,5vw,56px)}
+.publish-page-content>h2{margin:24px 0;font-size:clamp(2rem,5vw,3.5rem);line-height:1;letter-spacing:-.045em}
+.publish-online{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:20px;border:1px solid #645080;border-radius:16px;background:#2c2240}
+.publish-online h3,.publish-online p{margin:0}
+.publish-online p{margin-top:5px;color:#ded1ed;line-height:1.45}
+.publish-online .publish-icon{width:42px;color:#d0b6ff}
+#publish-page-status{color:#ffd0bc}
+#publish-page-status:empty{display:none}
+.publish-platforms{margin-top:27px}
+.publish-platforms+.publish-platforms{border-top:1px solid #3e3452;padding-top:21px}
+.publish-platforms h3{margin:0 0 12px;font-size:1rem}
+.publish-platform-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.publish-platform-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:88px;padding:10px 5px;background:#241c32;border-color:#453655;color:#d8cde5;opacity:1;text-align:center}
+.publish-platform-grid svg{width:29px;height:29px}
+@media(max-width:620px){.publish-platform-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.publish-online{grid-template-columns:auto 1fr}.publish-online button{grid-column:1/-1}}
+
+#mac-export-options{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+#console-publish-info{width:min(550px,calc(100% - 24px))}
+#console-publish-info p{color:#ded1ed;line-height:1.5}
+.console-publish-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.publish-platform-grid button[data-console]:hover{background:#312542}

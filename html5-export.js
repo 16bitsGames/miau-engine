@@ -1,0 +1,83 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { strToU8, zipSync } from 'three/addons/libs/fflate.module.js';
+
+const maxMediaBytes = 64 * 1024 * 1024;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const vendorFiles = [
+  'build/three.module.js','build/three.core.js','LICENSE',
+  'examples/jsm/controls/OrbitControls.js',
+  'examples/jsm/controls/TransformControls.js',
+  'examples/jsm/loaders/OBJLoader.js'
+];
+
+export function httpError(status,message) {
+  return Object.assign(new Error(message),{status});
+}
+
+function collectSounds(value,ids) {
+  if (!value || typeof value!=='object') return;
+  if (value.action==='playSound' && uuid.test(value.sound)) ids.add(value.sound.toLowerCase());
+  for (const child of Object.values(value)) collectSounds(child,ids);
+}
+
+async function runtimeFiles(root) {
+  const publicRoot = join(root,'public');
+  const paths = (await readdir(publicRoot)).filter(name=>name.endsWith('.js'));
+  paths.push('style.css');
+  const files = await Promise.all(paths.map(async name=>[name,await readFile(join(publicRoot,name))]));
+  const html = await readFile(join(publicRoot,'index.html'),'utf8');
+  const homeStart = html.indexOf('<main id="start-screen"');
+  const editorStart = html.indexOf('<main>',homeStart);
+  const bootstrap = html.lastIndexOf('<script type="module">');
+  if ([homeStart,editorStart,bootstrap].includes(-1)) throw new Error('Estrutura do HTML de exportação indisponível.');
+  const page = (html.slice(0,homeStart)+html.slice(editorStart,bootstrap))
+    .replace('<html lang="pt-BR">','<html lang="pt-BR" data-html5-game>')
+    .replace('href="/style.css"','href="./style.css"')
+    .replace('<link rel="stylesheet" href="/home.css">','')
+    .replaceAll('"/vendor/three/','"./vendor/three/');
+  files.push(['index.html',strToU8(page+'<script type="module" src="./main.js"></script>\n</body></html>\n')]);
+  const vendor = join(root,'node_modules','three');
+  for (const name of vendorFiles) files.push(['vendor/three/'+name,await readFile(join(vendor,name))]);
+  return Object.fromEntries(files);
+}
+
+export async function buildGameFiles({root,db,starter,scene}) {
+  const objectIds = new Set([scene,...(scene.scenes ?? [])].flatMap(level=>level.objects.map(object=>object.assetId)));
+  const base = starter.filter(item=>objectIds.delete(item.id));
+  const {rows:custom} = await db.query('SELECT id,item FROM catalog WHERE id=ANY($1::text[])',[[...objectIds]]);
+  if (custom.length!==objectIds.size) throw httpError(400,'Há objetos fora do catálogo. Confira as peças do projeto.');
+  const modelIds = custom.filter(({item})=>item.model).map(({id})=>id);
+  const soundIds = new Set();
+  collectSounds(scene,soundIds);
+  const {rows:[media]} = await db.query(
+    `SELECT
+      (SELECT count(*) FROM uploaded_models WHERE id=ANY($1::text[])) AS models,
+      (SELECT count(*) FROM uploaded_sounds WHERE id=ANY($2::uuid[])) AS sounds,
+      COALESCE((SELECT sum(octet_length(data)) FROM uploaded_models WHERE id=ANY($1::text[])),0)
+      + COALESCE((SELECT sum(octet_length(data)) FROM uploaded_sounds WHERE id=ANY($2::uuid[])),0) AS bytes`,
+    [modelIds,[...soundIds]]
+  );
+  if (Number(media.models)!==modelIds.length || Number(media.sounds)!==soundIds.size)
+    throw httpError(400,'Há modelos ou sons indisponíveis. Confira os recursos usados no projeto.');
+  if (Number(media.bytes)>maxMediaBytes) throw httpError(413,'O projeto ultrapassa 64 MB em modelos e sons.');
+  const [files,{rows:models},{rows:sounds}] = await Promise.all([
+    runtimeFiles(root),
+    db.query('SELECT id,data FROM uploaded_models WHERE id=ANY($1::text[])',[modelIds]),
+    db.query('SELECT id,data FROM uploaded_sounds WHERE id=ANY($1::uuid[])',[[...soundIds]])
+  ]);
+  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom.map(({item})=>item)]}));
+  for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
+  for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];
+  files['LEIA-ME.txt'] = strToU8(
+    'Mundo Lab · Exportação HTML5\r\n\r\n'
+    +'Extraia o ZIP e envie todos os arquivos para a mesma pasta do seu site, mantendo as subpastas.\r\n'
+    +'Abra o index.html pelo endereço HTTP ou HTTPS do site. Para testar no computador, use um servidor HTTP local.\r\n'
+    +'O jogo roda em modo individual. Salas multiplayer e serviços de conta dependem do Mundo Lab.\r\n'
+  );
+  return files;
+}
+
+export async function exportHtml5(options) {
+  return Buffer.from(zipSync(await buildGameFiles(options),{level:3}));
+}

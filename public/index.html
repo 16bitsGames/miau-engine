@@ -29,7 +29,7 @@
     </div>
     <div class="toolbar-group toolbar-publication" role="group" aria-labelledby="toolbar-publication-label">
       <span id="toolbar-publication-label" class="toolbar-label">Publicação</span>
-      <button id="publish" type="button">Publicar link</button>
+      <button id="publish" type="button" aria-haspopup="dialog" aria-controls="publish-page">Publicar</button>
       <button id="open-room" type="button" hidden>Sala multiplayer</button>
       <button id="report-game" type="button" hidden>Denunciar jogo</button>
     </div>
@@ -646,6 +646,51 @@
     <button type="button" id="inventory-deliver">Entregar</button>
   </div>
   <p id="inventory-action-status" role="status"></p>
+</dialog>
+<dialog id="publish-page" aria-labelledby="publish-heading">
+  <div class="publish-page-content">
+    <button id="close-publish-page" type="button">← Voltar ao editor</button>
+    <h2 id="publish-heading">Publicar jogo</h2>
+    <section class="publish-online" aria-labelledby="publish-online-heading">
+      <svg class="publish-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="m12 2 10 10-10 10L2 12Z M12 7l5 5-5 5-5-5Z"/></svg>
+      <div><h3 id="publish-online-heading">Mundo Lab</h3><p>Gere um link para jogar no navegador e compartilhar seu jogo.</p></div>
+      <button id="publish-here" class="primary" type="button">Publicar aqui</button>
+    </section>
+    <p id="publish-page-status" role="status"></p>
+    <section class="publish-platforms" aria-labelledby="publish-desktop-heading">
+      <h3 id="publish-desktop-heading">Web e computador</h3>
+      <div class="publish-platform-grid">
+        <button id="export-html5" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:#ff865f"><path fill="currentColor" d="M3 2h18l-1.6 17.9L12 22l-7.4-2.1L3 2Zm4 4 .6 7h8.1l-.2 3-3.5 1-3.3-1-.2-1.7H6.6l.4 3.1 5 1.5 5.2-1.5.6-6.4H9.4l-.2-3h8.9l.2-2Z"/></svg>HTML5</button>
+        <button id="export-windows" type="button"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:#71baff"><path fill="currentColor" d="M2 3h9v8H2zM13 3h9v8h-9zM2 13h9v8H2zM13 13h9v8h-9z"/></svg>Windows</button>
+        <button id="export-linux" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a4 4 0 0 1 4 4v2c0 3 3 5 3 9a7 7 0 0 1-14 0c0-4 3-6 3-9V6a4 4 0 0 1 4-4Z"/><ellipse fill="#2c233d" cx="12" cy="15" rx="4.5" ry="5"/><path fill="#ffc470" d="m9 8 3-1 3 1-3 2ZM4 20l6-2v4H4Zm16 0-6-2v4h6Z"/><path fill="#2c233d" d="M9.5 5.5h1v1h-1zm4 0h1v1h-1z"/></svg>Linux</button>
+        <button id="choose-mac-export" type="button" aria-controls="mac-export-options" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.5 2c.1 2-1.6 4-3.6 4.2 0-2 1.6-3.8 3.6-4.2ZM12.4 7c1.6 0 2.2-1 4-1 1.4 0 2.7.7 3.6 1.8-2.9 1.6-2.6 5.9.5 7.2-.9 2.3-2.5 6-4.7 6-1.3 0-1.8-.8-3.4-.8-1.5 0-2.1.8-3.4.8-2.3 0-5.1-5-5.1-8.6C3.9 8.7 6 6 8.9 6c1.6 0 2.4 1 3.5 1Z"/></svg>macOS</button>
+      </div>
+      <div id="mac-export-options" hidden>
+        <button id="export-mac-arm64" type="button">Apple Silicon</button>
+        <button id="export-mac-x64" type="button">Intel</button>
+      </div>
+    </section>
+    <section class="publish-platforms" aria-labelledby="publish-console-heading">
+      <h3 id="publish-console-heading">Consoles</h3>
+      <div class="publish-platform-grid">
+        <button type="button" data-console="xbox" aria-haspopup="dialog" aria-controls="console-publish-info"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:#80db87"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="2" d="M5 6c5 2 9 7 13 13M19 6c-5 2-9 7-13 13"/></svg>Xbox Series X</button>
+        <button type="button" data-console="switch" aria-haspopup="dialog" aria-controls="console-publish-info"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:#ff7b87"><path fill="none" stroke="currentColor" stroke-width="1.7" d="M5 3h5v18H7a4 4 0 0 1-4-4V7a4 4 0 0 1 2-4Z"/><path fill="currentColor" d="M13 2h4a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5h-4Z"/><circle cx="7" cy="8" r="1.4" fill="currentColor"/><circle cx="17.5" cy="15" r="1.5" fill="#241c32"/></svg>Switch 2</button>
+        <button type="button" data-console="ps5" aria-haspopup="dialog" aria-controls="console-publish-info"><svg viewBox="0 0 24 24" aria-hidden="true" style="color:#92aaff"><path fill="currentColor" d="M9 3v15l3.5 1.2V7c0-.7 1-.4 1 .4v5.2c3.8 1.8 5-1.5 4.6-4.5C17.8 5.9 13.3 4 9 3Z"/><path fill="none" stroke="currentColor" stroke-width="1.5" d="M8 14.5c-4.5 1-6.3 2.4-4 3.2l4.2 1.5M14 15c3.2-.7 7.5.1 7.2 1.5-.3.9-3.2 2.1-7.2 3.5"/></svg>PS5</button>
+      </div>
+    </section>
+  </div>
+</dialog>
+<dialog id="console-publish-info" aria-labelledby="console-publish-heading">
+  <div class="dialog-head">
+    <h2 id="console-publish-heading">Publicar em console</h2>
+    <form method="dialog"><button type="submit" aria-label="Fechar informações">×</button></form>
+  </div>
+  <p id="console-publish-requirement"></p>
+  <p>A Alchemy Games pode orientar você sobre o cadastro e as etapas de preparação do seu jogo para o console.</p>
+  <div class="console-publish-links">
+    <a class="dialog-link primary" href="https://www.alchemy.games/" target="_blank" rel="noopener noreferrer">Falar com a Alchemy Games ↗</a>
+    <a id="console-partner-program" class="dialog-link" target="_blank" rel="noopener noreferrer">Programa oficial ↗</a>
+  </div>
 </dialog>
 <dialog id="share-dialog"><div class="dialog-head"><h2>Jogo publicado</h2><button id="close-share" aria-label="Fechar">×</button></div><label for="share-url">Link para jogar</label><input id="share-url" readonly><button id="copy" class="primary">Copiar link</button></dialog>
 <script type="module">

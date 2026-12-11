@@ -2,6 +2,7 @@
 !package.json
 !package-lock.json
 !*.js
+!desktop-player.cjs
 !public/
 !public/**
 !Dockerfile

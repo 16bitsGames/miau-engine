@@ -99,7 +99,7 @@ function makeCharacterPiece(appearance=defaultAppearance) {
 const modelTemplates = new Map();
 function loadModel(item) {
   if (!modelTemplates.has(item.id)) {
-    const template = fetch('/api/models/'+encodeURIComponent(item.id)).then(response=>{
+    const template = fetch(html5Game ? './assets/models/'+encodeURIComponent(item.id)+'.obj' : '/api/models/'+encodeURIComponent(item.id)).then(response=>{
       if (!response.ok) throw new Error('Modelo indisponível.');
       return response.text();
     }).then(text=>{
@@ -190,8 +190,9 @@ transform.maxY = 40;
 scene.add(transform.getHelper());
 const groupPivot = new T.Object3D();
 scene.add(groupPivot);
-const pageQuery = new URLSearchParams(location.search);
-const shared = pageQuery.get('jogo');
+const html5Game = document.documentElement.hasAttribute('data-html5-game');
+const pageQuery = new URLSearchParams(html5Game ? '' : location.search);
+const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 let roomId = pageQuery.get('sala');
 let multiplayer, multiplayerWorld, roomActors = [];
 let roomRespawns = 0, awaitingRoomRespawn = false;
@@ -1999,7 +2000,7 @@ function playUploadedSound(id) {
   const round = soundRound;
   if (!decodedSounds.has(id)) {
     if (decodedSounds.size>=16) decodedSounds.delete(decodedSounds.keys().next().value);
-    decodedSounds.set(id,fetch('/api/sounds/'+encodeURIComponent(id)).then(response=>{
+    decodedSounds.set(id,fetch(html5Game ? './assets/sounds/'+encodeURIComponent(id)+'.wav' : '/api/sounds/'+encodeURIComponent(id)).then(response=>{
       if (!response.ok) throw new Error('Som indisponível');
       return response.arrayBuffer();
     }).then(bytes=>eventAudio.decodeAudioData(bytes)));
@@ -4008,7 +4009,7 @@ async function saveProjectDraft(scene) {
   savedScene = JSON.stringify(scene);
 }
 function updatePublicationLabel() {
-  $('publish').textContent = publication?.version ? 'Atualizar publicação' : 'Publicar link';
+  $('publish-here').textContent = publication?.version ? 'Atualizar publicação' : 'Publicar aqui';
 }
 setupProjectDialogs(api,()=>account);
 const updateModeration = setupModerationUI({api,world:shared,account:()=>account});
@@ -4061,18 +4062,32 @@ window.addEventListener('beforeunload',event=>{
   event.preventDefault();
   event.returnValue = true;
 });
-$('publish').onclick = async ()=>{
+const publishPage = $('publish-page');
+const publishStatus = $('publish-page-status');
+$('publish').onclick = ()=>{
+  if (collaborationPath) return;
+  finishDrag();
+  keys.clear();
+  releaseMouseLock();
+  publishStatus.textContent = '';
+  updatePublicationLabel();
+  publishPage.showModal();
+};
+$('close-publish-page').onclick = ()=>publishPage.close();
+$('publish-here').onclick = async ()=>{
+  publishStatus.textContent = '';
   if (!account) {
     $('open-account').click();
-    status('Entre na sua conta para salvar ou publicar o projeto.');
+    publishStatus.textContent = 'Entre na sua conta para publicar o projeto.';
     return;
   }
   if (collaborationPath) return;
-  $('publish').disabled=true;
+  $('publish-here').disabled=true;
   try {
     finishDrag();
     const scene = JSON.parse(JSON.stringify(sceneData()));
     if (!scene.title) {
+      publishPage.close();
       status('Digite um nome para publicar seu projeto.');
       $('title').focus();
       return;
@@ -4087,11 +4102,74 @@ $('publish').onclick = async ()=>{
     $('share-url').value=new URL('?projeto='+publication.id,location.href).href;
     $('share-dialog').showModal();
   } catch(error) {
-    status(error.message);
+    publishStatus.textContent = error.message;
   } finally {
-    $('publish').disabled=false;
+    $('publish-here').disabled=false;
   }
 };
+async function downloadGameExport(format,button) {
+  button.disabled = true;
+  publishStatus.textContent = 'Preparando o pacote…';
+  try {
+    const scene = sceneData();
+    if (!scene.title) throw new Error('Digite um nome para exportar seu projeto.');
+    const response = await fetch('/api/exports/'+format,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(scene)
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(()=>({}));
+      throw new Error(error.error ?? 'Não foi possível exportar o jogo.');
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    const filename = scene.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    link.href = url;
+    link.download = (filename || 'mundo-lab')+'-'+(format==='windows' || format==='linux' ? format+'-x64' : format)+'.zip';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    publishStatus.textContent = format==='html5'
+      ? 'ZIP pronto. Extraia os arquivos e envie para a pasta do seu site.'
+      : 'ZIP pronto. Extraia todos os arquivos e abra o jogo pelo arquivo com o nome dele.';
+  } catch (error) {
+    publishStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$('choose-mac-export').onclick = ()=>{
+  const options = $('mac-export-options');
+  options.hidden = !options.hidden;
+  $('choose-mac-export').setAttribute('aria-expanded',String(!options.hidden));
+};
+for (const format of ['html5','windows','linux','mac-arm64','mac-x64']) {
+  const button = $('export-'+format);
+  button.onclick = ()=>downloadGameExport(format,button);
+}
+const consolePublish = {
+  xbox:{
+    platform:'Xbox Series X',program:'ID@Xbox',
+    url:'https://learn.microsoft.com/en-us/xbox/game-publishing/publishing-processes/managed-creators/overview'
+  },
+  switch:{
+    platform:'Nintendo Switch 2',program:'Nintendo Developer Portal',
+    url:'https://developer.nintendo.com/home/developing-for-switch2'
+  },
+  ps5:{
+    platform:'PlayStation 5',program:'PlayStation Partners',
+    url:'https://partners.playstation.net/'
+  }
+};
+for (const button of publishPage.querySelectorAll('button[data-console]')) {
+  button.onclick = ()=>{
+    const {platform,program,url} = consolePublish[button.dataset.console];
+    $('console-publish-heading').textContent = 'Publicar no '+platform;
+    $('console-publish-requirement').textContent =
+      `Para publicar no ${platform}, é preciso se cadastrar como desenvolvedor parceiro pelo ${program} e seguir as etapas de aprovação da plataforma.`;
+    $('console-partner-program').href = url;
+    $('console-publish-info').showModal();
+  };
+}
 $('close-share').onclick = ()=>$('share-dialog').close();
 $('copy').onclick = async ()=>{
   $('share-url').select();
@@ -4258,6 +4336,19 @@ async function initialize() {
   $('publish').disabled=true;
   updateEditorHint();
   try {
+    if (html5Game) {
+      document.body.classList.add('shared','playing','published-play');
+      const response = await fetch('./game.json');
+      if (!response.ok) throw new Error('Não foi possível carregar os arquivos do jogo.');
+      const {scene:world,catalog:items} = await response.json();
+      for (const item of items) applyCatalogItem(item);
+      normalizeWeaponScene(world);
+      $('title').value = world.title;
+      document.title = world.title;
+      loadProjectScenes(world);
+      enterPlay();
+      return;
+    }
     const projectLink = pageQuery.get('projeto');
     if (projectLink && !shared) {
       const {id} = await api('publications/'+encodeURIComponent(projectLink));

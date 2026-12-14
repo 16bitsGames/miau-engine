@@ -1139,6 +1139,7 @@ function openSceneInEditor(id){
   loadSceneData(entry.data,entry.selectedIds);
   if (vectorLayout?.mode==='2d') vectorEditor.show2D();
   else vectorEditor.refresh();
+  if (previewingScene) resetPreviewNavigation();
   frameObjects();
 }
 function sceneTargets(){
@@ -2067,16 +2068,81 @@ const playCameraRay = new T.Raycaster();
 const platformCamera=new T.OrthographicCamera(-9,9,5,-5,.05,110);
 const scenePreviewCamera = camera.clone();
 const scenePreviewPlatformCamera = platformCamera.clone();
+const previewNavigation = $('scene-preview-navigation');
+const previewKeys = new Set(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright','q','e','shift','r']);
+const previewPosition = new T.Vector3(),previewDirection = new T.Vector3(),previewMotion = new T.Vector3();
+let previewSpawn,previewDrag,previewYaw=0,previewPitch=0,previewZoom=1;
+
+function resetPreviewNavigation() {
+  previewSpawn = spawnCoordinates(sceneSpawn(editorSpawnDisabled));
+  previewPosition.fromArray(previewSpawn);
+  previewYaw = previewPitch = 0;
+  previewZoom = 1;
+}
+function previewLookDirection() {
+  const horizontal = Math.cos(previewPitch);
+  return previewDirection.set(Math.sin(previewYaw)*horizontal,Math.sin(previewPitch),-Math.cos(previewYaw)*horizontal);
+}
+function movePreview(dt) {
+  const right = Number(keys.has('d') || keys.has('arrowright'))-Number(keys.has('a') || keys.has('arrowleft'));
+  const forward = Number(keys.has('w') || keys.has('arrowup'))-Number(keys.has('s') || keys.has('arrowdown'));
+  const rise = Number(keys.has('e'))-Number(keys.has('q'));
+  const speed = keys.has('shift') ? 18 : 6;
+  if (isPlatformCamera()) {
+    previewMotion.set(right,forward+rise,0);
+  } else {
+    const sin = Math.sin(previewYaw),cos = Math.cos(previewYaw);
+    previewMotion.set(right*cos+forward*sin,rise,right*sin-forward*cos);
+  }
+  previewPosition.addScaledVector(previewMotion,speed*dt/Math.max(1,previewMotion.length()));
+}
+previewNavigation.addEventListener('pointerdown',event=>{
+  if (!event.isPrimary || (event.button!==0 && event.button!==2)) return;
+  previewDrag = {id:event.pointerId,x:event.clientX,y:event.clientY};
+  previewNavigation.focus({preventScroll:true});
+  previewNavigation.setPointerCapture(event.pointerId);
+});
+previewNavigation.addEventListener('pointermove',event=>{
+  if (event.pointerId!==previewDrag?.id) return;
+  const dx = event.clientX-previewDrag.x,dy = event.clientY-previewDrag.y;
+  if (isPlatformCamera()) {
+    const unitsPerPixel = (scenePreviewPlatformCamera.top-scenePreviewPlatformCamera.bottom)/Math.max(1,canvas.clientHeight);
+    previewPosition.x -= dx*unitsPerPixel;
+    previewPosition.y += dy*unitsPerPixel;
+  } else {
+    previewYaw += dx*.005;
+    previewPitch = T.MathUtils.clamp(previewPitch-dy*.005,-1.5,1.5);
+  }
+  previewDrag.x = event.clientX;
+  previewDrag.y = event.clientY;
+});
+previewNavigation.addEventListener('lostpointercapture',()=>{ previewDrag = undefined; });
+previewNavigation.addEventListener('contextmenu',event=>event.preventDefault());
+previewNavigation.addEventListener('wheel',event=>{
+  event.preventDefault();
+  if (isPlatformCamera()) previewZoom = T.MathUtils.clamp(previewZoom*Math.exp(event.deltaY*.001),.35,6);
+  else previewPosition.addScaledVector(previewLookDirection(),T.MathUtils.clamp(-event.deltaY*.012,-5,5));
+},{passive:false});
 
 function setScenePreview(active) {
   if (previewingScene===active) return;
   previewingScene = active;
   $('viewport').classList.toggle('previewing-scene',active);
   $('show-scene-preview').setAttribute('aria-pressed',String(active));
+  previewNavigation.hidden = !active;
+  keys.clear();
   if (active) {
     finishDrag();
     hideCatalogPreview();
     terrainTool.mode(false);
+    resetPreviewNavigation();
+    previewNavigation.focus({preventScroll:true});
+    $('hint').textContent = isPlatformCamera() ? 'Arraste ou use WASD para mover · Rodinha para zoom · Shift acelera · R volta ao início'
+      : 'Arraste para olhar · WASD para mover · Q desce / E sobe · Shift acelera · R volta ao início';
+  } else {
+    if (previewDrag && previewNavigation.hasPointerCapture(previewDrag.id)) previewNavigation.releasePointerCapture(previewDrag.id);
+    previewDrag = undefined;
+    updateEditorHint();
   }
   controls.enabled = !active;
   grid.visible = !active;
@@ -2098,13 +2164,13 @@ function spawnCoordinates(spawn) {
   const ground = spawn?.vectorId && !terrain ? y : Math.max(y,terrainHeight(terrain,x,z));
   return [x,ground+standingHalfHeight,z];
 }
-function previewView(position) {
+function previewView() {
   if (isPlatformCamera()) {
-    const halfWidth = Math.max(6,5.2*camera.aspect), halfHeight = halfWidth/camera.aspect;
+    const halfWidth = Math.max(6,5.2*camera.aspect)*previewZoom, halfHeight = halfWidth/camera.aspect;
     const view = scenePreviewPlatformCamera;
     Object.assign(view,{left:-halfWidth,right:halfWidth,top:halfHeight,bottom:-halfHeight});
     view.updateProjectionMatrix();
-    const [x,y,z] = position;
+    const {x,y,z} = previewPosition;
     view.position.set(x+1.6,y+3.05,z+26);
     view.lookAt(x+1.6,y+.8,z);
     view.updateMatrixWorld();
@@ -2113,9 +2179,9 @@ function previewView(position) {
   const view = scenePreviewCamera;
   view.aspect = camera.aspect;
   view.updateProjectionMatrix();
-  view.position.fromArray(position);
+  view.position.copy(previewPosition);
   view.position.y += standingHalfHeight*.73;
-  view.lookAt(view.position.x,view.position.y,view.position.z-1);
+  view.lookAt(previewLookDirection().add(view.position));
   return view;
 }
 let platformAspect=0;
@@ -3808,6 +3874,14 @@ function requestPlayerJump() {
 
 window.addEventListener('keydown',event=>{
   const key = event.key.toLowerCase();
+  if (previewingScene) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing ||
+        document.querySelector('dialog[open]') || event.target.matches?.('input,textarea,select,[contenteditable]') || !previewKeys.has(key)) return;
+    event.preventDefault();
+    if (key==='r') resetPreviewNavigation();
+    else keys.add(key);
+    return;
+  }
   const editorShortcut = !playing && !shared && !vectorEditor.isActive() && !event.isComposing && event.ctrlKey &&
     !event.altKey && !event.metaKey && !document.querySelector('dialog[open]');
   if (editorShortcut && key==='g' && (event.shiftKey
@@ -4708,7 +4782,10 @@ renderer.setAnimationLoop(now=>{
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
   commitSceneChange();
   multiplayer?.update(now,dt);
-  if (!playing && !previewingScene) controls.update();
+  if (previewingScene) {
+    if (activeDialog || document.hidden) keys.clear();
+    else movePreview(dt);
+  } else if (!playing) controls.update();
   const previewHidden = [];
   if (previewingScene) {
     outline.visible = false;
@@ -4763,12 +4840,11 @@ renderer.setAnimationLoop(now=>{
     const object=mesh.userData.object;
     return playing ? !disabledEffects.particles.has(object.id) : !previewingScene && selection.length===1 && selection[0]===object;
   });
-  const previewPosition = previewingScene ? spawnCoordinates(sceneSpawn(editorSpawnDisabled)) : null;
-  const view = previewPosition ? previewView(previewPosition) : playing && isPlatformCamera() ? platformCamera : camera;
+  const view = previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera;
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   renderer.render(scene,view);
   for (const visual of previewHidden) visual.visible = true;
-  renderVectorGame(now,previewPosition,view);
+  renderVectorGame(now,previewingScene ? previewSpawn : null,view);
   if (avatarDialog.open && avatarStage) {
     if (avatarPreviewDirty) {
       if (previewAvatar) disposeAvatar(previewAvatar);

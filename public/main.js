@@ -216,6 +216,10 @@ let draftRevision, viewingDraft = false;
 let account;
 let publication;
 let savedScene;
+let autosaveTimer, lastProjectEdit;
+let draftWrite = Promise.resolve();
+let publishing = false;
+const autosaveDelay = 5000;
 const catalog = new Map();
 const meshes = new Map();
 const objects = [];
@@ -1060,6 +1064,7 @@ function recordEdit(before) {
   undoHistory.push({before,after});
   if (undoHistory.length>historyLimit) undoHistory.shift();
   redoHistory.length=0;
+  projectChanged();
 }
 function editScene(edit,includeTitle=false) {
   finishDrag();
@@ -1145,7 +1150,11 @@ function sceneTargets(){
 }
 const scenesDialog=$('scenes-dialog'),sceneSelector=$('project-scenes'),sceneNameInput=$('project-scene-name');
 const startSceneSelector=$('project-start-scene');
-startSceneSelector.onchange=()=>{startSceneId=startSceneSelector.value;};
+startSceneSelector.onchange=()=>{
+  if (startSceneId===startSceneSelector.value) return;
+  startSceneId=startSceneSelector.value;
+  projectChanged();
+};
 function renderSceneList(){
   const options=()=>[...projectScenes].map(([id,entry])=>new Option(entry.name,id));
   sceneSelector.replaceChildren(...options());
@@ -1161,7 +1170,11 @@ $('open-scenes').onclick=()=>{
 };
 sceneNameInput.onchange=()=>{
   const entry=projectScenes.get(activeSceneId);
-  entry.name=sceneNameInput.value.trim() || entry.name;
+  const name = sceneNameInput.value.trim() || entry.name;
+  if (entry.name!==name) {
+    entry.name=name;
+    projectChanged();
+  }
   renderSceneList();
 };
 sceneSelector.onchange=()=>{
@@ -1175,6 +1188,7 @@ $('new-scene').onclick=()=>{
   projectScenes.set(id,{name:'Cena '+(projectScenes.size+1),data:{objects:[],category,playerSettings:structuredClone(playerSettings),
     ...(vectorLayout?.mode==='2d' ? {vector:{mode:'2d',elements:[]}} : {})}});
   openSceneInEditor(id);
+  projectChanged();
   renderSceneList();
   sceneNameInput.focus();
   sceneNameInput.select();
@@ -1202,6 +1216,7 @@ function replayEdit(redo) {
   if (snapshot.title!==undefined) $('title').value = snapshot.title;
   setSelection(snapshot.selectedIds.map(id=>meshes.get(id).userData.object));
   destination.push(entry);
+  projectChanged();
   status(redo ? 'Ação refeita.' : 'Ação desfeita.');
 }
 function isChaseTarget(object) {
@@ -2680,6 +2695,7 @@ function exitPlay() {
   controls.target.copy(cameraReturn.target);
   controls.update();
   keys.clear();
+  scheduleAutosave();
 }
 function setCheckpoint(value) {
   checkpoint = value ?? null;
@@ -4308,6 +4324,47 @@ function sceneData() {
   if(entries.length>1)result.scenes=entries.slice(1).map(([id,entry])=>({...dataFor(id,entry),id,name:entry.name}));
   return result;
 }
+function projectChanged() {
+  lastProjectEdit = performance.now();
+  scheduleAutosave();
+}
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  if (lastProjectEdit===undefined || savedScene===undefined || !account || playing || shared || viewingDraft || publishing) return;
+  autosaveTimer = setTimeout(autosave,Math.max(0,autosaveDelay-(performance.now()-lastProjectEdit)));
+}
+async function autosave() {
+  const editTime = lastProjectEdit;
+  await draftWrite;
+  if (editTime!==lastProjectEdit || !account || playing || shared || viewingDraft || publishing) return;
+  if (performance.now()-lastProjectEdit<autosaveDelay) {
+    scheduleAutosave();
+    return;
+  }
+  if (objectDrag || terrainTool.isSculpting()) {
+    autosaveTimer = setTimeout(autosave,autosaveDelay);
+    return;
+  }
+  const scene = sceneData();
+  const snapshot = JSON.stringify(scene);
+  if (!scene.title || snapshot===savedScene) return;
+  try {
+    await queueDraftSave(JSON.parse(snapshot));
+    if (editTime===lastProjectEdit) status('Projeto salvo automaticamente.');
+  } catch (error) {
+    status(error.message || 'Não foi possível salvar automaticamente.');
+  }
+}
+$('title').addEventListener('input',projectChanged);
+function queueDraftSave(scene) {
+  const owner = account?.id;
+  const save = draftWrite.then(()=>{
+    if (!account || account.id!==owner) throw new Error('Entre na sua conta para salvar o projeto.');
+    return saveProjectDraft(scene);
+  });
+  draftWrite = save.catch(()=>{});
+  return save;
+}
 async function saveProjectDraft(scene) {
   if (!account) throw new Error('Entre na sua conta para salvar o projeto.');
   if (collaborationPath) {
@@ -4341,10 +4398,14 @@ const renderAccount = setupAccountUI({
     }
     applyAppearance(account.avatar ?? defaultAppearance);
     if ((accountDraftId || collaborationPath) && savedScene===undefined) location.reload();
-    else status('Você entrou na sua conta.');
+    else {
+      scheduleAutosave();
+      status('Você entrou na sua conta.');
+    }
   },
   onLogout:()=>{
     account = null;
+    clearTimeout(autosaveTimer);
     updateModeration();
     applyAppearance(readAppearance());
     if (accountDraftId || collaborationPath) location.assign('/?novo=1');
@@ -4366,7 +4427,7 @@ $('save-draft').onclick = async ()=>{
   }
   try {
     $('save-draft').disabled=true;
-    await saveProjectDraft(JSON.parse(JSON.stringify(scene)));
+    await queueDraftSave(JSON.parse(JSON.stringify(scene)));
     status(collaborationPath ? 'Rascunho compartilhado salvo.' : 'Rascunho salvo na sua conta.');
   } catch (error) {
     status(error.message || 'Não foi possível salvar o rascunho.');
@@ -4400,6 +4461,7 @@ $('publish-here').onclick = async ()=>{
   }
   if (collaborationPath) return;
   $('publish-here').disabled=true;
+  publishing = true;
   try {
     finishDrag();
     const scene = JSON.parse(JSON.stringify(sceneData()));
@@ -4410,11 +4472,11 @@ $('publish-here').onclick = async ()=>{
       return;
     }
     publication ??= {id:T.MathUtils.generateUUID().toLowerCase(),version:0};
-    await saveProjectDraft(scene);
+    await queueDraftSave(scene);
     const published = await api('publications/'+publication.id,{scene,version:publication.version},
       {method:'PUT',headers:publication.key ? {Authorization:'Bearer '+publication.key} : {}});
     publication = {...publication,version:published.version};
-    await saveProjectDraft(scene);
+    await queueDraftSave(scene);
     updatePublicationLabel();
     $('share-url').value=new URL('?projeto='+publication.id,location.href).href;
     $('share-dialog').showModal();
@@ -4422,6 +4484,8 @@ $('publish-here').onclick = async ()=>{
     publishStatus.textContent = error.message;
   } finally {
     $('publish-here').disabled=false;
+    publishing = false;
+    scheduleAutosave();
   }
 };
 async function downloadGameExport(format,button) {
@@ -4934,6 +4998,7 @@ async function initialize() {
       $('open-events').disabled=false;
       $('open-scenes').disabled=false;
       savedScene = JSON.stringify(sceneData());
+      accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
     }
     status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':vectorLayout?.mode==='2d'

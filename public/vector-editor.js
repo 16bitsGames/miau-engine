@@ -109,11 +109,17 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     }
   }
 
+  function applyLayout() {
+    apply(structuredClone(layout));
+    source=read();
+  }
+
   function remember(before) {
     if (JSON.stringify(before)===JSON.stringify(layout)) return;
     undo.push(before);
     if (undo.length>40) undo.shift();
     redo.length=0;
+    applyLayout();
   }
   function change(update) {
     const before=structuredClone(layout);
@@ -128,6 +134,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     layout=source.pop();
     if (!selection()) selected=undefined;
     $('vector-mode').value=layout.mode;
+    applyLayout();
     render();
   }
 
@@ -167,8 +174,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   twoD.onclick=()=>setView(true);
   threeD.onclick=()=>setView(false);
   $('vector-apply').onclick=()=>{
-    apply(structuredClone(layout));
-    source=read();
+    applyLayout();
     $('vector-editor-message').textContent='Aplicado à cena.';
   };
   $('vector-object-events').onclick=()=>{

@@ -171,5 +171,5 @@ export function terrainEditor({scene,canvas,camera,ground,controls,get,set,snaps
     if(stroke?.pointer===event.pointerId){event.stopImmediatePropagation();end();}
   },true);
   canvas.addEventListener('pointerleave',()=>{cursor.visible=false;});
-  return {render,mode,mesh:()=>mesh,active:()=>active};
+  return {render,mode,mesh:()=>mesh,active:()=>active,isSculpting:()=>Boolean(stroke)};
 }

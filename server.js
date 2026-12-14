@@ -105,7 +105,7 @@ const scale = z.number().min(.25).max(5);
 const encounter = z.object({
   channel:z.string().trim().min(1).max(40),event:z.enum(['enter','exit','while']).optional(),
   action:z.enum(['chase','enable','disable']).optional(),execution:z.enum(['one','all']).optional(),chance:z.number().min(0).max(100).optional(),
-  interval:z.number().min(1).max(180).optional(),duration:z.number().min(2).max(120).optional(),
+  interval:z.number().min(.01).max(180).optional(),duration:z.number().min(2).max(120).optional(),
   speed:z.number().min(1).max(10).optional(),distance:z.number().min(2).max(20).optional()
 });
 const pursueComponent = z.object({
@@ -123,7 +123,7 @@ const weaponCopy = z.object({
 const eventRule = z.object({
   event:z.enum(['enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
   chance:z.number().min(0).max(100),
-  interval:z.number().min(1).max(180),
+  interval:z.number().min(.01).max(180),
   distance:z.number().min(.3).max(20).optional(),
   visionAngle:z.number().min(20).max(360).optional(),
   pathPoint:z.number().int().min(1).max(maxPathPoints+1).optional(),

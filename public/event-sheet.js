@@ -282,7 +282,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
       }
       if (rule.event==='while' || rule.event==='timer' || rule.event==='near' || movementEvents.includes(rule.event)) {
         conditions.append(renderField('Intervalo (s)',rule.interval,value=>patchRule(index,current=>({...current,interval:value})),
-          {type:'number',min:1,max:180}));
+          {type:'number',step:'any',min:.01,max:180}));
       }
       const variableCondition = document.createElement('div');
       variableCondition.className = 'event-action';

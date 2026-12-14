@@ -184,7 +184,7 @@ body.playing #open-lighting{display:none}.lighting-controls{display:grid;grid-te
 
 .manual-link{display:inline-flex;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:inherit;text-decoration:none}.manual-link:hover,.manual-link:focus-visible{border-color:var(--accent);color:var(--accent)}
 
-#open-weapons{width:100%;margin-top:9px}#weapon-list li{margin:8px 0}#weapon-list span{display:inline-block;width:.75em;height:.75em;border-radius:50%;margin-right:8px}
+.weapon-editor-actions{display:flex;gap:6px;flex-wrap:wrap}
 
 .player-entry{flex-wrap:wrap}#player-settings-form label{margin-bottom:10px}
 

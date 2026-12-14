@@ -217,7 +217,6 @@
 <details id="character-library" class="catalog-category" hidden><summary>Catálogo de personagens</summary><div id="character-catalog"></div></details>
 <button id="open-kits" type="button">Conjuntos reutilizáveis</button>
 <button id="open-models" type="button">Importar modelo 3D</button>
-<button id="open-weapons" type="button">Biblioteca de armas</button>
 <button id="open-ai" class="ai">✦ Criar item com IA</button>
 </div>
 <section id="catalog-2d" aria-labelledby="catalog-2d-heading">
@@ -533,8 +532,21 @@
 </form>
 </dialog>
 <dialog id="weapons-dialog" aria-labelledby="weapons-heading">
-<div class="dialog-head"><h2 id="weapons-heading">Biblioteca de armas</h2><form method="dialog"><button aria-label="Fechar biblioteca de armas">×</button></form></div>
-<ul id="weapon-list"></ul><p>Use a ação <strong>Equipar arma</strong> em um evento. Durante o jogo, pressione <kbd>F</kbd> para disparar.</p>
+<div class="dialog-head"><h2 id="weapons-heading">Armas</h2><form method="dialog"><button aria-label="Fechar biblioteca de armas">×</button></form></div>
+<form id="weapon-copy-form">
+<label>Arma<select id="weapon-copy-source" required></select></label>
+<label>Nome<input id="weapon-copy-name" maxlength="60" required></label>
+<div class="fields">
+<label>Balas por carregador<input id="weapon-copy-capacity" type="number" min="1" max="999" step="1" required></label>
+<label>Tempo de recarga (s)<input id="weapon-copy-reload" type="number" min="0.1" max="60" step="0.001" required></label>
+</div>
+<div class="weapon-editor-actions">
+<button id="save-weapon-changes" class="primary" type="submit" hidden>Salvar alterações</button>
+<button id="save-weapon-copy" type="submit">Salvar cópia no catálogo</button>
+<button id="delete-weapon" class="danger" type="button" hidden>Excluir arma</button>
+</div>
+<p id="weapon-copy-status" role="status"></p>
+</form><p>Use a ação <strong>Equipar arma</strong> em um evento. Durante o jogo, pressione <kbd>F</kbd> para disparar.</p>
 </dialog>
 <dialog id="sounds-dialog" aria-labelledby="sounds-heading">
 <div class="dialog-head"><h2 id="sounds-heading">Biblioteca de sons</h2><form method="dialog"><button aria-label="Fechar sons">×</button></form></div>

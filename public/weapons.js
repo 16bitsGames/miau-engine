@@ -5,13 +5,22 @@ export const weapons = Object.freeze({
   bazooka:Object.freeze({name:'Bazuca',capacity:1,reload:2700,cooldown:850,damage:95,range:40,length:.68,color:'#f477ee',sound:'alert',speed:30,blastRadius:3.5})
 });
 
+const weaponCopies = new Map();
+export function registerWeaponCopy({id,name,base,capacity,reload,archived=false,canArchive=false}) {
+  const original = weapons[base];
+  weaponCopies.set(id,{...original,name,base,capacity,reload,archived,canArchive});
+}
+export function weaponEntries(currentId) {
+  return [...Object.entries(weapons),...[...weaponCopies].filter(([id,weapon])=>!weapon.archived || id===currentId)];
+}
+
 const legacy = {pulse:'pistol',prism:'shotgun',nova:'bazooka'};
 export function canonicalWeaponId(id) {
   return Object.hasOwn(legacy,id) ? legacy[id] : id;
 }
 export function weaponById(id) {
   const key = canonicalWeaponId(id);
-  return Object.hasOwn(weapons,key) ? weapons[key] : undefined;
+  return Object.hasOwn(weapons,key) ? weapons[key] : weaponCopies.get(key);
 }
 export function normalizeWeaponDamage(damage) {
   if (!damage || typeof damage!=='object' || Array.isArray(damage)) return damage;

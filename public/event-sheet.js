@@ -3,9 +3,7 @@ import {defaultVision} from './vision.js';
 import {effectSwitches} from './effect-switches.js';
 import { modelClipKey } from './model-animation.js';
 import { movementEvents } from './zone-events.js';
-import { weapons } from './weapons.js';
-
-const weaponOptions = Object.entries(weapons).map(([id,{name}])=>[id,name]);
+import { weaponEntries } from './weapons.js';
 const eventKeys = [...'abcdefghijklmnopqrstuvwxyz0123456789', ' '].map(key=>[key,key===' ' ? 'Espaço' : key.toUpperCase()]);
 const playerTiming = [
   ['Teclado', [['keyPressed','Ao pressionar uma tecla']]],
@@ -199,6 +197,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
   }
 
   function render() {
+    const weaponOptions = weaponEntries().map(([id,{name}])=>[id,name]);
     const zone = currentZone();
     empty.hidden = true;
     selector.disabled = false;
@@ -416,7 +415,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
           row.append(renderField('Nome do item',action.item,item=>patchAction(index,actionIndex,current=>({...current,item})),variableInput),
             renderField('Quantidade',action.amount,amount=>patchAction(index,actionIndex,current=>({...current,amount})),itemAmount));
         } else if (action.action==='equipWeapon') {
-          row.append(renderField('Arma da biblioteca',action.weapon,weapon=>patchAction(index,actionIndex,current=>({...current,weapon})),weaponOptions));
+          row.append(renderField('Arma da biblioteca',action.weapon,weapon=>patchAction(index,actionIndex,current=>({...current,weapon})),weaponEntries(action.weapon).map(([id,{name}])=>[id,name])));
         } else if(action.action==='alertPursuer'){
           const targets=pursuers.map((object,i)=>[object.id,sourceName(object)+' · X '+object.x+' / Z '+object.z+' · '+(i+1)]);
           if(!pursuers.some(object=>object.id===action.target))targets.unshift([action.target,'Objeto indisponível']);

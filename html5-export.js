@@ -15,10 +15,11 @@ export function httpError(status,message) {
   return Object.assign(new Error(message),{status});
 }
 
-function collectSounds(value,ids) {
+function collectResources(value,sounds,weapons) {
   if (!value || typeof value!=='object') return;
-  if (value.action==='playSound' && uuid.test(value.sound)) ids.add(value.sound.toLowerCase());
-  for (const child of Object.values(value)) collectSounds(child,ids);
+  if (value.action==='playSound' && uuid.test(value.sound)) sounds.add(value.sound.toLowerCase());
+  if (uuid.test(value.weapon)) weapons.add(value.weapon);
+  for (const child of Object.values(value)) collectResources(child,sounds,weapons);
 }
 
 async function runtimeFiles(root) {
@@ -45,11 +46,13 @@ async function runtimeFiles(root) {
 export async function buildGameFiles({root,db,starter,scene}) {
   const objectIds = new Set([scene,...(scene.scenes ?? [])].flatMap(level=>level.objects.map(object=>object.assetId)));
   const base = starter.filter(item=>objectIds.delete(item.id));
-  const {rows:custom} = await db.query('SELECT id,item FROM catalog WHERE id=ANY($1::text[])',[[...objectIds]]);
+  const {rows:custom} = await db.query("SELECT id,item FROM catalog WHERE id=ANY($1::text[]) AND item->>'source' IS DISTINCT FROM 'weapon'",[[...objectIds]]);
   if (custom.length!==objectIds.size) throw httpError(400,'Há objetos fora do catálogo. Confira as peças do projeto.');
   const modelIds = custom.filter(({item})=>item.model).map(({id})=>id);
   const soundIds = new Set();
-  collectSounds(scene,soundIds);
+  const weaponIds = new Set();
+  collectResources(scene,soundIds,weaponIds);
+  const {rows:weaponCopies} = await db.query("SELECT item FROM catalog WHERE id=ANY($1::text[]) AND item->>'source'='weapon'",[[...weaponIds]]);
   const {rows:[media]} = await db.query(
     `SELECT
       (SELECT count(*) FROM uploaded_models WHERE id=ANY($1::text[])) AS models,
@@ -66,7 +69,7 @@ export async function buildGameFiles({root,db,starter,scene}) {
     db.query('SELECT id,data FROM uploaded_models WHERE id=ANY($1::text[])',[modelIds]),
     db.query('SELECT id,data FROM uploaded_sounds WHERE id=ANY($1::uuid[])',[[...soundIds]])
   ]);
-  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom.map(({item})=>item)]}));
+  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom.map(({item})=>item),...weaponCopies.map(({item})=>item)]}));
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
   for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];
   files['LEIA-ME.txt'] = strToU8(

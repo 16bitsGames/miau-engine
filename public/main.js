@@ -34,7 +34,7 @@ import { defaultPlayerSettings,defaultObjectHealth,damageObject,damageObjectByAm
 import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './punch-hit.js';
 import { createShotVisuals } from './shot-visuals.js';
 import { resolveWeaponShot,blastTargets,shotTravelSeconds } from './shot-target.js';
-import { weapons,weaponById,refreshWeapon,spendShot,normalizeWeaponScene } from './weapons.js';
+import { weapons,weaponById,refreshWeapon,spendShot,normalizeWeaponScene,weaponEntries,registerWeaponCopy } from './weapons.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
@@ -290,7 +290,7 @@ const hints = {
 
 const catalogCategories={
   primitives:'Primitivas',construction:'Construção',vehicles:'Veículos',environment:'Ambiente',
-  gameplay:'Objetos de jogo',props:'Decoração'
+  gameplay:'Objetos de jogo',props:'Decoração',weapons:'Armas'
 };
 const catalogPreview=$('catalog-preview');
 let previewStage,previewMesh,previewRequest=0,selectedAssetId;
@@ -423,6 +423,23 @@ function renderCatalog() {
       custom.append(row);
     }else (item.prefab==='character' ? characters : categories.get(categoryFor(item)).items).append(button);
   }
+  for (const [id,weapon] of weaponEntries()) {
+    if (!weapon.name.toLocaleLowerCase('pt-BR').includes(query)) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'row';
+    button.textContent = weapon.name;
+    if (Object.hasOwn(weapons,id)) {
+      const lock = document.createElement('span');
+      lock.textContent = ' 🔒';
+      lock.setAttribute('aria-hidden','true');
+      button.append(lock);
+      button.setAttribute('aria-label',weapon.name+' (arma base, disponível para cópia)');
+      button.title = 'Arma base disponível para cópia';
+    }
+    button.onclick = ()=>openWeaponEditor(id);
+    categories.get('weapons').items.append(button);
+  }
   for(const {section,items} of categories.values())if(items.children.length)base.append(section);
   $('character-library').hidden = !characters.children.length;
   $('custom-library').hidden = !custom.children.length && !archived.children.length;
@@ -449,6 +466,10 @@ function catalogArchiveButton(item){
   return button;
 }
 function applyCatalogItem(item){
+  if (item.source==='weapon') {
+    registerWeaponCopy(item);
+    return false;
+  }
   const previous=catalog.get(item.id);
   const revision=item.revision ?? 0, oldRevision=previous?.revision ?? 0;
   if(revision<oldRevision || (playing && previous && revision!==oldRevision))return false;
@@ -473,15 +494,72 @@ async function refreshCatalog() {
   renderCatalog();
   if(updated)renderSceneObjects();
 }
-const weaponList = $('weapon-list');
-for (const weapon of Object.values(weapons)) {
-  const row = document.createElement('li');
-  const swatch = document.createElement('span');
-  swatch.style.background = weapon.color;
-  row.append(swatch,weapon.name+' · '+weapon.capacity+(weapon.capacity===1?' tiro':' tiros'));
-  weaponList.append(row);
+const weaponCopySource = $('weapon-copy-source');
+const weaponCopyForm = $('weapon-copy-form');
+const weaponCopyStatus = $('weapon-copy-status');
+const saveWeaponChanges = $('save-weapon-changes');
+const deleteWeapon = $('delete-weapon');
+function loadWeaponCopyFields() {
+  const weapon = weaponById(weaponCopySource.value);
+  $('weapon-copy-name').value = weapon.canArchive ? weapon.name : (weapon.name+' — cópia').slice(0,60);
+  $('weapon-copy-capacity').value = weapon.capacity;
+  $('weapon-copy-reload').value = weapon.reload/1000;
+  saveWeaponChanges.hidden = deleteWeapon.hidden = !weapon.canArchive;
+  weaponCopyStatus.textContent = '';
 }
-$('open-weapons').onclick = ()=>$('weapons-dialog').showModal();
+function selectLibraryWeapon(id) {
+  weaponCopySource.replaceChildren(...weaponEntries().map(([key,weapon])=>new Option(weapon.name,key)));
+  weaponCopySource.value = id;
+  loadWeaponCopyFields();
+}
+weaponCopySource.onchange = loadWeaponCopyFields;
+function openWeaponEditor(id) {
+  selectLibraryWeapon(id);
+  $('weapons-dialog').showModal();
+}
+function setWeaponEditorBusy(busy) {
+  for (const control of weaponCopyForm.elements) control.disabled = busy;
+}
+weaponCopyForm.onsubmit = async event=>{
+  event.preventDefault();
+  const id = weaponCopySource.value;
+  const source = weaponById(id);
+  const updating = event.submitter===saveWeaponChanges;
+  const data = {name:$('weapon-copy-name').value.trim(),capacity:$('weapon-copy-capacity').valueAsNumber,
+    reload:Math.round($('weapon-copy-reload').valueAsNumber*1000)};
+  setWeaponEditorBusy(true);
+  weaponCopyStatus.textContent = 'Salvando…';
+  try {
+    const item = updating
+      ? await api('catalog/weapons/'+id,data,{method:'PUT'})
+      : await api('catalog/weapons',{...data,base:source.base ?? id});
+    applyCatalogItem(item);
+    renderCatalog();
+    selectLibraryWeapon(item.id);
+    weaponCopyStatus.textContent = updating ? 'Alterações salvas.' : 'Cópia salva no catálogo.';
+  } catch(error) {
+    weaponCopyStatus.textContent = error.message;
+  } finally {
+    setWeaponEditorBusy(false);
+  }
+};
+deleteWeapon.onclick = async ()=>{
+  const id = weaponCopySource.value;
+  const weapon = weaponById(id);
+  if (!window.confirm('Excluir “'+weapon.name+'” do catálogo? Jogos que já usam esta arma poderão continuar a usá-la.')) return;
+  setWeaponEditorBusy(true);
+  try {
+    const item = await api('catalog/'+id,{archived:true},{method:'PATCH'});
+    applyCatalogItem(item);
+    renderCatalog();
+    selectLibraryWeapon(weapon.base);
+    weaponCopyStatus.textContent = 'Arma excluída do catálogo.';
+  } catch(error) {
+    weaponCopyStatus.textContent = error.message;
+  } finally {
+    setWeaponEditorBusy(false);
+  }
+};
 const modelDialog = $('models-dialog');
 const modelForm = $('upload-model');
 $('open-models').onclick = ()=>{
@@ -1365,8 +1443,6 @@ for (const [id,weapon] of Object.entries(weapons)) {
 }
 
 const playerDialog = $('player-settings');
-$('player-weapon').add(new Option('Nenhuma',''));
-for (const [id,weapon] of Object.entries(weapons)) $('player-weapon').add(new Option(weapon.name,id));
 const playerCameraType=$('player-camera');
 const playerPerspective=$('player-perspective');
 function syncPlayerCameraFields(){
@@ -1381,6 +1457,7 @@ function syncFlashlightFields(){
 }
 flashlightEquipped.onchange=syncFlashlightFields;
 function openPlayerSettings() {
+  $('player-weapon').replaceChildren(new Option('Nenhuma',''),...weaponEntries(playerSettings.weapon).map(([id,weapon])=>new Option(weapon.name,id)));
   $('player-weapon').value = playerSettings.weapon ?? '';
   $('player-health').value = playerSettings.health;
   $('player-speed').value = playerSettings.speed;

@@ -289,14 +289,15 @@ export function setAvatarWeapon(avatar,id) {
   const mesh = new T.Group();
   mesh.position.set(0,-.29,.05);
   hand.add(mesh);
-  const width = id==='bazooka' ? .19 : id==='shotgun' ? .127 : .086;
+  const base = weapon.base ?? id;
+  const width = base==='bazooka' ? .19 : base==='shotgun' ? .127 : .086;
   segment(mesh,box,material,0,-weapon.length*.40,0,width,weapon.length,.105);
-  if (id==='pistol') segment(mesh,box,material,0,.025,-.072,.069,.10,.14);
-  if (id==='machine') segment(mesh,box,material,0,-.08,-.105,.068,.086,.21);
-  if (id==='shotgun') {
+  if (base==='pistol') segment(mesh,box,material,0,.025,-.072,.069,.10,.14);
+  if (base==='machine') segment(mesh,box,material,0,-.08,-.105,.068,.086,.21);
+  if (base==='shotgun') {
     for (const x of [-.036,.036]) segment(mesh,box,material,x,-.36,.021,.058,.26,.122);
   }
-  if (id==='bazooka') segment(mesh,box,material,0,-.41,0,.23,.13,.2);
+  if (base==='bazooka') segment(mesh,box,material,0,-.41,0,.23,.13,.2);
   avatar.userData.equipment = {id,mesh,material};
 }
 

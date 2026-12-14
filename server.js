@@ -6,7 +6,7 @@ import { maxDialogueLines,maxDialogueReplies } from './public/dialogue.js';
 import { playerInventoryEvents } from './public/inventory-interactions.js';
 import { defaultCategory,gameCategories } from './public/game-categories.js';
 import { attachModeration } from './moderation.js';
-import { weapons,canonicalWeaponId,normalizeWeaponDamage } from './public/weapons.js';
+import { weapons,canonicalWeaponId,normalizeWeaponDamage,registerWeaponCopy,weaponById } from './public/weapons.js';
 import { maxSeats } from './public/seats.js';
 import { maxPathPoints } from './public/motion-path.js';
 import { terrainGrid,terrainPaintGrid,terrainPaintPalette } from './public/terrain.js';
@@ -114,7 +114,12 @@ const pursueComponent = z.object({
 });
 const variableName = z.string().trim().min(1).max(40);
 const variableValue = z.number().int().min(-1000000).max(1000000);
-const weaponId = z.preprocess(canonicalWeaponId,z.enum(Object.keys(weapons)));
+const baseWeaponId = z.enum(Object.keys(weapons));
+const weaponId = z.preprocess(canonicalWeaponId,z.string().refine(id=>Boolean(weaponById(id))));
+const weaponCopy = z.object({
+  base:baseWeaponId,name:z.string().trim().min(1).max(60),
+  capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000)
+});
 const eventRule = z.object({
   event:z.enum(['enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
   chance:z.number().min(0).max(100),
@@ -292,9 +297,33 @@ app.get('/api/catalog', async (req,res)=>{
       ORDER BY c.created_at DESC,c.id`,[req.query.includeArchived==='1']
   );
   res.set('Cache-Control','no-store').json([...starter,...rows.map(({item,archived,owner_id})=>({
-    ...item,archived,canArchive:['ia','imported'].includes(item.source) &&
+    ...item,archived,canArchive:['ia','imported','weapon'].includes(item.source) &&
       (owner_id ? account?.id===owner_id : !publicOrigin)
   }))]);
+});
+app.post('/api/catalog/weapons',requirePublishingAccount,async (req,res)=>{
+  if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
+  const data = weaponCopy.parse(req.body);
+  const item = {...data,id:randomUUID(),source:'weapon'};
+  const owner = await accountFor(db,req);
+  await db.query('INSERT INTO catalog (id,item,owner_id) VALUES ($1,$2,$3)',[item.id,item,owner?.id ?? null]);
+  registerWeaponCopy(item);
+  res.status(201).json({...item,canArchive:true});
+});
+app.put('/api/catalog/weapons/:id',async (req,res)=>{
+  if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
+  const id = z.uuid().parse(req.params.id);
+  const changes = weaponCopy.omit({base:true}).parse(req.body);
+  const owner = await accountFor(db,req);
+  const {rows:[row]} = await db.query(
+    `UPDATE catalog SET item=item || $2::jsonb
+      WHERE id=$1 AND item->>'source'='weapon' AND archived_at IS NULL
+        AND (owner_id=$3::uuid OR ($4 AND owner_id IS NULL))
+      RETURNING item`,[id,changes,owner?.id ?? null,!publicOrigin]
+  );
+  if (!row) return res.status(404).json({error:'Arma indisponível ou sem permissão para editar.'});
+  registerWeaponCopy(row.item);
+  res.json({...row.item,canArchive:true});
 });
 app.patch('/api/catalog/:id',async (req,res)=>{
   if(!sameOrigin(req))return res.status(403).json({error:'Origem inválida.'});
@@ -303,12 +332,13 @@ app.patch('/api/catalog/:id',async (req,res)=>{
   const account=await accountFor(db,req);
   const {rows:[row]}=await db.query(
     `UPDATE catalog c SET archived_at=CASE WHEN $4 THEN COALESCE(c.archived_at,now()) ELSE NULL END
-      WHERE c.id=$1 AND c.item->>'source' IN ('ia','imported')
+      WHERE c.id=$1 AND c.item->>'source' IN ('ia','imported','weapon')
         AND (COALESCE(c.owner_id,(SELECT m.owner_id FROM uploaded_models m WHERE m.id=c.id))=$2::uuid
           OR ($3 AND c.owner_id IS NULL AND NOT EXISTS (SELECT 1 FROM uploaded_models m WHERE m.id=c.id)))
       RETURNING c.item`,[id,account?.id ?? null,!publicOrigin,archived]
   );
   if(!row)return res.status(404).json({error:'Item indisponível ou sem permissão para alterá-lo.'});
+  if (row.item.source==='weapon') registerWeaponCopy({...row.item,archived});
   res.json({...row.item,archived,canArchive:true});
 });
 let generationInProgress = false;
@@ -382,7 +412,7 @@ app.post('/api/catalog/characters',requirePublishingAccount,async (req,res)=>{
 async function missingAssets(data) {
   const ids = [...new Set([data,...(data.scenes ?? [])].flatMap(scene=>scene.objects.map(o=>o.assetId)))].filter(id=>!starter.some(item=>item.id===id));
   if (!ids.length) return false;
-  const {rowCount} = await db.query('SELECT id FROM catalog WHERE id = ANY($1::text[])',[ids]);
+  const {rowCount} = await db.query("SELECT id FROM catalog WHERE id = ANY($1::text[]) AND item->>'source' IS DISTINCT FROM 'weapon'",[ids]);
   return rowCount!==ids.length;
 }
 app.post('/api/exports/:format',async (req,res)=>{
@@ -580,6 +610,8 @@ try {
       id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,report_id uuid NOT NULL REFERENCES game_reports(id) ON DELETE CASCADE,
       moderator_id uuid REFERENCES accounts(id) ON DELETE SET NULL,decision text NOT NULL,created_at timestamptz NOT NULL DEFAULT now()
     );`);
+  const {rows:weaponCopies} = await db.query("SELECT item,archived_at IS NOT NULL AS archived FROM catalog WHERE item->>'source'='weapon'");
+  for (const {item,archived} of weaponCopies) registerWeaponCopy({...item,archived});
   const port = Number(process.env.PORT || 7777);
   server = await new Promise((resolve,reject)=>{
     const listener = app.listen(port,process.env.HOST || '127.0.0.1',()=>resolve(listener));

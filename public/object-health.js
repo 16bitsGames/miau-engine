@@ -7,7 +7,7 @@ export function damageObject(states,object,weaponId) {
   const config = object.components?.health;
   const weapon = weaponById(weaponId);
   if (!config || !weapon) return null;
-  return damageObjectByAmount(states,object,config.damage?.[weaponId] ?? weapon.damage);
+  return damageObjectByAmount(states,object,config.damage?.[weapon.base ?? weaponId] ?? weapon.damage);
 }
 
 export function damageObjectByAmount(states,object,damage) {

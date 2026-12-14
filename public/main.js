@@ -19,6 +19,7 @@ import {updateAccessoryEffects} from './accessory-effects.js';
 import { setupAccessoryEditor } from './accessory-editor.js';
 import { normalizeAccessories } from './accessory-blueprint.js';
 import { terrainEditor } from './terrain-editor.js';
+import { maxStepHeight,overlapsCharacter,stepOnto } from './character-step.js';
 import { terrainHeight } from './terrain.js';
 import { createSeatEditor } from './seat-editor.js';
 import { freeSeat,objectSeats,seatPosition } from './seats.js';
@@ -3241,13 +3242,20 @@ const encounters = createEncounters({
   playerFeet:()=>avatar.position.y-halfHeight
 });
 function overlapsSideHeight(box, x, z, feet, height=halfHeight) {
-  return x+radius>box.min.x && x-radius<box.max.x && z+radius>box.min.z && z-radius<box.max.z
-    && feet+height*2>box.min.y && feet<box.max.y-.03;
+  return overlapsCharacter(box,x,z,feet,height*2,radius);
 }
-function movePlayerOnAxis(position,axis,delta,feet,solids) {
-  if (!delta) return;
+function movePlayerOnAxis(position,axis,delta,feet,solids,maxFeet=feet) {
+  if (!delta) return feet;
   const start = position[axis];
   let next = start+delta;
+  if (maxFeet>feet) {
+    const x = axis==='x' ? next : position.x, z = axis==='z' ? next : position.z;
+    const top = stepOnto(solids,position,x,z,feet,maxFeet,halfHeight*2,radius);
+    if (top!==undefined) {
+      position[axis] = next;
+      return top;
+    }
+  }
   for (const box of solids) {
     const x = axis==='x' ? next : position.x;
     const z = axis==='z' ? next : position.z;
@@ -3255,6 +3263,7 @@ function movePlayerOnAxis(position,axis,delta,feet,solids) {
     next = delta>0 ? Math.max(start,box.min[axis]-radius) : Math.min(start,box.max[axis]+radius);
   }
   position[axis] = next;
+  return feet;
 }
 function beginDeath(reason='Você morreu.') {
   if (deathTime!==null) return;
@@ -3404,8 +3413,9 @@ function walk(dt,dx,dz,feet,solids) {
   crouchPose = T.MathUtils.damp(crouchPose,Number(crouched),19,dt);
   const running = !crouched && (keys.has('shift') || Boolean(gamepadFrame?.held.run));
   const speed = playerSettings.speed*(crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1)*dt/Math.max(1,Math.hypot(dx,dz));
-  movePlayerOnAxis(p,'x',dx*speed,feet,solids);
-  movePlayerOnAxis(p,'z',dz*speed,feet,solids);
+  const maxFeet = feet+(grounded && !jumpRequested ? maxStepHeight : 0);
+  feet = movePlayerOnAxis(p,'x',dx*speed,feet,solids,maxFeet);
+  feet = movePlayerOnAxis(p,'z',dz*speed,feet,solids,maxFeet);
   const {jumpHeight,jumpDuration}=playerSettings;
   const jumpSpeed=4*jumpHeight/jumpDuration;
   const spent=grounded ? 0 : Math.max(1,jumpsUsed);

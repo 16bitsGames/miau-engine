@@ -1,9 +1,11 @@
+import {maxStepHeight} from './character-step.js';
+
 const step = .5;
 const clearance = .25;
 const offsets = [[1,0],[-1,0],[0,1],[0,-1]];
 
 export function chaseObstacles(solids,floor) {
-  return solids.filter(box=>box.max.y>floor+.06 && box.min.y<floor+1.2);
+  return solids.filter(box=>box.max.y>floor+maxStepHeight+1e-6 && box.min.y<floor+1.2);
 }
 
 export function canChaseAt(obstacles,x,z) {

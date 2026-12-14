@@ -135,7 +135,7 @@ export function setupRoomPursuit(room,world) {
         }
         let closest=Infinity;
         if(!selected) for (const target of targets) {
-          if (Math.abs(target.feet-actor.floor)>1.15) continue;
+          if (Math.abs(target.feet-actor.position.y)>1.15) continue;
           const distance = actor.position.distanceToSquared(target.position);
           if (distance<closest && (!vision || canSee(object,target.position,vision,obstacles))) {
             closest = distance;

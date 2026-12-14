@@ -1,14 +1,16 @@
+import {walkingHeight} from './character-step.js';
 import { chaseObstacles, canChaseAt, chasePath } from './chase-navigation.js';
 
 export function advancePursuit(actor,dt,target,solidBounds,openDoors,speed=actor.speed,running=true) {
   const {position,floor} = actor;
-  if (Math.abs(target.feet-floor)>1.15) {
+  if (Math.abs(target.feet-position.y)>1.15) {
     actor.repath = 0;
     return false;
   }
   actor.repath -= dt;
+  const solids = solidBounds();
   if (actor.repath<=0) {
-    actor.walls = chaseObstacles(solidBounds(),floor);
+    actor.walls = chaseObstacles(solids,position.y);
     actor.path = chasePath(position,target.position,actor.walls) ?? [];
     actor.index = 0;
     actor.repath = .4;
@@ -21,10 +23,11 @@ export function advancePursuit(actor,dt,target,solidBounds,openDoors,speed=actor
   if (length<=step+.001) actor.index++;
   if (!step) return false;
   const x = position.x+dx/length*step, z = position.z+dz/length*step;
-  if (canChaseAt(actor.walls,x,z) && openDoors(x,floor,z)) {
+  const y = walkingHeight(solids,position,x,z,floor,1.23,.27);
+  if (y!==undefined && canChaseAt(actor.walls,x,z) && openDoors(x,y,z)) {
     actor.stride += step;
     actor.yaw=Math.atan2(dx,dz);
-    actor.move(x,z,actor.yaw,actor.stride,running);
+    actor.move(x,z,actor.yaw,actor.stride,running,y);
     return true;
   }
   return false;

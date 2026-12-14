@@ -69,6 +69,10 @@ export function createEncounters({
   }
 
   function playerEvent(event,inventoryItem,inputKey) {
+    if(event==='scriptSignal'){
+      runSceneEvents({rules:sceneRules().filter(r=>r.event===event && (r.signal??'ativar')===inventoryItem).map(r=>({...r,event:'start'})),states:new Map(),variables,clock,channelTargets,setEnabled,effect});
+      return;
+    }
     runPlayerEvent({event,inventoryItem,inputKey,rules:playerRules(),health:playerHealth(),variables,channelTargets,setEnabled,effect,items:items(),report:(index,result)=>diagnose('Jogador',index,result)});
   }
   function objectEvent(event,object,setDoor,pathPoint,inventoryItem,inventoryBefore,dialogueReply,inputKey) {

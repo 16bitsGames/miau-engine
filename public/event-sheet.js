@@ -14,7 +14,7 @@ const playerTiming = [
   ['Inventário', [['inventoryCollect','Ao coletar um item'],['inventoryEquip','Ao equipar um item'],['inventoryUnequip','Ao desequipar um item'],
     ['inventoryUse','Ao usar um item'],['inventoryDrop','Ao largar um item'],['inventoryDeliver','Ao entregar um item']]]
 ];
-const sceneTiming = [['Cena e tempo', [['start','Ao iniciar a cena'],['timer','A cada intervalo']]]];
+const sceneTiming = [['Cena e tempo', [['start','Ao iniciar a cena'],['timer','A cada intervalo'],['scriptSignal','Ao receber sinal de script']]]];
 const objectTiming = [
   ['Visão', [['seePlayer','Ao ver o jogador']]],
   ['Teclado', [['keyPressed','Ao pressionar uma tecla perto do objeto']]],
@@ -37,7 +37,7 @@ const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
 const actionGroups = [
   ['Cenas', [['changeScene','Trocar de cena']]],
-  ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],...doorActions]],
+  ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
   ['Variáveis e pontos', [['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
@@ -288,6 +288,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
         conditions.append(renderField('Distância do jogador',rule.distance ?? 1.4,value=>patchRule(index,current=>({...current,distance:value})),
           {type:'number',step:'any',min:.3,max:20}));
       }
+      if(rule.event==='scriptSignal') conditions.append(renderField('Sinal',rule.signal??'ativar',signal=>patchRule(index,current=>({...current,signal})),{type:'text',maxLength:60}));
       if (rule.event==='while' || rule.event==='timer' || rule.event==='near' || movementEvents.includes(rule.event)) {
         conditions.append(renderField('Intervalo (s)',rule.interval,value=>patchRule(index,current=>({...current,interval:value})),
           {type:'number',step:'any',min:.01,max:180}));
@@ -356,6 +357,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
               const targets=targetsByEffect[effect.component];
               return {action:value,target:(targets.includes(zone) ? zone.id : targets[0]?.id) ?? current.target};
             }
+            if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
             if (value==='changeProperty') {
               const target = propertyTargets.includes(zone) ? zone : propertyTargets[0];
               return propertyAction(target,target.vectorId ? '2d.x' : 'x');
@@ -464,6 +466,9 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
           row.append(renderField('Item coletável',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),items));
         } else if (action.action==='healPlayer' || action.action==='damagePlayer') {
           row.append(renderField('Quantidade de vida',action.amount,amount=>patchAction(index,actionIndex,current=>({...current,amount})),{type:'number',min:1,max:100}));
+        } else if(action.action==='callScript'){
+          row.append(renderField('Objeto',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),sources().map(o=>[o.id,sourceName(o)])),
+            renderField('Função',action.method,method=>patchAction(index,actionIndex,current=>({...current,method})),{type:'text',maxLength:40}));
         } else if (action.action==='changeProperty') {
           const object = propertyTargets.find(entry=>entry.id===action.target);
           const targets = propertyTargets.map(entry=>[entry.id,sourceName(entry)+' · X '+entry.x+' / Z '+entry.z]);

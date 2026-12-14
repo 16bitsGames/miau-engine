@@ -21,7 +21,7 @@ add('Objeto','',{
   behavior:choice('Comportamento',{solid:'Sólido',decor:'Decoração',hazard:'Perigo',collect:'Colecionável',goal:'Objetivo final',spawn:'Ponto inicial'}),
   x:number('X',-80,80),y:number('Altura',-8,40),z:number('Z',-80,80),
   rotationX:number('Giro X',-360,360),rotation:number('Giro Y',-360,360),rotationZ:number('Giro Z',-360,360),
-  scale:number('Escala X',.25,5,1),scaleY:number('Escala Y',.25,5,1),scaleZ:number('Escala Z',.25,5,1)
+  scale:number('Escala X',0,5,1),scaleY:number('Escala Y',0,5,1),scaleZ:number('Escala Z',0,5,1)
 });
 add('Ativação','activation',{channel:text('Canal',40,'principal'),startsDisabled:toggle('Desativado')});
 add('Gatilho','encounter',{

@@ -1,6 +1,7 @@
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
+import {scriptBundle} from './script-bundle.js';
 import { exportHtml5 } from './html5-export.js';
 import { maxDialogueLines,maxDialogueReplies } from './public/dialogue.js';
 import { playerInventoryEvents } from './public/inventory-interactions.js';
@@ -102,7 +103,7 @@ For buildings, establish a grounded main volume, a roof with visible eaves, and 
 For animals, use ellipsoids, capsules and tapered limbs. Join legs, shoulders, neck and head. For requested feathered wings use mirrored wing_right and wing_left attached at the shoulders. For a unicorn put the horn base inside the forehead. Prioritize all features explicitly requested.`;
 
 const behavior = z.enum(['solid','decor','hazard','collect','goal','spawn','door','trigger','monster-spawn']);
-const scale = z.number().min(.25).max(5);
+const scale = z.number().min(objectProperty('scale').min).max(objectProperty('scale').max);
 const encounter = z.object({
   channel:z.string().trim().min(1).max(40),event:z.enum(['enter','exit','while']).optional(),
   action:z.enum(['chase','enable','disable']).optional(),execution:z.enum(['one','all']).optional(),chance:z.number().min(0).max(100).optional(),
@@ -143,6 +144,7 @@ const eventRule = z.object({
     z.object({action:z.literal('showMessage'),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
+    z.object({action:z.literal('callScript'),target:z.union([z.literal('player'),z.uuid()]),method:z.string().regex(/^[a-zA-Z_]\w{0,39}$/)}),
     z.object({action:z.literal('changeProperty'),target:z.uuid(),property:z.string().max(80),
       value:z.union([z.number(),z.boolean(),z.string().max(160)])})
       .refine(({property,value})=>validPropertyValue(objectProperty(property),value),'Propriedade ou valor inválido.'),
@@ -218,13 +220,19 @@ const placement = z.object({
   ...object,scaleY:object.scaleY ?? object.scale,scaleZ:object.scaleZ ?? object.scale,
   components:features || components ? {...features,...components} : undefined
 }));
-const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['start','timer'])});
+const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['start','timer','scriptSignal']),signal:z.string().max(60).optional()});
 const gameCategory = z.enum(Object.keys(gameCategories));
 const sceneSchema = z.object({
   vector:createVectorSceneSchema(eventRule).optional(),
   terrain:z.object({heights:z.array(z.number().min(-8).max(12)).length(terrainGrid**2),color:z.string().regex(/^#[a-f0-9]{6}$/i),
     materials:z.array(z.union([z.number().int().min(0).max(terrainPaintPalette.length-1),partColor])).length(terrainPaintGrid**2).optional()}).nullable().optional(),
   category:gameCategory.optional(),
+  scripts:z.array(z.object({
+    name:z.string().trim().min(1).max(60),code:z.string().max(24000),
+    bindings:z.array(z.object({target:z.union([z.literal('player'),z.uuid()]),
+      values:z.record(z.string().regex(/^[a-zA-Z_]\w{0,39}$/),z.union([z.number(),z.boolean(),z.string().max(200)]))
+    })).max(140)
+  })).max(32).optional(),
   objects:z.array(placement).max(140),
   objectives:z.array(z.object({id:z.uuid(),title:z.string().trim().min(1).max(90)})).max(12)
     .refine(stages=>new Set(stages.map(stage=>stage.id)).size===stages.length).optional(),
@@ -280,6 +288,8 @@ app.use((req,res,next)=>{
   const project=/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
   (project ? parseProjectJson : parseJson)(req,res,next);
 });
+app.use('/vendor/monaco',express.static(join(root,'node_modules','monaco-editor','min','vs')));
+app.get('/game-worker.js',async(req,res)=>res.type('js').send(await scriptBundle()));
 app.use('/vendor/three',express.static(join(root,'node_modules','three')));
 app.use(express.static(join(root,'public')));
 let db;

@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {scriptBundle} from './script-bundle.js';
 import { strToU8, zipSync } from 'three/addons/libs/fflate.module.js';
 
 const maxMediaBytes = 64 * 1024 * 1024;
@@ -69,6 +70,7 @@ export async function buildGameFiles({root,db,starter,scene}) {
     db.query('SELECT id,data FROM uploaded_models WHERE id=ANY($1::text[])',[modelIds]),
     db.query('SELECT id,data FROM uploaded_sounds WHERE id=ANY($1::uuid[])',[[...soundIds]])
   ]);
+  if ([scene,...(scene.scenes??[])].some(s=>s.scripts?.length)) files['game-worker.js']=await scriptBundle();
   files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom.map(({item})=>item),...weaponCopies.map(({item})=>item)]}));
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
   for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];

@@ -506,3 +506,28 @@ body.editor-theme{
 .editor-theme .publish-platforms+.publish-platforms{border-top-color:var(--line)}
 .editor-theme .publish-platform-grid button{background:var(--editor-raised);border-color:var(--line);color:var(--editor-ink)}
 .editor-theme .publish-platform-grid button:hover:not(:disabled){background:var(--editor-hover);border-color:#69727e}
+
+/* Script workspace */
+#script-dialog{width:min(1160px,96vw);max-width:96vw;max-height:95dvh;padding:14px}
+.script-layout{display:grid;grid-template-columns:minmax(175px,23%) minmax(0,1fr);gap:12px;height:65dvh}
+.script-layout>section{min-width:0;min-height:0;display:flex;flex-direction:column;gap:9px;overflow:auto}
+.script-layout>section>*{flex-shrink:0}
+#script-list{height:132px;padding:4px}
+#script-list option{padding:5px}
+#script-fields{display:grid;gap:8px}
+#script-code,#script-plain{flex:1;min-height:200px;position:relative;background:#1e1e1e}
+#script-plain{font:14px/1.5 Consolas,monospace;resize:none;white-space:pre}
+#script-code .monaco-editor textarea{padding:0;border:0;min-height:0}
+.script-bar{display:flex;align-items:center;gap:8px;margin-top:12px}
+#script-status{flex:1;overflow-wrap:anywhere;font-size:13px}
+#script-console{position:absolute;bottom:0;left:0;z-index:8;color:#eee;background:#292929;border:1px solid #151515;font-size:13px}
+#script-console[open]{right:0}
+#script-console summary{padding:7px 12px;cursor:pointer;background:#383838}
+#script-count{padding:1px 6px;border-radius:8px;background:#23597d}
+#script-clear{display:none}
+#script-console[open] #script-clear{display:block;position:absolute;right:5px;top:3px;padding:2px 10px;font-size:12px}
+#script-output{height:clamp(80px,16vh,220px);overflow:auto;font:13px/1.6 Consolas,monospace;overflow-wrap:anywhere}
+#script-output div{padding:2px 12px;border-bottom:1px solid #383838;white-space:pre-wrap}
+#script-output .error{color:#ff9999}
+#script-output .warn{color:#ffda85}
+body.shared #script-console,html[data-html5-game] #script-console{display:none}

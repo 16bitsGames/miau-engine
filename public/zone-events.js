@@ -5,6 +5,10 @@ import { effectSwitches } from './effect-switches.js';
 const zoneBounds = new T.Box3(new T.Vector3(-2,0,-2),new T.Vector3(2,2,2));
 const localPoint = new T.Vector3();
 
+export function insideTrigger(mesh,position){
+  return zoneBounds.containsPoint(mesh.worldToLocal(localPoint.copy(position)));
+}
+
 export function activationSpec(object) {
   if (object.activation) return object.activation;
   if (object.behavior==='monster-spawn') return {channel:object.encounter?.channel ?? 'principal'};
@@ -26,7 +30,7 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
   for (const mesh of zones) {
     const object = mesh.userData.object;
     const touching = object.behavior==='trigger'
-      ? zoneBounds.containsPoint(mesh.worldToLocal(localPoint.copy(position)))
+      ? insideTrigger(mesh,position)
       : isTouching(mesh);
     for (const [index,rule] of rulesFor(object).entries()) {
       if (!['enter','exit','while','near','seePlayer'].includes(rule.event)) continue;
@@ -55,7 +59,7 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
 
 const isDoorAction = action=>action.action==='openDoor' || action.action==='closeDoor';
 
-const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['changeScene','changeProperty','alertPursuer','showMessage','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
+const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['callScript','changeScene','changeProperty','alertPursuer','showMessage','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
 function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
   const item = rule.itemCondition;
@@ -103,6 +107,7 @@ function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,rep
 
 export function runSceneEvents({rules,clock,states,variables,channelTargets,setEnabled,effect,diagnose}) {
   for (const [index,rule] of rules.entries()) {
+    if(rule.event==='scriptSignal')continue;
     const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
     if (clock<next) continue;
     states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);

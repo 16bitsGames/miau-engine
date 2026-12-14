@@ -50,9 +50,10 @@ import {defaultVision,seesPlayer} from './vision.js';
 import { createEncounters, isEncounterMarker } from './encounters.js';
 import { setupSoundLibrary } from './sound-library.js';
 import {applyObjectProperty,objectProperty,validPropertyValue} from './object-properties.js';
+import {setupScripts} from './game-scripts.js';
 import { setupEventSheet } from './event-sheet.js';
 import { connectRoom } from './multiplayer.js';
-import { activationSpec, zoneRules, matchingDeliveryRule } from './zone-events.js';
+import { insideTrigger, activationSpec, zoneRules, matchingDeliveryRule } from './zone-events.js';
 import { defaultCategory,fillCategorySelect } from './game-categories.js';
 import { readDraft, setupProjectDialogs } from './projects.js';
 import { setupModerationUI } from './moderation-ui.js';
@@ -267,6 +268,7 @@ const projectScenes=new Map([['initial',{name:'Cena inicial',data:null}]]);
 let activeSceneId='initial',editorSceneId='initial',startSceneId='initial',pendingScene,sceneEntry;
 const historyLimit = 80;
 let selection = [];
+let sceneScripts=[];
 let playing=false, won=false, velocity=0, grounded=true;
 let playerSettings = defaultPlayerSettings;
 const objectHealthStates = new Map();
@@ -865,7 +867,12 @@ function renderSceneObjects() {
   properties.textContent = 'Propriedades';
   properties.setAttribute('aria-label','Propriedades do jogador');
   properties.onclick = openPlayerSettings;
-  playerEntry.append(playerName,properties,playerEvents);
+  const scriptButton=document.createElement('button');
+  scriptButton.type='button';
+  scriptButton.className='object-events';
+  scriptButton.textContent='Scripts';
+  scriptButton.onclick=()=>scriptHost.open('player');
+  playerEntry.append(playerName,properties,playerEvents,scriptButton);
   const rows = [playerEntry];
   const drawings=vectorEditor.list();
   const objectList=$('objects');
@@ -1056,14 +1063,14 @@ $('toggle-selection-group').onclick=()=>editScene(commonGroup(selection) ? ungro
 function sceneSnapshot(includeTitle=false) {
   return {
     objects:objects.map(object=>({...object})),
-    sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,vectorLayout,
+    scripts:sceneScripts,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,vectorLayout,
     selectedIds:selection.map(object=>object.id),
     title:includeTitle ? $('title').value : undefined
   };
 }
 function recordEdit(before) {
   const after = sceneSnapshot(before.title!==undefined);
-  if (before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
+  if (before.scripts===after.scripts && before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
   undoHistory.push({before,after});
   if (undoHistory.length>historyLimit) undoHistory.shift();
   redoHistory.length=0;
@@ -1083,6 +1090,7 @@ function clearScene() {
   for (const mesh of meshes.values()) disposeItem(mesh);
   meshes.clear();
   objects.length=0;
+  sceneScripts=[];
   sceneRules = [];
   playerRules = [];
   playerSettings = defaultPlayerSettings;
@@ -1097,7 +1105,7 @@ function clearScene() {
 }
 function currentSceneData(authored=false){
   const drawing = authored ? runtimeOriginalVector ?? vectorLayout : vectorLayout;
-  return {objects:authored ? objects.map(object=>runtimeOriginalObjects.get(object.id) ?? object) : objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(drawing ? {vector:drawing} : {})};
+  return {...(sceneScripts.length?{scripts:sceneScripts}:{}),objects:authored ? objects.map(object=>runtimeOriginalObjects.get(object.id) ?? object) : objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(drawing ? {vector:drawing} : {})};
 }
 function storeActiveScene(){
   const entry=projectScenes.get(activeSceneId);
@@ -1108,6 +1116,7 @@ function loadSceneData(content,selectedIds=[]){
   const data=normalizeWeaponScene(structuredClone(content));
   clearScene();
   select(null);
+  sceneScripts=data.scripts??[];
   sceneRules=data.sceneRules ?? [];
   playerRules=data.playerRules ?? [];
   playerSettings={...defaultPlayerSettings,...data.playerSettings};
@@ -1209,6 +1218,7 @@ function replayEdit(redo) {
   if (!entry) return;
   const snapshot = redo ? entry.after : entry.before;
   clearScene();
+  sceneScripts=snapshot.scripts;
   sceneRules = snapshot.sceneRules;
   playerRules = snapshot.playerRules;
   playerSettings = snapshot.playerSettings;
@@ -1824,6 +1834,8 @@ for (const field of fields) $(field).onchange = event=>editScene(()=>{
   updateSelectionBounds();
 });
 function removeSelected() {
+  const removed=new Set(selection.map(o=>o.id));
+  sceneScripts=sceneScripts.map(s=>({...s,bindings:s.bindings.filter(b=>!removed.has(b.target))}));
   for (const object of selection) {
     disposeItem(meshes.get(object.id));
     meshes.delete(object.id);
@@ -1956,7 +1968,8 @@ function applyGroup(group,mode,value) {
   if (mode==='scale') {
     const axis = transform.axis.toLowerCase();
     const sizes = group.entries.map(entry=>entry.scale[axis]);
-    change[axis] = T.MathUtils.clamp(change[axis],.25/Math.min(...sizes),5/Math.max(...sizes));
+    const largest=Math.max(...sizes);
+    change[axis] = T.MathUtils.clamp(change[axis],0,largest>0 ? objectProperty('scale').max/largest : Infinity);
   }
   const positions = group.entries.map(({position})=>{
     if (mode==='translate') return position.clone().add(change);
@@ -1974,7 +1987,7 @@ function applyGroup(group,mode,value) {
       orientation.setFromQuaternion(rotation.clone().premultiply(change));
       for (const axis of axes) object[rotationFields[axis]] = T.MathUtils.radToDeg(orientation[axis]);
     } else if (mode==='scale') {
-      for (const axis of axes) object[scaleFields[axis]] = T.MathUtils.clamp(scale[axis]*change[axis],.25,5);
+      for (const axis of axes) object[scaleFields[axis]] = T.MathUtils.clamp(scale[axis]*change[axis],objectProperty('scale').min,5);
     }
     syncMesh(object);
   }
@@ -2391,6 +2404,7 @@ function applyEventDamage(amount,hit=false) {
   dispatchingDamage = true;
   try {
     if (hit) encounters.playerEvent('receiveHit');
+    scriptHost.event('player','onDamage',amount);
     encounters.playerEvent('damage');
   } finally { dispatchingDamage = false; }
   if (!health) beginDeath('Você ficou sem vida.');
@@ -2613,6 +2627,7 @@ function restoreRuntimeProperties() {
   }
 }
 function presentEventEffect(action) {
+  if(action.action==='callScript'){scriptHost.event(action.target,action.method);return true}
   if (action.action==='changeProperty') return changeRuntimeProperty(action);
   if (action.action==='playerPunch') { playerPunchTime = performance.now(); return true; }
   if (action.action==='punchPlayer') return startCharacterPunch(action);
@@ -2800,6 +2815,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  scriptHost.stop();
   modelPlayback.clear();
   particles.reset();
   dialoguePlayer.close();
@@ -2930,6 +2946,8 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   grounded=true;
   updateAvatarBox();
   touchContactBox.copy(avatarBox).expandByScalar(.015);
+  scriptKeys.clear();
+  scriptHost.start(roomId);
   encounters.update(0);
   resetRace();
   updateDoorHint();
@@ -3053,7 +3071,8 @@ function restoreScenePieces() {
   }
 }
 function hasInteraction(object) {
-  return object.eventRules?.some(rule=>rule.event==='interact');
+  return object.eventRules?.some(rule=>rule.event==='interact') ||
+    (!roomId && sceneScripts.some(s=>s.bindings.some(b=>b.target===object.id)&&/\bonInteract\s*\(/.test(s.code)));
 }
 let driving;
 let vehicleSpeed=0;
@@ -3300,6 +3319,7 @@ function interactNearby() {
   if (!mesh) return;
   const object = mesh.userData.object;
   const index=availableSeat(object);
+  scriptHost.event(object.id,'onInteract');
   if(object.dialogue){
     if(roomId)multiplayer?.sendAction({type:'dialogueOpen',id:object.id});
     else showLocalDialogue(object,object.dialogue.start);
@@ -3478,6 +3498,7 @@ function beginDeath(reason='Você morreu.') {
   inventoryUI.close();
   setHealth(0);
   deathTime = 0;
+  scriptHost.event('player','onDeath');
   encounters.playerEvent('death');
   keys.clear();
   $('score').hidden = false;
@@ -3638,6 +3659,7 @@ function walk(dt,dx,dz,feet,solids) {
     jumping=true;
     grounded=false;
     const beforeJump = p.clone();
+    scriptHost.event('player','onJump');
     encounters.playerEvent('jump');
     if (!p.equals(beforeJump) || deathTime!==null) { jumpRequested = false; return false; }
   }
@@ -3866,7 +3888,7 @@ $('save-kit').onsubmit = event=>{
 
 function copyEventRules(original,ids) {
   return original.eventRules?.map(rule=>({...rule,actions:rule.actions.map(action=>
-    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
+    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty','callScript'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
   )}));
 }
 function insertKit(kit) {
@@ -3908,6 +3930,8 @@ function duplicateSelected() {
   if (offset===0) return status('Não há espaço ao lado da seleção para duplicá-la.');
   const copiedGroups = new Map();
   const copiedIds = new Map(selection.map(object=>[object.id,T.MathUtils.generateUUID().toLowerCase()]));
+  sceneScripts=sceneScripts.map(s=>({...s,bindings:[...s.bindings,
+    ...s.bindings.filter(b=>copiedIds.has(b.target)).map(b=>({...b,target:copiedIds.get(b.target)}))]}));
   const copies = selection.map(original=>{
     const x = T.MathUtils.clamp(original.x+offset,positionMin.x,positionMax.x);
     const copy = {...original,id:copiedIds.get(original.id),x};
@@ -3990,6 +4014,7 @@ window.addEventListener('keydown',event=>{
       health && !won && /^[a-z0-9 ]$/.test(key)) {
     fireInputRule(key);
   }
+  if(!event.ctrlKey&&!event.metaKey&&!event.altKey)scriptKeys.add(key);
   if(key==='l' && hasFlashlight() && !event.ctrlKey && !event.altKey && !event.metaKey){
     event.preventDefault();
     if(!event.repeat)toggleFlashlight();
@@ -4020,7 +4045,9 @@ window.addEventListener('keydown',event=>{
   }
   keys.add(key);
 });
-window.addEventListener('keyup',event=>keys.delete(event.key.toLowerCase()));
+const scriptKeys=new Set();
+window.addEventListener('blur',()=>scriptKeys.clear());
+window.addEventListener('keyup',event=>{scriptKeys.delete(event.key.toLowerCase());keys.delete(event.key.toLowerCase())});
 window.addEventListener('blur',()=>{
   keys.clear();
   releaseMouseLock();
@@ -4847,6 +4874,74 @@ function renderVectorGame(now,previewPosition,view) {
 }
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
+const scriptHost=setupScripts({
+  read:()=>sceneScripts,
+  save:scripts=>editScene(()=>{sceneScripts=scripts}),
+  selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
+  targets:()=>[{id:'player',name:'Jogador'},...objects.map(o=>({id:o.id,name:pieceName(o)+' · X '+o.x+' / Z '+o.z})),
+    ...(vectorLayout?.elements??[]).filter(o=>o.layer==='world').map(o=>({id:o.id,name:'2D · '+o.name}))],
+  signal:name=>encounters.playerEvent('scriptSignal',name),
+  effect(kind,value){
+    if(!playing||roomId)return;
+    if(kind==='message'&&typeof value==='string')presentEventEffect({action:'showMessage',text:value.slice(0,160)});
+    if(kind==='sound'&&['chime','alert','pickup'].includes(value))presentEventEffect({action:'playSound',sound:value});
+    if(kind==='score'&&Number.isSafeInteger(value)&&Math.abs(value)<=10000)presentEventEffect({action:'addScore',amount:value});
+    if(kind==='scene'&&typeof value==='string'){
+      const scene=[...projectScenes].find(([id,entry])=>id===value||entry.name===value)?.[0];
+      if(scene)presentEventEffect({action:'changeScene',scene});
+    }
+  },
+  apply(target,property,value){
+    if(!playing||roomId)return;
+    if(target==='player'){
+      if(['x','y','z'].includes(property)&&Number.isFinite(value)&&Math.abs(value)<=100){
+        avatar.position[property]=value;updateAvatarBox();
+      }
+      return;
+    }
+    if(typeof target!=='string'||typeof property!=='string')return;
+    if(['light.enabled','particles.enabled'].includes(property)&&typeof value==='boolean'){
+      presentEventEffect({action:property.split('.')[0]+(value?'On':'Off'),target});return;
+    }
+    if(!meshes.has(target))property='2d.'+property;
+    const field=objectProperty(property);
+    if(field?.type==='number'&&!validPropertyValue(field,value)){
+      return field.label+': valor inválido ('+value+'). Use '+(field.integer?'um inteiro ':'')+'entre '+field.min+' e '+field.max+'.';
+    }
+    changeRuntimeProperty({target,property,value});
+  }
+});
+const scriptMouseButtons=['mouse0','mouse1','mouse2'];
+canvas.addEventListener('pointerdown',event=>{
+  if(playing&&scriptMouseButtons[event.button])scriptKeys.add(scriptMouseButtons[event.button]);
+});
+window.addEventListener('pointerup',event=>scriptKeys.delete(scriptMouseButtons[event.button]));
+window.addEventListener('pointercancel',()=>scriptKeys.clear());
+function scriptInputKeys(){
+  const input=new Set(scriptKeys);
+  for(const [button,held] of Object.entries(gamepadFrame?.held??{})){
+    if(held)input.add('pad.'+button.toLowerCase());
+  }
+  return input;
+}
+function scriptObjects(){
+  const rows=[{id:'player',name:'Jogador',enabled:true,health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
+  for(const obj of sceneEventObjects()){
+    const mesh=eventMesh(obj);
+    const data=obj.vectorId?vectorLayout.elements.find(item=>item.id===obj.id):obj;
+    if(!data)continue;
+    const {id,x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h}=data;
+    const components={};
+    for(const [key,settings] of Object.entries(obj.components??{})){
+      if(!settings||Array.isArray(settings))continue;
+      components[key]=Object.fromEntries(Object.entries(settings).filter(([,v])=>['number','string','boolean'].includes(typeof v)));
+      if(key==='light'||key==='particles')components[key].enabled=!disabledEffects[key].has(id);
+    }
+    rows.push({id,components,name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
+      trigger:obj.behavior==='trigger',enabled:!disabledObjectIds.has(id),touch:obj.behavior==='trigger'?insideTrigger(mesh,avatar.position):!!mesh?.userData.bounds&&touchesPlayer(obj,mesh)});
+  }
+  return rows;
+}
 renderer.setAnimationLoop(now=>{
   const elapsed = lastFrame===undefined ? 0 : (now-lastFrame)/1000;
   const dt = Math.min(elapsed,.035);
@@ -4854,7 +4949,7 @@ renderer.setAnimationLoop(now=>{
   if (multiplayer) {updateRemoteChasers(dt);updateRoomVehicles(dt);}
   const activeDialog = document.querySelector('dialog[open]');
   updateGamepad(dt,activeDialog);
-  if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
+  if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {simulate(dt,elapsed);scriptHost.tick(elapsed,scriptObjects,scriptInputKeys)}
   commitSceneChange();
   multiplayer?.update(now,dt);
   if (previewingScene) {
@@ -5156,6 +5251,7 @@ async function initialize() {
     $('play').disabled=false;
     if (!shared && !viewingDraft) {
       $('show-editor-3d').disabled=false;
+      $('open-scripts').disabled=Boolean(shared||viewingDraft);
       $('show-scene-preview').disabled=false;
       $('open-vector-editor').disabled=false;
       updatePublicationLabel();

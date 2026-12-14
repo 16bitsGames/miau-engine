@@ -13,7 +13,7 @@
 <header><a href="/">Abrir Mundo Lab</a><h1>Manual do Mundo Lab</h1><p>Crie, teste e publique jogos 3D no navegador. Use este guia para montar uma primeira cena e consultar as ferramentas do editor.</p></header>
 <nav aria-label="Sumário"><strong>Sumário</strong><ol>
 <li><a href="#inicio">Primeiros passos</a></li><li><a href="#editor">Editor 3D</a></li><li><a href="#pecas">Peças e componentes</a></li><li><a href="#eventos">Eventos sem scripts</a></li><li><a href="#receitas">Receitas de jogo</a></li><li><a href="#catalogo">Modelos, sons, IA e conjuntos</a></li><li><a href="#visual">Iluminação e personagem</a></li><li><a href="#teste">Testar e jogar</a></li><li><a href="#publicar">Salvar, colaborar e publicar</a></li><li><a href="#salas">Multiplayer e moderação</a></li><li><a href="#servidor">Instalação e hospedagem</a></li><li><a href="#veiculos-terreno">Veículos, corridas e terreno</a></li>
-</ol></nav>
+<li><a href="#scripts">Scripts JavaScript</a></li></ol></nav>
 <section id="inicio"><h2>1. Primeiros passos</h2>
 <ol><li>Na tela inicial, abra <strong>Projetos → Novo projeto</strong> para começar do zero. Dê um nome no topo. Para criar outra cena no mesmo projeto, use <strong>Cenas → Adicionar cena</strong>.</li><li>No <strong>Catálogo</strong>, arraste para a cena <strong>Ponto inicial</strong>, um piso e uma <strong>Bandeira</strong>. Posicione a bandeira alguns passos à frente.</li><li>Clique em <strong>Testar jogo</strong>, ande até a bandeira e confira a vitória. Use <strong>Voltar ao editor</strong> e <strong>Salvar</strong>.</li></ol>
 <aside>Abra a <a href="/?exemplo=estacao">Estação 17 no editor</a> para estudar um exemplo completo. A cópia abre com 103 peças, oito salas e seis objetivos. Em <strong>Testar jogo</strong>, procure o cartão na primeira sala à esquerda e use <kbd>E</kbd> perto dele. A sequência demonstra uma porta com chave, um perseguidor sorteado, um fusível, iluminação acionada por evento e evacuação.</aside>
@@ -151,6 +151,29 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Abra <strong>Terreno</strong> na barra do editor. Escolha um pincel para elevar, rebaixar ou suavizar e arraste sobre a cena. Raio e força determinam o efeito do pincel. Use <kbd>Alt</kbd> + arrastar para orbitar, <strong>Cor</strong> para trocar a cor da superfície e <strong>Nivelar</strong> para voltar ao plano. As alterações entram no histórico do editor e são salvas junto com a cena. A área editável mede 64 × 64 unidades. Escolha <strong>Pintar</strong>, selecione uma <strong>Cor do pincel</strong> e arraste sobre o terreno. Use <strong>Apagar pintura</strong> para voltar à cor base nas áreas que você passar o pincel. Para fazer um rio, escave o leito com Rebaixar e ajuste as peças Superfície de água para cobrir o canal. Ative <strong>Água</strong> em <strong>Componentes do objeto</strong> na peça que cobre o rio. Defina a profundidade abaixo da superfície, a velocidade de nado, a direção e a força da correnteza. A direção é relativa à rotação da peça e a seta mostra o fluxo no editor. Com força zero, a água fica parada. O jogador começa a nadar automaticamente quando entra em água funda e pode voltar a caminhar pela margem. Use <kbd>WASD</kbd> ou as setas para nadar. Monte uma ponte acima da superfície com pisos sólidos para oferecer outra travessia.</p>
 <p>Experimente as cenas <a href="/?exemplo=corrida">Circuito da Serra</a>, <a href="/?exemplo=cidade">Distrito 08</a> e <a href="/?exemplo=vale">Vale das Duas Margens</a>.</p>
 </section>
+<section id="scripts"><h2>Scripts JavaScript</h2>
+<p>Selecione um caixote, clique em <strong>Scripts</strong> junto a Preview e confira o campo Objeto. Cada novo script recebe um nome livre, como Script1.js, e dois métodos vazios. Para testar, escreva <code>console.log("Iniciou");</code> dentro de <code>start()</code>, clique em <strong>Aplicar scripts</strong> e depois em <strong>Testar jogo</strong>. Confira a mensagem no Console na parte inferior.</p>
+<p>Para usar o mesmo código em outra peça, escolha o script na lista, mude Objeto e marque <strong>Usar neste objeto</strong>. Cada vínculo guarda seus valores. Desmarcar remove o vínculo atual. Excluir script remove todos os vínculos dele na cena. Use Verificar depois de editar o código e Ctrl+S para aplicar à cena. Salve o projeto para manter as alterações.</p>
+<h3>Exemplo de interruptor</h3>
+<p>Renomeie uma peça com luz para “Luminária”. Adicione este script a outra peça e aproxime-se dela no jogo. Pressione E para alternar a luz.</p>
+<pre><code>export default class Interruptor extends Component {
+  onInteract(player) {
+    const luz = Scene.find("Luminária")?.getComponent("Light");
+    if (!luz) return console.warn("Confira o nome e o componente");
+    luz.enabled = !luz.enabled;
+    Events.emit("interruptor");
+  }
+}</code></pre>
+<h3>Eventos e comandos</h3>
+<ul>
+<li>Em Eventos da cena, escolha <strong>Ao receber sinal de script</strong> e digite interruptor. Para o sentido inverso, use <strong>Executar função de script</strong>, escolha o objeto e informe o nome do método sem parênteses. A chamada vale para todos os scripts vinculados que tenham esse método.</li>
+<li>Use uma classe por arquivo. Declare números, textos e valores lógicos com <code>static properties = { velocidade: 2 };</code> e leia com <code>this.velocidade</code>.</li>
+<li>Inicialização: <code>awake()</code>, <code>onEnable()</code>, <code>start()</code>. A cada atualização: <code>fixedUpdate(dt)</code> em passos de 0,02 s, <code>update(dt)</code> e <code>lateUpdate(dt)</code>. Use <code>Time.time</code> e <code>Time.deltaTime</code> em segundos. Ao desabilitar o objeto, o script recebe <code>onDisable()</code>.</li>
+<li>Contato com o jogador: <code>onCollisionEnter(player)</code>, <code>onCollisionExit(player)</code>, <code>onTriggerEnter(player)</code> e <code>onTriggerExit(player)</code>. No jogador: <code>onJump()</code>, <code>onDamage(valor)</code> e <code>onDeath()</code>.</li>
+<li>Use <code>this.transform.position.x</code>, <code>this.transform.translate(0,1,0)</code> ou <code>this.transform.rotate(0,45,0)</code> em graus. Nos desenhos 2D do cenário, use X e Y em pixels e <code>this.gameObject.set("fill","#ff6600")</code>. As alterações do teste são temporárias.</li>
+<li><code>Input.getKey("w")</code>, <code>Input.getKeyDown("q")</code> e <code>Input.getKeyUp("q")</code> leem o teclado. Para o botão esquerdo do mouse use <code>mouse0</code>. No controle, use <code>pad.jump</code> ou <code>pad.interact</code>. Use <code>UI.message("Olá")</code>, <code>UI.addScore(5)</code>, <code>Audio.play("chime")</code> e <code>Scene.load("Fase 2")</code>.</li>
+<li>Use <code>console.log()</code>, <code>console.warn()</code> e <code>console.error()</code>. O console guarda as últimas 200 mensagens. Scripts executam em partida individual, sem acesso direto ao navegador, rede ou arquivos. Se um loop exceder o limite de execução, corrija o código e teste novamente.</li>
+</ul></section>
 <footer><a href="#top">Voltar ao topo</a> · <a href="/">Abrir o editor</a></footer>
 </main></body>
 </html>

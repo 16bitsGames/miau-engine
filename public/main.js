@@ -39,7 +39,7 @@ import { weapons,weaponById,refreshWeapon,spendShot,normalizeWeaponScene,weaponE
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
-import { defaults as defaultAppearance, readAppearance, saveAppearance, normalizeAppearance, makeAvatar, poseAvatar, locomotionPose, actionPose, characterAnimationPose, setAvatarWeapon, disposeAvatar, standingHalfHeight, crouchingHalfHeight, deathDuration } from './avatar.js';
+import { defaults as defaultAppearance, readAppearance, saveAppearance, normalizeAppearance, makeAvatar, poseAvatar, tiltAvatarHead, locomotionPose, actionPose, characterAnimationPose, setAvatarWeapon, disposeAvatar, standingHalfHeight, crouchingHalfHeight, deathDuration } from './avatar.js';
 
 import { setupDialogueEditor,setupDialoguePlayer } from './dialogue-ui.js';
 import { dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed } from './dialogue.js';
@@ -3349,6 +3349,11 @@ function followAvatar(dt) {
   }
   playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*7));
   playCameraAim.copy(avatar.position);
+  const pitchForHead = isFirstPerson() && deathTime===null ? firstPersonPitch : 0;
+  if ((playerPose.headPitch ?? 0)!==pitchForHead) {
+    playerPose = {...playerPose,headPitch:pitchForHead};
+    tiltAvatarHead(avatarModel,pitchForHead);
+  }
   if (isFirstPerson()) {
     const fall = deathTime===null ? 0 : T.MathUtils.smoothstep(deathTime,0,deathDuration);
     const pitch = firstPersonPitch+.16*fall;
@@ -3358,6 +3363,7 @@ function followAvatar(dt) {
     playCameraOffset.set(
       -horizontal*Math.sin(playCameraYaw),-Math.sin(pitch),-horizontal*Math.cos(playCameraYaw)
     );
+    if (!driving && !roomCar) avatar.rotation.y = playCameraYaw+Math.PI;
     camera.lookAt(playCameraAim.add(playCameraOffset));
     return;
   }
@@ -3428,7 +3434,7 @@ function swim(dt,dx,dz,water,solids) {
   if(!isPlatformCamera())movePlayerOnAxis(p,'z',dz*speed+water.current.z*dt,feet,solids);
   p.y=Math.max(water.level+.12,terrainHeight(terrain,p.x,p.z)+halfHeight);
   const paddling=Boolean(dx || dz);
-  if(paddling && (p.x!==x || p.z!==z))avatar.rotation.y=Math.atan2(dx,dz);
+  if(!isFirstPerson() && paddling && (p.x!==x || p.z!==z))avatar.rotation.y=Math.atan2(dx,dz);
   swimPhase=(swimPhase+dt*(paddling?6.5:1.6))%(2*Math.PI);
   swimming=true;
   const hud=$('swim-hud');
@@ -3488,7 +3494,7 @@ function walk(dt,dx,dz,feet,solids) {
   p.y=nextFeet+halfHeight;
   const movedX = p.x-previousX, movedZ = p.z-previousZ;
   const distance = Math.hypot(movedX,movedZ);
-  if (distance>0) avatar.rotation.y = Math.atan2(movedX,movedZ);
+  if (!isFirstPerson() && distance>0) avatar.rotation.y = Math.atan2(movedX,movedZ);
   if (grounded) {
     jumping=false;
     jumpsUsed=0;
@@ -4094,7 +4100,7 @@ async function saveGeneratedItem(update){
 $('save-item').onclick=()=>saveGeneratedItem(Boolean(editingCatalogItem?.canArchive));
 $('save-copy-item').onclick=()=>saveGeneratedItem(false);
 function setPlayerPose(pose={}) {
-  playerPose = {...idlePose,...pose};
+  playerPose = {...idlePose,...pose,headPitch:isFirstPerson() && deathTime===null ? firstPersonPitch : 0};
   setAvatarWeapon(avatarModel,playerProgress.weapon);
   const now = performance.now();
   const punch = !pose.death && actionPose('punch',(now-playerPunchTime)/1000);

@@ -31,7 +31,7 @@ const playerState = z.object({
   pose:z.object({
     stride:z.number().min(-1).max(1),crouch:z.number().min(0).max(1),airborne:z.boolean(),
     rise:z.number().min(-1).max(1),death:z.number().min(0).max(1),movement:z.enum(movementEvents).optional(),jumpCount:z.number().int().min(0).max(8).optional(),
-    seatPose:z.enum(['driver','passenger']).optional(),
+    seatPose:z.enum(['driver','passenger']).optional(),headPitch:z.number().min(-1.35).max(1.35).optional(),
     swim:z.boolean().optional(),swimPhase:z.number().min(0).max(2*Math.PI).optional(),
     halfHeight:z.number().min(.42).max(.62),lift:z.number().min(0).max(.075),lean:z.number().min(0).max(.25)
   }),
@@ -667,7 +667,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         runMovementEvents(undefined,peer.movementState,0);
         peer.epoch++;
         if(peer.state)peer.state={...peer.state,position,yaw:Math.PI,pose:{...peer.state.pose,halfHeight:.62,
-          crouch:0,airborne:false,rise:0,death:0,swim:false,seatPose:undefined,movement:undefined,jumpCount:0}};
+          crouch:0,airborne:false,rise:0,death:0,swim:false,seatPose:undefined,movement:undefined,jumpCount:0,headPitch:0}};
         room.vehicles.register(peer);
         room.peers.set(socket,peer);
         room.dirty=true;

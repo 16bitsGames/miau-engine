@@ -63,8 +63,9 @@ export function makeAvatar(appearance) {
     return [key,material];
   }));
   const add = (parent,key,geometry,...placement)=>segment(parent,geometry,materials[key],...placement);
-  const torso = new T.Group(), head = new T.Group();
-  avatar.add(torso,head);
+  const torso = new T.Group(), head = new T.Group(), neck = new T.Group();
+  avatar.add(torso,neck);
+  neck.add(head);
   const anchors = {head:[],back:[],arms:[],legs:[]};
   const anchor = (slot,parent)=>{
     const group = new T.Group();
@@ -151,7 +152,10 @@ export function makeAvatar(appearance) {
   torso.scale.setScalar(appearance.torso);
   torso.position.y = .135*(appearance.torso-1);
   head.scale.setScalar(appearance.head);
-  head.position.y = .26*(1-appearance.head)+.405*(appearance.torso-1);
+  const neckHeight = .26;
+  neck.position.y = neckHeight+.405*(appearance.torso-1);
+  head.position.y = -neckHeight*appearance.head;
+  avatar.userData.neck = neck;
   avatar.userData.heightScale = appearance.height;
   avatar.userData.footOffset = .135+.48*appearance.legs;
   avatar.userData.accessoryAnchors = anchors;
@@ -237,8 +241,12 @@ export function characterAnimationPose(kind,time) {
   return actionPose(kind,time);
 }
 
+export function tiltAvatarHead(avatar,pitch) {
+  avatar.userData.neck.rotation.x = pitch;
+}
+
 export function poseAvatar(avatar,{
-  stride=0,crouch=0,airborne=false,rise=0,death=0,halfHeight=standingHalfHeight,lift=0,lean=0,swim=false,swimPhase=0,seatPose,action
+  stride=0,crouch=0,airborne=false,rise=0,death=0,halfHeight=standingHalfHeight,lift=0,lean=0,swim=false,swimPhase=0,seatPose,action,headPitch=0
 }={}) {
   const fall = T.MathUtils.smoothstep(death,0,.64);
   const shrink = 1-.45*T.MathUtils.smoothstep(death,.62,1);
@@ -247,6 +255,7 @@ export function poseAvatar(avatar,{
   avatar.rotation.x = swim ? 1.19+.055*Math.cos(swimPhase*2) : lean+(action?.tilt ?? 0);
   avatar.rotation.y = action?.turn ?? 0;
   avatar.rotation.z = tumble;
+  tiltAvatarHead(avatar,headPitch);
   const scaleY = shrink*visualHeight/standingHalfHeight*avatar.userData.heightScale;
   avatar.scale.set(shrink,scaleY,shrink);
   avatar.position.set(-.22*fall,lift+avatar.userData.footOffset*scaleY*Math.cos(tumble)-halfHeight,0);

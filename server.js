@@ -237,7 +237,7 @@ const sceneSchema = z.object({
     maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform']),
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),
       angle:z.number().min(10).max(140),startsOn:z.boolean()}).optional(),
-    punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
+    friendlyFire:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
   playerRules:z.array(eventRule.extend({event:z.enum(['jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
 })
   .refine(({objects})=>objects.filter(object=>object.components?.light).length<=12,'Use até 12 luzes locais por cena.')

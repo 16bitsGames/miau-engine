@@ -98,6 +98,20 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
     return targets;
   }
+  const playerTarget = Symbol('playerTarget');
+  function attackTargets(room,attacker,includeDecor=false) {
+    const targets = roomShotTargets(room,includeDecor);
+    if (!room.playerSettings.friendlyFire) return targets;
+    for (const other of room.peers.values()) {
+      if (other===attacker || !other.state || !other.canAct()) continue;
+      const {position,pose} = other.state;
+      const box = new T.Box3().setFromCenterAndSize(new T.Vector3(...position),new T.Vector3(.57,2*pose.halfHeight,.57));
+      // Only the shared hit tests use this proxy. Health belongs to the player.
+      targets.push({object:{[playerTarget]:other,components:{health:true}},reacts:true,boxes:[box]});
+    }
+    return targets;
+  }
+
   function startRoomPunch(room,peer,action) {
     const id = action.target;
     const now = performance.now();
@@ -129,6 +143,10 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
   function applyRoomWeaponHits(room,peer,hits,weaponId) {
     for (const hit of hits) {
+      if (hit[playerTarget]) {
+        room.applyDamage(hit[playerTarget],weaponById(weaponId).damage,true);
+        continue;
+      }
       const damage = damageObject(room.objectHealth,hit,weaponId);
       showRoomObjectDamage(room,peer,hit,damage,true);
     }
@@ -272,8 +290,12 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       const timer = setTimeout(()=>{
         if (peer.respawns!==respawns || !peer.canAct() || peer.progress.weapon || ![...room.peers.values()].includes(peer)) return;
         const origin = new T.Vector3(...peer.state.position).add(new T.Vector3(0,.3,0));
-        const target = playerPunchTarget(origin,direction,room.playerSettings.punchRange,roomShotTargets(room));
+        const target = playerPunchTarget(origin,direction,room.playerSettings.punchRange,attackTargets(room,peer));
         if (!target) return;
+        if (target[playerTarget]) {
+          room.applyDamage(target[playerTarget],room.playerSettings.punchDamage,true);
+          return;
+        }
         const damage = damageObjectByAmount(room.objectHealth,target,room.playerSettings.punchDamage);
         showRoomObjectDamage(room,peer,target,damage,false);
         room.dirty = true;
@@ -291,7 +313,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       direction.normalize();
       const origin = new T.Vector3(...peer.state.position);
       origin.y += .3;
-      const {hits,ends,impact} = resolveWeaponShot(origin,direction,roomShotTargets(room,Boolean(weapon.blastRadius)),weapon);
+      const {hits,ends,impact} = resolveWeaponShot(origin,direction,attackTargets(room,peer,Boolean(weapon.blastRadius)),weapon);
       const weaponId = peer.progress.weapon;
       for (const viewer of room.peers.values()) viewer.effect({action:viewer===peer?'weaponFired':'weaponTrace',
         weapon:weaponId,origin:origin.toArray(),ends});
@@ -300,7 +322,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         const timer = setTimeout(()=>{
           if (!room.peers.size || peer.respawns!==respawns || ![...room.peers.values()].includes(peer)) return;
           for (const viewer of room.peers.values()) viewer.effect({action:'weaponBlast',position:impact.toArray(),radius:weapon.blastRadius});
-          applyRoomWeaponHits(room,peer,blastTargets(impact,direction,roomShotTargets(room),weapon.blastRadius,hits),weaponId);
+          applyRoomWeaponHits(room,peer,blastTargets(impact,direction,attackTargets(room,peer),weapon.blastRadius,hits),weaponId);
           room.dirty = true;
         },shotTravelSeconds(origin.distanceTo(impact),weapon)*1000);
         timer.unref();

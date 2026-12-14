@@ -157,7 +157,6 @@ fist.visible = false;
 camera.add(fist);
 scene.add(camera);
 const defaultLighting = {sky:'#313c58',ambient:2.5,sun:2.2,sunColor:'#fff0cc',fog:true,visibility:110};
-const defaultFlashlight = {color:'#f6f0d9',intensity:95,range:18,angle:44,startsOn:false};
 const flashlightDirection=new T.Vector3(),lightDirection=new T.Vector3();
 let flashlight,flashlightOn=false,wearableFlashlightOn;
 let accessoryLightOverrides=new Map();
@@ -1518,13 +1517,6 @@ function syncPlayerCameraFields(){
   $('player-perspective-field').hidden=playerCameraType.value==='platform';
 }
 playerCameraType.onchange=syncPlayerCameraFields;
-const flashlightEquipped=$('player-flashlight');
-function syncFlashlightFields(){
-  const panel=$('player-flashlight-settings');
-  panel.hidden=!flashlightEquipped.checked;
-  for(const input of panel.querySelectorAll('input'))input.disabled=panel.hidden;
-}
-flashlightEquipped.onchange=syncFlashlightFields;
 function openPlayerSettings() {
   $('player-weapon').replaceChildren(new Option('Nenhuma',''),...weaponEntries(playerSettings.weapon).map(([id,weapon])=>new Option(weapon.name,id)));
   $('player-weapon').value = playerSettings.weapon ?? '';
@@ -1533,16 +1525,12 @@ function openPlayerSettings() {
   $('player-jump-height').value = playerSettings.jumpHeight;
   $('player-jump-duration').value = playerSettings.jumpDuration;
   $('player-max-jumps').value = playerSettings.maxJumps;
+  $('player-friendly-fire').checked=Boolean(playerSettings.friendlyFire);
   $('player-restart-on-death').checked=Boolean(playerSettings.restartOnDeath);
   const platform=playerSettings.camera==='platform';
   playerCameraType.value=platform ? 'platform' : 'third';
   playerPerspective.value=platform ? 'both' : playerSettings.camera;
   syncPlayerCameraFields();
-  flashlightEquipped.checked=Boolean(playerSettings.flashlight);
-  const light=playerSettings.flashlight ?? defaultFlashlight;
-  $('flashlight-starts-on').checked=light.startsOn;
-  for(const field of ['color','intensity','range','angle'])$('flashlight-'+field).value=light[field];
-  syncFlashlightFields();
   $('player-punch-damage').value = playerSettings.punchDamage;
   $('player-punch-range').value = playerSettings.punchRange;
   playerDialog.showModal();
@@ -1556,15 +1544,10 @@ $('player-settings-form').onsubmit = event=>{
       speed:componentNumber($('player-speed'),defaultPlayerSettings.speed),
       jumpHeight:componentNumber($('player-jump-height'),defaultPlayerSettings.jumpHeight),
       jumpDuration:componentNumber($('player-jump-duration'),defaultPlayerSettings.jumpDuration),
+      friendlyFire:$('player-friendly-fire').checked,
       restartOnDeath:$('player-restart-on-death').checked,
       maxJumps:Math.round(componentNumber($('player-max-jumps'),defaultPlayerSettings.maxJumps)),
-      ...(flashlightEquipped.checked ? {flashlight:{
-        startsOn:$('flashlight-starts-on').checked,color:$('flashlight-color').value,
-        intensity:componentNumber($('flashlight-intensity'),defaultFlashlight.intensity),
-        range:componentNumber($('flashlight-range'),defaultFlashlight.range),
-        angle:componentNumber($('flashlight-angle'),defaultFlashlight.angle)
-      }} : {}),
-      camera:playerCameraType.value==='platform' ? 'platform' : playerPerspective.value,
+      ...(playerSettings.flashlight ? {flashlight:playerSettings.flashlight} : {}),
       punchDamage:Math.round(componentNumber($('player-punch-damage'),defaultPlayerSettings.punchDamage)),
       punchRange:componentNumber($('player-punch-range'),defaultPlayerSettings.punchRange)};
   });

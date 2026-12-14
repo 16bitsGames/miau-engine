@@ -520,17 +520,10 @@
 <label>Altura do pulo (unidades)<input id="player-jump-height" type="number" min="0.2" max="8" step="0.1" required></label>
 <label>Duração do pulo (s)<input id="player-jump-duration" type="number" min="0.25" max="2.5" step="0.01" required></label>
 <label>Pulos antes de tocar o chão<input id="player-max-jumps" type="number" min="1" max="8" step="1" required></label>
+<label class="feature-check"><input id="player-friendly-fire" type="checkbox"> Friend Fire · Permitir dano entre jogadores</label>
 <label class="feature-check"><input id="player-restart-on-death" type="checkbox"> Reiniciar a partida ao morrer</label>
 <label>Tipo de câmera<select id="player-camera"><option value="third">Terceira pessoa</option><option value="platform">Plataforma</option></select></label>
 <label id="player-perspective-field">Visão disponível<select id="player-perspective"><option value="both">Terceira e primeira pessoa (rodinha)</option><option value="third">Somente terceira pessoa</option><option value="first">Somente primeira pessoa</option></select></label>
-<label class="feature-check"><input id="player-flashlight" type="checkbox"> Equipar lanterna</label>
-<div id="player-flashlight-settings" class="flashlight-fields" hidden>
-  <label class="feature-check"><input id="flashlight-starts-on" type="checkbox"> Começar ligada</label>
-  <label>Cor do feixe<input id="flashlight-color" type="color"></label>
-  <label>Intensidade<input id="flashlight-intensity" type="number" min="0.1" max="120" step="0.1" required></label>
-  <label>Alcance<input id="flashlight-range" type="number" min="1" max="30" step="0.1" required></label>
-  <label>Abertura do feixe (°)<input id="flashlight-angle" type="number" min="10" max="140" step="1" required></label>
-</div>
 <label>Dano do soco do jogador<input id="player-punch-damage" type="number" min="1" max="1000" required></label>
 <label>Alcance do soco do jogador<input id="player-punch-range" type="number" min=".1" max="10" step="any" required></label>
 <button type="submit">Aplicar propriedades</button>

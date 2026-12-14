@@ -202,6 +202,7 @@ const groupPivot = new T.Object3D();
 scene.add(groupPivot);
 const html5Game = document.documentElement.hasAttribute('data-html5-game');
 const pageQuery = new URLSearchParams(html5Game ? '' : location.search);
+let revealGame=false;
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 let roomId = pageQuery.get('sala');
 let multiplayer, multiplayerWorld, roomActors = [];
@@ -5018,6 +5019,10 @@ renderer.setAnimationLoop(now=>{
   renderer.render(scene,view);
   for (const visual of previewHidden) visual.visible = true;
   renderVectorGame(now,previewingScene ? previewSpawn : null,view);
+  if(revealGame && playing){
+    revealGame=false;
+    delete document.documentElement.dataset.gameLoading;
+  }
   if (avatarDialog.open && avatarStage) {
     if (avatarPreviewDirty) {
       if (previewAvatar) disposeAvatar(previewAvatar);
@@ -5136,9 +5141,11 @@ async function initialize() {
       document.title = world.title;
       loadProjectScenes(world);
       enterPlay();
+      revealGame=true;
       return;
     }
     const projectLink = pageQuery.get('projeto');
+    if(!shared && !projectLink && (pageQuery.has('jogo') || pageQuery.has('projeto')))throw Error('Link inválido.');
     if (projectLink && !shared) {
       const {id} = await api('publications/'+encodeURIComponent(projectLink));
       const address = new URL(location.href);
@@ -5202,6 +5209,7 @@ async function initialize() {
           fetch('/api/worlds/'+encodeURIComponent(shared)+'/play',{method:'POST',keepalive:true}).catch(()=>{});
           $('open-room').hidden=false;
           joinRoom();
+          revealGame=true;
         }
       } else {
         frameObjects();
@@ -5276,7 +5284,8 @@ async function initialize() {
       ? 'Desenhe o cenário e configure as propriedades dos objetos 2D.'
       : 'Arraste uma peça do catálogo para a cena.');
   } catch(error) {
-    if (shared) document.body.classList.add('published-load-error');
+    if(document.documentElement.dataset.gameLoading)window.dispatchEvent(new Event('game-load-error'));
+    else if (shared) document.body.classList.add('published-load-error');
     status(error.message);
   }
 }

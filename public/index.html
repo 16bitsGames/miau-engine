@@ -2,10 +2,43 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+{
+  const query=new URLSearchParams(location.search);
+  if(query.has('projeto') || query.has('jogo') || document.documentElement.hasAttribute('data-html5-game')){
+    document.documentElement.dataset.gameLoading='pending';
+  }
+}
+</script>
+<style>
+html[data-game-loading]{background:#191b20}
+html[data-game-loading] body>:not(#game-loading){visibility:hidden!important;pointer-events:none!important}
+#game-loading{display:none}
+html[data-game-loading] #game-loading{display:flex;position:fixed;inset:0;z-index:2147483647;background:#191b20;color:#f3f6fa;align-items:center;justify-content:center;flex-direction:column;gap:16px;font:500 16px system-ui}
+html[data-game-loading="pending"] #game-loading::before{content:"";width:32px;height:32px;border:3px solid #3d4652;border-top-color:#8acaff;border-radius:50%;animation:loading-game 1s linear infinite}
+#game-loading a{color:#99d2ff}
+html[data-game-loading="pending"] #game-loading a{display:none}
+@keyframes loading-game{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#game-loading::before{animation:none!important}}
+</style>
 <title>Mundo Lab</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/home.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="game-loading" role="status"><span>Carregando...</span><a href="">Tentar novamente</a></div>
+<script>
+if(document.documentElement.dataset.gameLoading){
+  const screen=document.getElementById('game-loading');
+  screen.querySelector('a').href=location.href;
+  function loadFailed(){
+    if(document.documentElement.dataset.gameLoading!=='pending')return;
+    document.documentElement.dataset.gameLoading='error';
+    screen.querySelector('span').textContent='Não foi possível carregar o jogo.';
+  }
+  window.addEventListener('game-load-error',loadFailed);
+  window.addEventListener('error',loadFailed,{once:true});
+}
+</script>
 <header>
   <a class="brand" href="/" aria-label="Mundo Lab, página inicial"><span class="logo" aria-hidden="true">◈</span> Mundo Lab</a>
   <nav id="home-nav" aria-label="Navegação principal" hidden>
@@ -854,6 +887,7 @@ if (home) {
 if (!home && !query.has('jogo') && !query.has('projeto')) document.body.classList.add('editor-theme');
 import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(error=>{
   console.error('Falha ao iniciar o Mundo Lab',error);
+  if(document.documentElement.dataset.gameLoading){window.dispatchEvent(new Event('game-load-error'));return}
   const status = document.getElementById('status');
   status.textContent = 'Não foi possível iniciar o editor 3D. ';
   const retry = document.createElement('a');

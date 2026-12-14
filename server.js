@@ -207,7 +207,7 @@ const placement = z.object({
       amount:z.number().int().min(1).max(100),consume:z.boolean()
     }).optional()
   }).optional(),
-  id:z.uuid(),assetId:z.string().max(64),behavior,name:z.string().trim().min(1).max(60).optional(),groupId:z.uuid().optional(),groupName:z.string().trim().min(1).max(60).optional(),
+  id:z.uuid(),assetId:z.string().max(64),behavior,color:partColor.optional(),name:z.string().trim().min(1).max(60).optional(),groupId:z.uuid().optional(),groupName:z.string().trim().min(1).max(60).optional(),
   x:z.number().min(-80).max(80),y:z.number().min(-8).max(40),z:z.number().min(-80).max(80),
   rotation:angle,rotationX:angle.default(0),rotationZ:angle.default(0),scale,scaleY:scale.optional(),scaleZ:scale.optional()
 }).transform(({features,components,...object})=>({

@@ -27,6 +27,25 @@ export const geometries = {
   capsule:new T.CapsuleGeometry(.25,.5,4,12).scale(2,1,2),taper:new T.CylinderGeometry(.27,.5,1,12),
   wing_right:rightWing,wing_left:rightWing.clone().rotateY(Math.PI)
 };
+const originalColors = new WeakMap();
+
+export function applyObjectColor(mesh,color,character) {
+  const apply = material=>{
+    if (!material?.color) return;
+    if (!originalColors.has(material)) originalColors.set(material,material.color.clone());
+    if (color) material.color.set(color);
+    else material.color.copy(originalColors.get(material));
+  };
+  if (character) {
+    apply(character.userData.shirtMaterial);
+    return;
+  }
+  mesh.traverse(node=>{
+    if (!node.isMesh) return;
+    for (const material of Array.isArray(node.material) ? node.material : [node.material]) apply(material);
+  });
+}
+
 export function makeItem(parts) {
   const group = new T.Group();
   for (const p of parts) {

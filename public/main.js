@@ -6,7 +6,7 @@ import { setupVectorEditor } from './vector-editor.js';
 import { setupVectorStage } from './vector-stage.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
-import { geometries, makeItem } from './item-mesh.js';
+import { applyObjectColor,geometries, makeItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
 import {createParticles,defaultParticles,particlePresets} from './particles.js';
 import { modelCollisionBoxes } from './model-collision.js';
@@ -140,6 +140,7 @@ function disposeItem(group) {
   removeObjectLight(group);
   if (group.userData.characterModel) disposeAvatar(group.userData.characterModel);
   group.removeFromParent();
+  group.userData.instanceMaterial?.dispose();
   if (!group.userData.loadedModel) for (const child of group.children) child.material.dispose();
 }
 const {scene,camera,renderer,ambient,sun} = setup($('viewport'));
@@ -486,6 +487,7 @@ function applyCatalogItem(item){
     mesh.clear();
     delete mesh.userData.colliders;
     mesh.add(...makeItem(item.parts).children.slice());
+    if (object.color) applyObjectColor(mesh,object.color);
     syncMesh(object);
   }
   return true;
@@ -712,6 +714,7 @@ function add(assetId, x, z, y=0, data) {
     material.opacity = .24;
     material.depthWrite = false;
   }
+  if (object.color) applyObjectColor(mesh,object.color,mesh.userData.characterModel);
   mesh.userData.object = object;
   meshes.set(object.id,mesh);
   syncPointLight(object);
@@ -720,8 +723,17 @@ function add(assetId, x, z, y=0, data) {
     if (meshes.get(object.id)!==mesh) return;
     for (const child of mesh.children) child.material.dispose();
     mesh.clear();
-    mesh.add(template.clone(true));
+    const model = template.clone(true);
+    let material;
+    model.traverse(child=>{
+      if (!child.isMesh) return;
+      material ??= child.material.clone();
+      child.material = material;
+    });
+    mesh.add(model);
     mesh.userData.loadedModel = true;
+    mesh.userData.instanceMaterial = material;
+    if (object.color) applyObjectColor(mesh,object.color);
     syncMesh(object);
   }).catch(()=>{ if (meshes.get(object.id)===mesh) status('Falha ao carregar '+item.name+'.'); });
   scene.add(mesh);
@@ -927,6 +939,28 @@ function commonGroup(items){
   return Boolean(id && items.every(object=>object.groupId===id)
     && objects.every(object=>object.groupId!==id || items.includes(object)));
 }
+function showObjectColor(object) {
+  const item = catalog.get(object.assetId);
+  const legacy = object.behavior==='monster-spawn';
+  const character = item.prefab==='character' || legacy;
+  $('object-color-field').hidden = item.prefab==='empty' || object.behavior==='trigger';
+  $('object-color-label').firstChild.textContent = character ? 'Cor da roupa' : 'Cor';
+  $('object-color').value = object.color ?? (legacy ? '#71384d' : character ? item.appearance?.shirt ?? defaultAppearance.shirt : item.color ?? item.parts[0]?.color ?? '#ffffff');
+  $('reset-object-color').disabled = !object.color;
+}
+function changeObjectColor(color) {
+  const object = selection.length===1 ? selection[0] : null;
+  if (!object || $('object-color-field').hidden || object.color===color) return;
+  editScene(()=>{
+    if (color) object.color = color;
+    else delete object.color;
+    const mesh = meshes.get(object.id);
+    applyObjectColor(mesh,color,mesh.userData.characterModel);
+    showObjectColor(object);
+  });
+}
+$('object-color').onchange = event=>changeObjectColor(event.target.value);
+$('reset-object-color').onclick = ()=>changeObjectColor();
 function setSelection(items) {
   finishDrag();
   selection = items;
@@ -956,6 +990,7 @@ function setSelection(items) {
   if (marker) showEncounterSettings(marker);
   if (count===1) {
     $('object-name').value=pieceName(items[0]);
+    showObjectColor(items[0]);
     $('door-behavior').disabled = catalog.get(selection[0].assetId).behavior!=='door';
     for (const field of fields) showField(selection[0],field);
   }
@@ -3186,7 +3221,7 @@ function applyTouchHealing() {
 function activateChaser(object) {
   const legacy = object.behavior==='monster-spawn';
   const view = legacy
-    ? makeCharacterPiece({...defaultAppearance,skin:'#acb885',hair:'none',shirt:'#71384d',pants:'#363448',shoes:'#242235'})
+    ? makeCharacterPiece({...defaultAppearance,skin:'#acb885',hair:'none',shirt:object.color ?? '#71384d',pants:'#363448',shoes:'#242235'})
     : meshes.get(object.id);
   const character = view.userData.characterModel;
   if (legacy) {

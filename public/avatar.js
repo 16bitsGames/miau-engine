@@ -157,6 +157,7 @@ export function makeAvatar(appearance) {
   avatar.userData.accessoryAnchors = anchors;
   avatar.userData.limbs = limbs;
   avatar.userData.materials = Object.values(materials);
+  avatar.userData.shirtMaterial = materials.shirt;
   for (const [slot,accessory] of Object.entries(appearance.customAccessories)) {
     for (const index of mountIndices(slot,accessory.side)) {
       const root = accessoryRoot(slot,index,accessory.side==='both');

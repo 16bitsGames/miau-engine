@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { makeItem } from './item-mesh.js';
+import { applyObjectColor,makeItem } from './item-mesh.js';
 import { terrainGrid, terrainHeight, terrainHalf, terrainSize } from './terrain.js';
 import { disposeAvatar, makeAvatar } from './avatar.js';
 
@@ -25,6 +25,7 @@ export function createWorldPreview(items) {
         if (!item || ['empty','trigger'].includes(item.prefab) || ['trigger','spawn','monster-spawn'].includes(item.behavior)) continue;
         const mesh = item.prefab==='character' ? makeAvatar(item.appearance) : makeItem(item.parts);
         if (item.prefab==='character') avatars.push(mesh);
+        if (object.color) applyObjectColor(mesh,object.color,item.prefab==='character' ? mesh : null);
         mesh.position.set(object.x,object.y,object.z);
         mesh.scale.set(object.scale ?? 1,object.scaleY ?? 1,object.scaleZ ?? 1);
         mesh.rotation.set(...[object.rotationX,object.rotation,object.rotationZ].map(value=>T.MathUtils.degToRad(value ?? 0)));

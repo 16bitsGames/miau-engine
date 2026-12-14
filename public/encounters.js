@@ -89,5 +89,22 @@ export function createEncounters({
     else pendingAlerts.add(id);
   }
 
-  return {update,reset,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
+  function refreshObject(object,property) {
+    const actor=actors.get(object.id);
+    if (!actor) return;
+    if (!property || property.startsWith('components.pursue.')) {
+      actor.speed=chaseSpeed(object);
+      actor.vision=chaseVision(object) ?? (actor.patrol ? defaultVision : undefined);
+    }
+    if (property?.startsWith('components.path.')) {
+      const time=actor.patrol?.time ?? 0;
+      actor.patrol=createPatrol(object);
+      if (actor.patrol) actor.patrol.time=time;
+    }
+    if (!property || ['x','y','z','rotation','rotationX','rotationZ'].includes(property)) {
+      actor.floor=object.y;
+      actor.repath=0;
+    }
+  }
+  return {update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
 }

@@ -1,5 +1,6 @@
 import { characterAnimations } from './character-animations.js';
 import {defaultVision} from './vision.js';
+import {availableObjectProperties,currentPropertyValue,objectProperty} from './object-properties.js';
 import {effectSwitches} from './effect-switches.js';
 import { modelClipKey } from './model-animation.js';
 import { movementEvents } from './zone-events.js';
@@ -36,7 +37,7 @@ const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
 const actionGroups = [
   ['Cenas', [['changeScene','Trocar de cena']]],
-  ['Objetos e portas', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],...doorActions]],
+  ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],...doorActions]],
   ['Variáveis e pontos', [['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
@@ -178,7 +179,7 @@ function renderEventPicker(field,entry,value,change,groups) {
   return picker;
 }
 
-export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objectives,uploadedSounds,isCharacter,modelClips,hasFlashlight,hasObjectLight,sceneTargets}) {
+export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objectives,uploadedSounds,isCharacter,modelClips,hasFlashlight,hasObjectLight,sceneTargets,propertySource}) {
   const dialog = document.getElementById('events-dialog');
   const selector = document.getElementById('event-zone');
   const list = document.getElementById('event-cards');
@@ -205,6 +206,12 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
     const characters = sources().filter(isCharacter);
     const pursuers=sources().filter(object=>object.components?.pursue || object.behavior==='monster-spawn');
     const animatedModels = sources().filter(object=>modelClips(object).length);
+    const propertyTargets = sources().filter(object=>object.behavior!=='player' && propertySource(object));
+    const propertyOptions = object=>availableObjectProperties(propertySource(object),Boolean(object.vectorId));
+    const propertyAction = (object,property)=>({
+      action:'changeProperty',target:object.id,property,
+      value:currentPropertyValue(propertySource(object),objectProperty(property))
+    });
     const stages = objectives();
     const destinations=sceneTargets();
     const targetsByEffect={
@@ -213,6 +220,7 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
     };
     const availableActions = {
       collectObject: Boolean(pickups.length),
+      changeProperty: Boolean(propertyTargets.length),
       animateCharacter: Boolean(characters.length),
       alertPursuer:Boolean(pursuers.length),
       animateModel: Boolean(animatedModels.length),
@@ -348,6 +356,10 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
               const targets=targetsByEffect[effect.component];
               return {action:value,target:(targets.includes(zone) ? zone.id : targets[0]?.id) ?? current.target};
             }
+            if (value==='changeProperty') {
+              const target = propertyTargets.includes(zone) ? zone : propertyTargets[0];
+              return propertyAction(target,target.vectorId ? '2d.x' : 'x');
+            }
             if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
             if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
             if (value==='playSound') return {action:value,sound:'chime'};
@@ -452,6 +464,26 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
           row.append(renderField('Item coletável',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),items));
         } else if (action.action==='healPlayer' || action.action==='damagePlayer') {
           row.append(renderField('Quantidade de vida',action.amount,amount=>patchAction(index,actionIndex,current=>({...current,amount})),{type:'number',min:1,max:100}));
+        } else if (action.action==='changeProperty') {
+          const object = propertyTargets.find(entry=>entry.id===action.target);
+          const targets = propertyTargets.map(entry=>[entry.id,sourceName(entry)+' · X '+entry.x+' / Z '+entry.z]);
+          if (!object) targets.unshift([action.target,'Objeto indisponível']);
+          row.append(renderField('Objeto',action.target,target=>patchAction(index,actionIndex,()=>{
+            const entry=propertyTargets.find(item=>item.id===target);
+            return propertyAction(entry,entry.vectorId ? '2d.x' : 'x');
+          },true),targets));
+          const field = objectProperty(action.property);
+          if (object && field) {
+            const fields = propertyOptions(object).map(([key,entry])=>[key,entry.group+' · '+entry.label]);
+            if (!fields.some(([key])=>key===action.property)) fields.unshift([action.property,field.label]);
+            row.append(renderField('Propriedade',action.property,property=>patchAction(index,actionIndex,()=>propertyAction(object,property),true),fields));
+            const input = field.options ? Object.entries(field.options) : field.type==='boolean' ? [['true','Sim'],['false','Não']]
+              : field.type==='number' ? {type:'number',min:field.min,max:field.max,step:field.integer ? '1' : 'any'}
+              : {type:field.type,maxLength:field.max ?? 7,optional:field.value===''};
+            row.append(renderField('Novo valor',action.value,value=>patchAction(index,actionIndex,current=>({...current,
+              value:field.type==='boolean' ? value==='true' : value ?? ''
+            })),input));
+          }
         } else if (action.action==='teleportPlayer') {
           for (const axis of ['x','y','z']) {
             row.append(renderField('Destino '+axis.toUpperCase(),action[axis],value=>patchAction(index,actionIndex,current=>({...current,[axis]:value})),

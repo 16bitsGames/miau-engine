@@ -9,12 +9,21 @@ export function setupRoomPaths(room,emit) {
     const boxes=[...(source?.bounds ?? []),...(source?.openBounds ?? [])];
     entries.push({object,path:compilePath(object),boxes,original:boxes.map(box=>box.clone())});
   }
-  const byId=new Map(entries.map(entry=>[entry.object.id,entry.path]));
+  const byId=new Map(entries.map(entry=>[entry.object.id,entry]));
   let start,previous=0;
   const displacement=new Vector3();
   return {
     get time(){return entries.length && start!==undefined ? previous : null;},
-    position:id=>byId.has(id)?pathPosition(byId.get(id),previous):null,
+    position:id=>byId.has(id)?pathPosition(byId.get(id).path,previous):null,
+    refresh(object,transform){
+      const entry=byId.get(object.id);
+      if (!entry) return;
+      entry.path=compilePath(object);
+      if (!transform) return;
+      const source=room.sources.get(object.id);
+      entry.boxes=[...(source?.bounds ?? []),...(source?.openBounds ?? [])];
+      entry.original=entry.boxes.map(box=>box.clone());
+    },
     update(clock){
       if(!entries.length || ![...room.peers.values()].some(peer=>peer.state))return;
       start??=clock;

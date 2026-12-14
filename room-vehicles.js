@@ -21,7 +21,7 @@ export function setupRoomVehicles(room,terrain,emit) {
     cars.set(id,{object,seats,drivable,occupants:Array(seats.length).fill(null),x,y:y+(drivable?terrainY(x,z):0),z,yaw:MathUtils.degToRad(rotation),speed:0,
       radius:MathUtils.clamp(Math.min(size.x,size.z)*.48,.35,1.4),height:Math.max(.5,size.y),exitDistance:Math.hypot(size.x,size.z)/2+.55});
   }
-  const route=raceRoute([...room.objects.values()]) ?? [];
+  let route=raceRoute([...room.objects.values()]) ?? [];
   let race=route.length?createRaceSession(route):null;
   let lastClock,pilotCount=0;
   const driver=peer=>peer.car?.owner===peer.id;
@@ -116,6 +116,24 @@ export function setupRoomVehicles(room,terrain,emit) {
   return {
     enter,release,retire,toggleReady,restartRace,
     register:peer=>{peer.pilotNumber=++pilotCount;},
+    refresh(object,property,transform){
+      if (property.startsWith('components.raceGate.')) {
+        route=raceRoute([...room.objects.values()]) ?? [];
+        race=route.length ? createRaceSession(route) : null;
+      }
+      const car=cars.get(object.id);
+      if (!car) return;
+      car.seats=objectSeats(object);
+      if (transform) {
+        if (property==='x' || property==='y' || property==='z') car[property]=object[property]+(property==='y' && car.drivable ? terrainY(car.x,car.z) : 0);
+        if (property==='rotation') car.yaw=MathUtils.degToRad(object.rotation);
+        const bounds=room.sources.get(object.id)?.bounds ?? colliderBounds(object);
+        const size=bounds.reduce((box,part)=>box.union(part),new Box3()).getSize(new Vector3());
+        car.radius=MathUtils.clamp(Math.min(size.x,size.z)*.48,.35,1.4);
+        car.height=Math.max(.5,size.y);
+        car.exitDistance=Math.hypot(size.x,size.z)/2+.55;
+      }
+    },
     snapshot:()=>[...cars].map(([id,c])=>({id,position:[c.x,c.y,c.z],yaw:c.yaw,speed:c.speed,owner:c.owner ?? null,occupants:c.occupants})),
     self:peer=>({car:peer.car?.object.id ?? null,seat:peer.seatIndex ?? null,driver:peer.car?.owner===peer.id,exit:!peer.car && peer.teleportUntil>performance.now()?peer.state?.position:null,
       race:race?.view(peer.id)}),

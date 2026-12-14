@@ -31,7 +31,7 @@ export function colliderBounds(object,asset,doorOpen=false) {
 export function setupRoomPursuit(room,world) {
   const assets = new Map((world.assetDefinitions ?? []).map(asset=>[asset.id,asset]));
   const colliders = new Map();
-  const vectorSolids = vectorColliderEntries(world.vector);
+  let vectorSolids = vectorColliderEntries(room.vector);
   for (const object of room.objects.values()) {
     if (hasPursuit(object) || object.components?.water || !['solid','door'].includes(object.behavior)) continue;
     colliders.set(object.id,colliderBounds(object,builtins.get(object.assetId) ?? assets.get(object.assetId)));
@@ -76,6 +76,28 @@ export function setupRoomPursuit(room,world) {
   }
   return {
     canSee,
+    refresh(object,property){
+      if (object.vectorId) {
+        vectorSolids=vectorColliderEntries(room.vector);
+        return;
+      }
+      const asset=builtins.get(object.assetId) ?? assets.get(object.assetId);
+      if (!hasPursuit(object) && !object.components?.water && ['solid','door'].includes(object.behavior)) colliders.set(object.id,colliderBounds(object,asset));
+      else colliders.delete(object.id);
+      const actor=actors.get(object.id);
+      if (!actor) return;
+      if (!hasPursuit(object)) { actors.delete(object.id); return; }
+      if (['x','y','z'].includes(property)) actor.position[property]=object[property];
+      if (property==='y') actor.floor=object.y;
+      if (property==='rotation') actor.yaw=T.MathUtils.degToRad(object.rotation);
+      if (property.startsWith('components.path.')) {
+        const time=actor.patrol?.time ?? 0;
+        actor.patrol=createPatrol(object);
+        if (actor.patrol) actor.patrol.time=time;
+      }
+      actor.speed=object.components?.pursue?.speed ?? 4.3;
+      actor.repath=0;
+    },
     alert(id,peerId){
       const object=room.objects.get(id);
       if(!object || !hasPursuit(object) || room.disabled.has(id) || room.consumed.has(id) || room.collected.has(id))return false;

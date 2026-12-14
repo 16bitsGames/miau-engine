@@ -10,6 +10,7 @@ import { weapons,canonicalWeaponId,normalizeWeaponDamage,registerWeaponCopy,weap
 import { maxSeats } from './public/seats.js';
 import { maxPathPoints } from './public/motion-path.js';
 import { terrainGrid,terrainPaintGrid,terrainPaintPalette } from './public/terrain.js';
+import {objectProperty,validPropertyValue} from './public/object-properties.js';
 import { movementEvents } from './public/zone-events.js';
 import { characterAnimations } from './public/character-animations.js';
 import {localLightSchema} from './light-schema.js';
@@ -142,6 +143,9 @@ const eventRule = z.object({
     z.object({action:z.literal('showMessage'),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
+    z.object({action:z.literal('changeProperty'),target:z.uuid(),property:z.string().max(80),
+      value:z.union([z.number(),z.boolean(),z.string().max(160)])})
+      .refine(({property,value})=>validPropertyValue(objectProperty(property),value),'Propriedade ou valor inválido.'),
     z.object({action:z.enum(['giveItem','removeItem']),item:variableName,amount:z.number().int().min(1).max(999)}),
     z.object({action:z.literal('addScore'),amount:variableValue}),
     z.object({action:z.literal('punchPlayer'),target:z.uuid(),amount:z.number().int().min(1).max(1000),range:z.number().min(.1).max(10)}),

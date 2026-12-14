@@ -2,6 +2,7 @@ import { vectorClipsForObject } from './public/vector-animation.js';
 import { vectorEventSources } from './public/vector-collision.js';
 import {dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed} from './public/dialogue.js';
 import { appearanceSchema } from './appearance-schema.js';
+import {applyObjectProperty,objectProperty,validPropertyValue} from './public/object-properties.js';
 import { defaultPlayerSettings,damageObject,damageObjectByAmount } from './public/object-health.js';
 import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './public/punch-hit.js';
 import { resolveWeaponShot,blastTargets,shotTravelSeconds } from './public/shot-target.js';
@@ -50,7 +51,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       world:{revision:room.revision,doors:[...room.doors],collected:[...room.collected],
         disabled:[...room.disabled],consumed:[...room.consumed],
         disabledLights:[...room.disabledEffects.light],disabledParticles:[...room.disabledEffects.particles],
-        accessoryLightOverrides:[...room.accessoryLightOverrides]}};
+        accessoryLightOverrides:[...room.accessoryLightOverrides],properties:[...room.propertyChanges.values()]}};
     for (const [socket,peer] of room.peers) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
@@ -378,10 +379,11 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
   function buildRoom(world) {
     normalizeWeaponScene(world);
-    const drawings=world.vector?.mode==='2d' ? vectorEventSources(world.vector) : [];
+    const vector=structuredClone(world.vector);
+    const drawings=vector?.mode==='2d' ? vectorEventSources(vector) : [];
     const drawingBounds=new Map(drawings.map(({object,bounds})=>[object.id,bounds]));
-    const objects = new Map([...world.objects,...drawings.map(({object})=>object)].map(object=>[object.id,object]));
-    const zones = [], channels = new Map(), disabled = new Set(), rules = new Map(), sources = new Map();
+    const objects = new Map([...structuredClone(world.objects),...drawings.map(({object})=>object)].map(object=>[object.id,object]));
+    const zones = [], disabled = new Set(), rules = new Map(), sources = new Map();
     const assets = new Map([...starter,...(world.assetDefinitions ?? [])].map(asset=>[asset.id,asset]));
     for (const object of objects.values()) {
       if (object.behavior==='trigger' || object.dialogue || object.eventRules?.length || object.components?.health || object.components?.damageOnTouch || object.components?.vehicle || object.components?.seats || object.components?.path) {
@@ -397,24 +399,78 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         sources.set(object.id,mesh.userData);
         rules.set(object.id,zoneRules(object,triggerDefaults));
       }
-      if (!sources.has(object.id) && ((['solid','door','decor'].includes(object.behavior) || assets.get(object.assetId)?.prefab==='character'))) {
+      if (!sources.has(object.id)) {
         const asset = assets.get(object.assetId);
         sources.set(object.id,{object,bounds:object.vectorId ? [drawingBounds.get(object.id)] : colliderBounds(object,asset),
           openBounds:object.behavior==='door' ? colliderBounds(object,asset,true) : undefined});
       }
       const activation = activationSpec(object);
       if (!activation) continue;
-      if (!channels.has(activation.channel)) channels.set(activation.channel,[]);
-      channels.get(activation.channel).push(object);
       if (activation.startsDisabled!==false) disabled.add(object.id);
     }
-    return {peers:new Map(),drops:new Map(),dirty:false,vector:world.vector,objectHealth:new Map(),playerSettings:{...defaultPlayerSettings,...world.playerSettings},objectives:world.objectives ?? [],objectivesAtStart:world.hud?.objectivesAtStart!==false,objects,assets,zones,channels,disabled,disabledEffects:initialDisabledEffects(world.objects),accessoryLightOverrides:new Map(),rules,sources,characterIds:new Set([...objects.values()].filter(o=>assets.get(o.assetId)?.prefab==='character').map(o=>o.id)),animations:new Map(),punchUntil:new Map(),variables:new Map(),sceneRules:world.sceneRules ?? [],playerRules:world.playerRules ?? [],sceneState:new Map(),doors:new Set(),collected:new Set(),consumed:new Set(),revision:0};
+    return {peers:new Map(),drops:new Map(),dirty:false,vector,propertyChanges:new Map(),objectHealth:new Map(),playerSettings:{...defaultPlayerSettings,...world.playerSettings},objectives:world.objectives ?? [],objectivesAtStart:world.hud?.objectivesAtStart!==false,objects,assets,zones,disabled,disabledEffects:initialDisabledEffects(world.objects),accessoryLightOverrides:new Map(),rules,sources,characterIds:new Set([...objects.values()].filter(o=>assets.get(o.assetId)?.prefab==='character').map(o=>o.id)),animations:new Map(),punchUntil:new Map(),variables:new Map(),sceneRules:world.sceneRules ?? [],playerRules:world.playerRules ?? [],sceneState:new Map(),doors:new Set(),collected:new Set(),consumed:new Set(),revision:0};
   }
   const playerPosition = new T.Vector3();
   const playerBounds = new T.Box3(), movingBounds = new T.Box3(), shift = new T.Vector3();
+  const transformFields = new Set(['x','y','z','rotation','rotationX','rotationZ','scale','scaleY','scaleZ']);
+  function changeRoomProperty(room,action) {
+    const {target,property,value} = action;
+    const field=objectProperty(property),object=room.objects.get(target);
+    if (!object || !validPropertyValue(field,value) || Boolean(object.vectorId)!==field.vector) return false;
+    const key=target+':'+property;
+    if (property==='enabled' || property==='2d.enabled') {
+      if (room.disabled.has(target)===value) roomActions(room).setEnabled(object,value);
+      return true;
+    }
+    if (room.propertyChanges.get(key)?.value===value) return true;
+    const source=room.sources.get(target);
+    if (field.vector) {
+      const index=room.vector.elements.findIndex(item=>item.id===target && item.layer==='world');
+      if (index<0) return false;
+      const item=room.vector.elements[index];
+      if (!applyObjectProperty(item,property,value,true)) return false;
+      const drawing=vectorEventSources({elements:[item]})[0];
+      Object.assign(object,drawing.object);
+      source.bounds=[drawing.bounds];
+      room.zones.find(zone=>zone.userData===source)?.position.copy(drawing.position);
+      if (property==='2d.startsDisabled') roomActions(room).setEnabled(object,!value);
+    } else {
+      if (!applyObjectProperty(object,property,value)) return false;
+      if (transformFields.has(property) || property==='behavior') {
+        const asset=room.assets.get(object.assetId);
+        if (object.behavior!=='trigger') source.bounds=colliderBounds(object,asset);
+        if (object.behavior==='door') source.openBounds=colliderBounds(object,asset,true);
+        const zone=room.zones.find(zone=>zone.userData===source);
+        if (zone) {
+          zone.position.set(object.x,object.y,object.z);
+          zone.rotation.set(...[object.rotationX ?? 0,object.rotation,object.rotationZ ?? 0].map(T.MathUtils.degToRad));
+          zone.scale.set(object.scale,object.scaleY ?? object.scale,object.scaleZ ?? object.scale);
+        }
+      }
+      if (property==='activation.startsDisabled') roomActions(room).setEnabled(object,!value);
+      if (property==='components.light.startsOff' || property==='components.particles.startsOff') {
+        setEffectEnabled(room.disabledEffects[field.path[1]],target,!value);
+      }
+      if (property==='component.health') room.objectHealth.delete(target);
+      if (property==='components.health.health' && room.objectHealth.has(target)) {
+        room.objectHealth.set(target,Math.min(room.objectHealth.get(target),value));
+      }
+    }
+    if (field.vector || property==='behavior' || transformFields.has(property) || property.startsWith('components.pursue.') ||
+        property.startsWith('components.path.') || ['component.water','component.pursue'].includes(property)) room.pursuit.refresh(object,property);
+    if (transformFields.has(property) || property.startsWith('components.path.')) room.paths.refresh(object,transformFields.has(property));
+    if (transformFields.has(property) || property.startsWith('components.seats.') || property.startsWith('components.vehicle.') || property.startsWith('components.raceGate.')) {
+      room.vehicles.refresh(object,property,transformFields.has(property));
+    }
+    room.propertyChanges.set(key,action);
+    room.rules.set(target,zoneRules(object,triggerDefaults));
+    room.revision++;
+    room.dirty=true;
+    return true;
+  }
   function roomActions(room) {
-    const channelTargets = (channel,enabled)=>(room.channels.get(channel) ?? []).filter(object=>
-      room.disabled.has(object.id)===enabled && !room.collected.has(object.id) && !room.consumed.has(object.id));
+    const channelTargets = (channel,enabled)=>[...room.objects.values()].filter(object=>
+      activationSpec(object)?.channel===channel && room.disabled.has(object.id)===enabled && !room.collected.has(object.id) && !room.consumed.has(object.id));
     const setEnabled = (object,enabled)=>{
       if (enabled) room.disabled.delete(object.id);
       else room.disabled.add(object.id);
@@ -553,6 +609,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'dialogue',presentation}));
       },
       effect(action) {
+        if (action.action==='changeProperty') return changeRoomProperty(room,action);
         if(action.action==='alertPursuer')return peer.canAct() && room.pursuit.alert(action.target,peer.id);
         if(action.action==='changeScene'){
           if(peer.pendingScene || !peer.state || !peer.canAct() || action.scene===room.sceneId ||

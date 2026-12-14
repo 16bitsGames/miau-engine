@@ -49,6 +49,7 @@ import { createPlayerProgress, updatePlayerProgress } from './player-progress.js
 import {defaultVision,seesPlayer} from './vision.js';
 import { createEncounters, isEncounterMarker } from './encounters.js';
 import { setupSoundLibrary } from './sound-library.js';
+import {applyObjectProperty,objectProperty,validPropertyValue} from './object-properties.js';
 import { setupEventSheet } from './event-sheet.js';
 import { connectRoom } from './multiplayer.js';
 import { activationSpec, zoneRules, matchingDeliveryRule } from './zone-events.js';
@@ -225,6 +226,8 @@ const meshes = new Map();
 const objects = [];
 let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
 let vectorLayout, cachedVectorLayout;
+const runtimeOriginalObjects = new Map(), runtimeRoomProperties = new Map();
+let runtimeOriginalVector;
 let vectorSolids=[], vectorMeshes=new Map();
 
 function syncVectorObjects() {
@@ -1074,6 +1077,9 @@ function editScene(edit,includeTitle=false) {
   recordEdit(before);
 }
 function clearScene() {
+  runtimeOriginalObjects.clear();
+  runtimeRoomProperties.clear();
+  runtimeOriginalVector=undefined;
   transform.detach();
   for (const mesh of meshes.values()) disposeItem(mesh);
   meshes.clear();
@@ -1090,8 +1096,9 @@ function clearScene() {
   category = defaultCategory;
   applyLighting();
 }
-function currentSceneData(){
-  return {objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(vectorLayout ? {vector:vectorLayout} : {})};
+function currentSceneData(authored=false){
+  const drawing = authored ? runtimeOriginalVector ?? vectorLayout : vectorLayout;
+  return {objects:authored ? objects.map(object=>runtimeOriginalObjects.get(object.id) ?? object) : objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(drawing ? {vector:drawing} : {})};
 }
 function storeActiveScene(){
   const entry=projectScenes.get(activeSceneId);
@@ -1727,6 +1734,7 @@ $('add-objective').onsubmit = event=>{
 const soundLibrary = setupSoundLibrary(api);
 const openEventSheet = setupEventSheet({
   sceneTargets,
+  propertySource:object=>object.vectorId ? vectorLayout?.elements.find(item=>item.id===object.vectorId) : object,
   hasFlashlight,hasObjectLight,
   modelClips:object=>object.vectorId
     ? vectorClipsForObject(vectorLayout,object.vectorId)
@@ -2546,7 +2554,83 @@ function startCharacterPunch(action) {
   pendingPunches.set(id,{timer,until:now+punchDurationMs});
   return true;
 }
+const physicalObjectFields = new Set(['x','y','z','rotation','rotationX','rotationZ','scale','scaleY','scaleZ']);
+function syncRuntimeObject(object,property) {
+  const mesh = meshes.get(object.id);
+  if (!mesh) return;
+  if (!property || physicalObjectFields.has(property)) syncMesh(object);
+  if (!property || property==='color') applyObjectColor(mesh,object.color,mesh.userData.characterModel);
+  if (!property || property==='component.light' || property.startsWith('components.light.')) syncPointLight(object);
+  if (!property || property==='component.particles' || property.startsWith('components.particles.')) particles.set(mesh,object.components?.particles);
+  if (property==='components.light.startsOff' || property==='components.particles.startsOff') {
+    const component = objectProperty(property).path[1];
+    setEffectEnabled(disabledEffects[component],object.id,!object.components[component].startsOff);
+  }
+  if (property && (physicalObjectFields.has(property) || property.startsWith('components.path.'))) {
+    const entry=movingPaths.find(entry=>entry.object===object);
+    if (entry) entry.path=compilePath(object);
+  }
+  if (property==='components.health.health') {
+    const life=objectHealthStates.get(object.id);
+    if (life!==undefined) objectHealthStates.set(object.id,Math.min(life,object.components.health.health));
+  }
+  if (property==='component.health') objectHealthStates.delete(object.id);
+  if (property?.startsWith('components.raceGate.') && !roomId) resetRace();
+  encounters.refreshObject(object,property);
+}
+function changeRuntimeProperty({target,property,value},fromRoom=false) {
+  const field = objectProperty(property);
+  if (!playing || !validPropertyValue(field,value)) return false;
+  if (field.vector) {
+    if (vectorLayout?.mode!=='2d') return false;
+    const index=vectorLayout.elements.findIndex(item=>item.id===target && item.layer==='world');
+    if (index<0) return false;
+    if (property==='2d.enabled' || property==='2d.startsDisabled') {
+      if (!fromRoom) setObjectEnabled(vectorMeshes.get(target)?.userData.object ?? {id:target,vectorId:target},
+        property==='2d.enabled' ? value : !value);
+      if (property==='2d.enabled') return true;
+    }
+    const item={...vectorLayout.elements[index]};
+    if (!applyObjectProperty(item,property,value,true)) return false;
+    runtimeOriginalVector ??= vectorLayout;
+    const elements=vectorLayout.elements.slice();
+    elements[index]=item;
+    vectorLayout={...vectorLayout,elements};
+    return true;
+  }
+  const object=meshes.get(target)?.userData.object;
+  if (!object) return false;
+  if (property==='enabled') {
+    if (!fromRoom && (!value || (!collected.has(target) && !consumedHealing.has(target)))) setObjectEnabled(object,value);
+    return true;
+  }
+  const oldValue = field.component ? Boolean(object.components?.[field.component]) : field.path.reduce((parent,key)=>parent?.[key],object);
+  if (oldValue===value) return true;
+  const original={...object};
+  if (!applyObjectProperty(object,property,value)) return false;
+  if (!runtimeOriginalObjects.has(target)) runtimeOriginalObjects.set(target,original);
+  if (!fromRoom && property==='activation.startsDisabled' &&
+      (value || (!collected.has(target) && !consumedHealing.has(target)))) setObjectEnabled(object,!value);
+  syncRuntimeObject(object,property);
+  return true;
+}
+function restoreRuntimeProperties() {
+  for (const [id,original] of runtimeOriginalObjects) {
+    const object=meshes.get(id)?.userData.object;
+    if (!object) continue;
+    for (const key of Object.keys(object)) if (!Object.hasOwn(original,key)) delete object[key];
+    Object.assign(object,original);
+    syncRuntimeObject(object);
+  }
+  runtimeOriginalObjects.clear();
+  runtimeRoomProperties.clear();
+  if (runtimeOriginalVector) {
+    vectorLayout=runtimeOriginalVector;
+    runtimeOriginalVector=undefined;
+  }
+}
 function presentEventEffect(action) {
+  if (action.action==='changeProperty') return changeRuntimeProperty(action);
   if (action.action==='playerPunch') { playerPunchTime = performance.now(); return true; }
   if (action.action==='punchPlayer') return startCharacterPunch(action);
   if(action.action==='alertPursuer'){
@@ -2744,6 +2828,7 @@ function exitPlay() {
   releaseMouseLock();
   stopCameraDrag();
   playing=false;
+  restoreRuntimeProperties();
   pendingScene=undefined;
   updateFlashlightHUD();
   restorePaths();
@@ -2796,7 +2881,10 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   modelPlayback.clear();
   dialoguePlayer.close();
   inventoryUI.close();
-  if(!roomId && (!keepCheckpoint || !checkpoint))syncInventoryDrops([]);
+  if(!roomId && (!keepCheckpoint || !checkpoint)) {
+    restoreRuntimeProperties();
+    syncInventoryDrops([]);
+  }
   if(!roomId)resetPaths();
   resetSwimming();
   shotTime = -Infinity;
@@ -3124,6 +3212,7 @@ function driveVehicle(dt){
   return placeSeatedPlayer(mesh,soloSeat,dt,true,vehicleSpeed);
 }
 function resetRace(){
+  race=null;
   const route=roomId?[]:raceRoute(objects);
   if(route===null){presentEventEffect({action:'showMessage',text:'Corrida: numere os pontos em ordem e marque apenas o último como chegada.'});return;}
   if(route.length)race=createRaceSession(route);
@@ -3794,7 +3883,7 @@ $('save-kit').onsubmit = event=>{
 
 function copyEventRules(original,ids) {
   return original.eventRules?.map(rule=>({...rule,actions:rule.actions.map(action=>
-    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
+    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
   )}));
 }
 function insertKit(kit) {
@@ -4225,6 +4314,11 @@ function sharedRoomObject(object) {
   return !isChaseTarget(object);
 }
 function applySharedWorld(state) {
+  for (const change of state.properties ?? []) {
+    const key=change.target+':'+change.property;
+    if (runtimeRoomProperties.get(key)===change.value) continue;
+    if (changeRuntimeProperty(change,true)) runtimeRoomProperties.set(key,change.value);
+  }
   accessoryLightOverrides=new Map(state.accessoryLightOverrides ?? []);
   if(state.disabledLights && state.disabledParticles){
     disabledEffects={light:new Set(state.disabledLights),particles:new Set(state.disabledParticles)};
@@ -4237,10 +4331,8 @@ function applySharedWorld(state) {
   for (const id of consumed) consumedHealing.add(id);
   for (const object of objects) {
     const mesh = meshes.get(object.id);
-    if (activationSpec(object)) {
-      if (disabled.has(object.id)) disabledObjectIds.add(object.id);
-      else disabledObjectIds.delete(object.id);
-    }
+    if (disabled.has(object.id)) disabledObjectIds.add(object.id);
+    else disabledObjectIds.delete(object.id);
     if (!isEncounterMarker(object)) {
       const pickedUp = pickups.has(object.id);
       mesh.visible = !disabled.has(object.id) && !consumed.has(object.id) &&
@@ -4408,7 +4500,7 @@ window.addEventListener('pageshow',event=>{ if (event.persisted) joinRoom(); });
 
 function sceneData() {
   const entries=[...projectScenes];
-  const dataFor=(id,entry)=>id===activeSceneId && (!playing || projectScenes.size===1) ? currentSceneData() : entry.data;
+  const dataFor=(id,entry)=>id===activeSceneId && (!playing || projectScenes.size===1) ? currentSceneData(true) : entry.data;
   const first=entries[0][1];
   const result={title:$('title').value.trim(),...dataFor('initial',first)};
   if(first.name!=='Cena inicial' || entries.length>1)result.firstSceneName=first.name;

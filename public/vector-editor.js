@@ -235,6 +235,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   }
   surface.addEventListener('pointerdown',event=>{
     if (drag || event.button!==0) return;
+    $('object-inspector').hidden=false;
     $('vector-editor-message').textContent='';
     const [x,y]=point(event);
     if (timeline.isActive()) {
@@ -373,7 +374,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     timeline.choose(id);
     tool='select';
     render();
-    inspector.scrollIntoView({block:'nearest'});
+    $('object-inspector').hidden=false;
   }
   return {
     refresh,selectDrawing,stopAnimationPreview:()=>timeline.stopPreview(),show2D:()=>setView(true),show3D:()=>setView(false),

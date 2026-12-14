@@ -709,17 +709,21 @@ $('rename-object-form').onsubmit=event=>{
 $('object-name').onchange=event=>{
   if(selection.length===1)editScene(()=>renamePiece(selection[0],event.target.value));
 };
-function objectRow(object,name,groupHeader=false) {
-  const active = selection.includes(object);
+function objectRow(object,name,groupMembers=null) {
+  const active = groupMembers ? groupMembers.every(member=>selection.includes(member)) : selection.includes(object);
   const button = document.createElement('button');
   button.className = 'row'+(active?' selected':'');
   button.setAttribute('aria-pressed',String(active));
   button.textContent = name;
   button.onclick = event=>{
     if (vectorEditor.isActive()) vectorEditor.show3D();
-    select(object,event.shiftKey);
+    if (object.groupId && !groupMembers && !event.shiftKey) {
+      $('object-inspector').hidden = false;
+      setSelection([object]);
+    }
+    else select(object,event.shiftKey);
   };
-  if (groupHeader) return button;
+  if (groupMembers) return button;
   const row = document.createElement('div');
   row.className = 'object-entry';
   const events = document.createElement('button');
@@ -828,7 +832,7 @@ function renderSceneObjects() {
         else expandedGroups.delete(object.groupId);
         showExpanded(expand);
       };
-      header.append(toggle,objectRow(object,name,true));
+      header.append(toggle,objectRow(object,name,members));
       wrapper.append(header,children);
       rows.push(wrapper);
     }
@@ -839,7 +843,8 @@ function renderSceneObjects() {
 }
 function commonGroup(items){
   const id=items[0]?.groupId;
-  return Boolean(id && items.every(object=>object.groupId===id));
+  return Boolean(id && items.every(object=>object.groupId===id)
+    && objects.every(object=>object.groupId!==id || items.includes(object)));
 }
 function setSelection(items) {
   finishDrag();
@@ -859,9 +864,8 @@ function setSelection(items) {
     $('group-name').setCustomValidity('');
     $('group-name').value = groupName(items);
   }
-  $('selection-heading').textContent = count>1
-    ? count+(sameGroup ? ' peças no grupo' : ' peças selecionadas')
-    : 'Propriedades';
+  $('selection-heading').hidden = count<=1;
+  $('selection-heading').textContent = count+(sameGroup ? ' peças no grupo' : ' peças selecionadas');
   $('remove').textContent = count>1 ? 'Excluir '+count+' peças' : 'Excluir objeto';
   const marker = count===1 && isEncounterMarker(items[0]) ? items[0] : null;
   $('behavior-field').hidden = Boolean(marker);
@@ -893,13 +897,14 @@ $('rename-group').onsubmit = event=>{
   input.blur();
 };
 $('group-name').oninput = event=>event.target.setCustomValidity('');
+$('close-object-inspector').onclick = ()=>{ $('object-inspector').hidden = true; };
 function select(object,extend=false) {
   if (!object) return setSelection([]);
+  $('object-inspector').hidden = false;
   const members = object.groupId ? objects.filter(entry=>entry.groupId===object.groupId) : [object];
   if (!extend) return setSelection(members);
-  setSelection(selection.includes(object)
-    ? selection.filter(entry=>!members.includes(entry))
-    : [...selection,...members]);
+  const otherItems = selection.filter(entry=>!members.includes(entry));
+  setSelection(members.every(member=>selection.includes(member)) ? otherItems : [...otherItems,...members]);
 }
 function groupSelection() {
   if(selection.length<2 || commonGroup(selection))return;
@@ -915,7 +920,9 @@ function groupSelection() {
   status('Peças agrupadas.');
 }
 function ungroupSelection() {
-  for (const object of selection) {
+  const groupIds = new Set(selection.map(object=>object.groupId).filter(Boolean));
+  for (const object of objects) {
+    if (!groupIds.has(object.groupId)) continue;
     delete object.groupId;
     delete object.groupName;
   }

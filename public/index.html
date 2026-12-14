@@ -267,8 +267,13 @@
     <button id="vector-apply" class="primary" type="button">Aplicar à cena</button>
   </div>
 </section>
-</section>
-<aside id="editor-properties" class="properties"><h2>Objetos da cena <span id="count"></span></h2><div id="objects"></div><section id="vector-inspect" aria-labelledby="vector-selected-name" hidden>
+<div id="object-inspector" role="complementary" aria-labelledby="object-inspector-title">
+  <div class="object-inspector-header">
+    <h2 id="object-inspector-title">Propriedades</h2>
+    <button id="close-object-inspector" type="button" aria-label="Fechar propriedades">×</button>
+  </div>
+  <div class="object-inspector-content">
+<section id="vector-inspect" aria-labelledby="vector-selected-name" hidden>
       <div class="vector-order">
         <button type="button" id="vector-front">Para frente</button><button type="button" id="vector-back">Para trás</button><button type="button" id="vector-delete">Excluir</button>
       </div>
@@ -303,7 +308,7 @@
       </form>
 </section>
 <section id="inspect" hidden>
-<h2 id="selection-heading">Propriedades</h2><form id="rename-group" hidden><label>Nome do grupo<input id="group-name" maxlength="60" required></label><button type="submit">Salvar nome</button></form><button id="toggle-selection-group" type="button" hidden>Agrupar</button><div id="single-properties"><label>Nome da peça<input id="object-name" maxlength="60"></label><label id="behavior-field">Comportamento<select id="behavior"><option value="solid">Sólido</option><option value="decor">Decoração</option><option value="hazard">Perigo</option><option value="collect">Colecionável</option><option value="goal">Objetivo final</option><option value="spawn">Ponto inicial</option><option id="door-behavior" value="door">Porta interativa</option></select></label>
+<h3 id="selection-heading" hidden></h3><form id="rename-group" hidden><label>Nome do grupo<input id="group-name" maxlength="60" required></label><button type="submit">Salvar nome</button></form><button id="toggle-selection-group" type="button" hidden>Agrupar</button><div id="single-properties"><label>Nome da peça<input id="object-name" maxlength="60"></label><label id="behavior-field">Comportamento<select id="behavior"><option value="solid">Sólido</option><option value="decor">Decoração</option><option value="hazard">Perigo</option><option value="collect">Colecionável</option><option value="goal">Objetivo final</option><option value="spawn">Ponto inicial</option><option id="door-behavior" value="door">Porta interativa</option></select></label>
 <div class="fields"><label>X<input id="x" type="number" min="-80" max="80" step=".25"></label><label>Altura<input id="y" type="number" min="-8" max="40" step=".25"></label><label>Z<input id="z" type="number" min="-80" max="80" step=".25"></label><label>Giro X °<input id="rotationX" type="number" min="-360" max="360" step="any"></label><label>Giro Y °<input id="rotation" type="number" min="-360" max="360" step="any"></label><label>Giro Z °<input id="rotationZ" type="number" min="-360" max="360" step="any"></label><label>Escala X<input id="scale" type="number" min=".25" max="5" step="any"></label><label>Escala Y<input id="scaleY" type="number" min=".25" max="5" step="any"></label><label>Escala Z<input id="scaleZ" type="number" min=".25" max="5" step="any"></label></div>
 <button id="edit-scene-character" type="button" hidden>Editar visual do personagem</button><button id="open-object-events" type="button">Eventos do objeto</button><button id="open-dialogue-editor" type="button">Diálogo do objeto</button><section id="object-activation" hidden>
   <label class="feature-check"><input id="activation-disabled" type="checkbox"> Iniciar desativado</label>
@@ -413,9 +418,13 @@
     </div>
   </div>
 </section>
-</div><button id="remove" class="danger">Excluir objeto</button></section></aside>
+</div><button id="remove" class="danger">Excluir objeto</button></section>
+  </div>
+</div>
+</section>
+<aside id="editor-properties" class="properties"><h2>Objetos da cena <span id="count"></span></h2><div id="objects"></div></aside>
 <div class="editor-splitter" data-splitter="left" role="separator" tabindex="0" aria-label="Largura do catálogo" aria-controls="editor-library" aria-orientation="vertical" aria-valuemin="228"></div>
-<div class="editor-splitter" data-splitter="right" role="separator" tabindex="0" aria-label="Largura de objetos e propriedades" aria-controls="editor-properties" aria-orientation="vertical" aria-valuemin="240"></div>
+<div class="editor-splitter" data-splitter="right" role="separator" tabindex="0" aria-label="Largura da lista de objetos" aria-controls="editor-properties" aria-orientation="vertical" aria-valuemin="240"></div>
 </main>
 <div id="catalog-preview" hidden><strong id="catalog-preview-name"></strong><div id="catalog-preview-canvas"></div><small>Arraste a peça para a cena.</small></div>
 <footer><span id="room-status"></span><span id="status" role="status">Carregando catálogo…</span><span id="connection"></span></footer>

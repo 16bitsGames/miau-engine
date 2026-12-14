@@ -206,7 +206,7 @@ self.onmessage=async({data})=>{
       vm=(await engine).newContext();
       vm.runtime.setMemoryLimit(16*1024*1024);
       vm.runtime.setMaxStackSize(256*1024);
-      evaluate('const {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file);
+      evaluate('const {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file,1000);
       for(const script of data.scripts){
         file=script.name;
         const source=script.code.trim().replace(/^export\s+default\s+/,'').replace(/;\s*$/,'');

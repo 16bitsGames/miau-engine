@@ -232,7 +232,7 @@ function syncVectorObjects() {
   cachedVectorLayout=vectorLayout;
   vectorSolids=vectorColliderEntries(vectorLayout);
   vectorMeshes=new Map(vectorEventSources(vectorLayout).map(({object,bounds,position})=>[
-    object.id,{position,rotation:{y:0},userData:{object,bounds},get visible(){return !disabledObjectIds.has(object.id);}}
+    object.id,{position,rotation:{y:0},userData:{object,bounds},get visible(){return !disabledObjectIds.has(object.id) && !consumedHealing.has(object.id);}}
   ]));
 }
 function drawingObjects() {
@@ -513,6 +513,7 @@ function loadWeaponCopyFields() {
   $('weapon-copy-name').value = weapon.canArchive ? weapon.name : (weapon.name+' — cópia').slice(0,60);
   $('weapon-copy-capacity').value = weapon.capacity;
   $('weapon-copy-reload').value = weapon.reload/1000;
+  $('weapon-copy-damage').value = weapon.damage;
   saveWeaponChanges.hidden = deleteWeapon.hidden = !weapon.canArchive;
   weaponCopyStatus.textContent = '';
 }
@@ -535,7 +536,7 @@ weaponCopyForm.onsubmit = async event=>{
   const source = weaponById(id);
   const updating = event.submitter===saveWeaponChanges;
   const data = {name:$('weapon-copy-name').value.trim(),capacity:$('weapon-copy-capacity').valueAsNumber,
-    reload:Math.round($('weapon-copy-reload').valueAsNumber*1000)};
+    reload:Math.round($('weapon-copy-reload').valueAsNumber*1000),damage:$('weapon-copy-damage').valueAsNumber};
   setWeaponEditorBusy(true);
   weaponCopyStatus.textContent = 'Salvando…';
   try {
@@ -1277,7 +1278,9 @@ function showObjectComponents(object) {
   }
   showVehicleComponents(object);
   const health = object?.components?.health;
+  $('object-health-enabled').closest('label').hidden = !health && catalog.get(object?.assetId)?.prefab==='empty';
   $('object-health-enabled').checked = Boolean(health);
+  $('object-damage-multiplier').value = health?.multiplier ?? 1;
   $('object-health-settings').hidden = !health;
   $('object-health-max').value = health?.health ?? defaultObjectHealth.health;
   $('object-health-hide').checked = health?.hide ?? defaultObjectHealth.hide;
@@ -1478,6 +1481,11 @@ function componentNumber(input,fallback) {
   const value = input.valueAsNumber;
   return Number.isFinite(value) ? T.MathUtils.clamp(value,Number(input.min),Number(input.max)) : fallback;
 }
+$('object-damage-multiplier').onchange = event=>editScene(()=>{
+  const value = componentNumber(event.target,1);
+  updateComponentField('health','multiplier',value);
+  event.target.value = value;
+});
 $('object-health-max').onchange = event=>editScene(()=>updateComponentField('health','health',Math.round(componentNumber(event.target,100))));
 $('object-health-hide').onchange = event=>editScene(()=>updateComponentField('health','hide',event.target.checked));
 for (const [id,weapon] of Object.entries(weapons)) {
@@ -2403,6 +2411,13 @@ function localShotTargets(includeDecor=false) {
     if (!reacts && object.behavior!=='solid' && object.behavior!=='door' && !(includeDecor && object.behavior==='decor')) continue;
     targets.push({object,reacts,boxes:activeChaserIds.has(object.id) ? [mesh.userData.bounds] : mesh.userData.colliders ?? [mesh.userData.bounds]});
   }
+  if (vectorLayout?.mode==='2d') {
+    for (const object of drawingObjects()) {
+      const mesh = eventMesh(object);
+      const reacts = object.components?.health || object.eventRules?.some(rule=>rule.event==='hit');
+      if (mesh.visible && reacts) targets.push({object,reacts,boxes:[mesh.userData.bounds]});
+    }
+  }
   return targets;
 }
 function applyWeaponHits(hits,weaponId) {
@@ -2416,7 +2431,10 @@ function showObjectDamage(hit,damage,isShot=false) {
   if (isShot) encounters.objectEvent('hit',hit);
   if (isShot || damage) encounters.objectEvent('receiveHit',hit);
   if (damage?.health===0) {
-    if (damage.hide) { consumedHealing.add(hit.id); meshes.get(hit.id).visible = false; }
+    if (damage.hide) {
+      consumedHealing.add(hit.id);
+      if (!hit.vectorId) meshes.get(hit.id).visible = false;
+    }
     encounters.objectEvent('destroyed',hit);
   }
 }
@@ -3168,7 +3186,7 @@ function solidBounds(includeDoors=false,forChase=false) {
     const {bounds,colliders} = meshes.get(object.id).userData;
     return colliders ?? [bounds];
   });
-  return pieces.concat(vectorSolids.filter(([id])=>!disabledObjectIds.has(id)).map(([,box])=>box));
+  return pieces.concat(vectorSolids.filter(([id])=>!disabledObjectIds.has(id) && !consumedHealing.has(id)).map(([,box])=>box));
 }
 function openDoorsForMonster(x,feet,z) {
   for (const object of objects) {
@@ -4676,7 +4694,7 @@ function renderVectorGame(now,previewPosition,view) {
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
     municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
     pontos:playerProgress.points,variables:encounters.variables
-  },projection,disabledObjectIds,playerPose.movement,now);
+  },projection,new Set([...disabledObjectIds,...consumedHealing]),playerPose.movement,now);
 }
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });

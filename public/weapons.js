@@ -6,9 +6,9 @@ export const weapons = Object.freeze({
 });
 
 const weaponCopies = new Map();
-export function registerWeaponCopy({id,name,base,capacity,reload,archived=false,canArchive=false}) {
+export function registerWeaponCopy({id,name,base,capacity,reload,damage,archived=false,canArchive=false}) {
   const original = weapons[base];
-  weaponCopies.set(id,{...original,name,base,capacity,reload,archived,canArchive});
+  weaponCopies.set(id,{...original,name,base,capacity,reload,damage:damage ?? original.damage,configuredDamage:damage,archived,canArchive});
 }
 export function weaponEntries(currentId) {
   return [...Object.entries(weapons),...[...weaponCopies].filter(([id,weapon])=>!weapon.archived || id===currentId)];

@@ -118,7 +118,7 @@ const baseWeaponId = z.enum(Object.keys(weapons));
 const weaponId = z.preprocess(canonicalWeaponId,z.string().refine(id=>Boolean(weaponById(id))));
 const weaponCopy = z.object({
   base:baseWeaponId,name:z.string().trim().min(1).max(60),
-  capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000)
+  capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000),damage:z.number().int().min(0).max(10000).optional()
 });
 const eventRule = z.object({
   event:z.enum(['enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
@@ -193,7 +193,7 @@ const placement = z.object({
       direction:z.number().min(-360).max(360).optional(),strength:z.number().min(0).max(10).optional()}).optional(),
     raceGate:z.object({order:z.number().int().min(1).max(30),finish:z.boolean(),laps:z.number().int().min(1).max(10),
       radius:z.number().min(.5).max(12),vehicleOnly:z.boolean(),countdown:z.number().int().min(1).max(15).optional()}).optional(),
-    health:z.object({health:z.number().int().min(1).max(10000),hide:z.boolean(),
+    health:z.object({health:z.number().int().min(1).max(10000),hide:z.boolean(),multiplier:z.number().min(.01).max(100).optional(),
       damage:z.preprocess(normalizeWeaponDamage,z.partialRecord(z.enum(Object.keys(weapons)),z.number().int().min(0).max(10000)))}).optional(),
     light:localLightSchema.optional(),
     particles:z.object({color:partColor,rate:z.number().int().min(1).max(60),lifetime:z.number().min(.1).max(4),

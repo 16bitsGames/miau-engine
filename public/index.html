@@ -301,6 +301,9 @@
         <label class="vector-checkbox"><input data-field="closed" type="checkbox"> Fechar caminho e preencher</label>
         <label class="vector-checkbox"><input data-field="collision" type="checkbox"> Colisão sólida</label>
         <label class="vector-checkbox"><input data-field="spawn" type="checkbox"> Ponto inicial do jogador</label>
+        <label class="vector-checkbox"><input data-field="receivesDamage" type="checkbox"> Recebe dano</label>
+        <label>Multiplicador de dano <input data-field="damageMultiplier" type="number" min="0.01" max="100" step="any"></label>
+        <label>Vida máxima do objeto <input data-field="maxHealth" type="number" min="1" max="10000" step="1"></label>
         <label>Dano ao tocar <input data-field="touchDamage" type="number" min="0" max="1000" required><small>Use 0 para desativar.</small></label>
         <label>Intervalo do dano (s) <input data-field="damageInterval" type="number" min=".2" max="30" step="any" required></label>
         <label>Canal de eventos <input data-field="channel" maxlength="40" placeholder="Ex.: portao"></label>
@@ -363,8 +366,9 @@
     <label class="feature-check"><input id="inventory-pickup-touch" type="checkbox"> Coletar ao tocar</label>
     <label class="feature-check"><input id="inventory-pickup-per-player" type="checkbox"> Coleta individual no multiplayer</label>
   </div>
-  <label class="feature-check"><input id="object-health-enabled" type="checkbox"> Vida</label>
+  <label class="feature-check"><input id="object-health-enabled" type="checkbox"> Recebe dano</label>
 <div id="object-health-settings" hidden>
+<label>Multiplicador de dano<input id="object-damage-multiplier" type="number" min="0.01" max="100" step="any" value="1"></label>
 <label>Vida máxima do objeto<input id="object-health-max" type="number" min="1" max="10000"></label>
 <label class="feature-check"><input id="object-health-hide" type="checkbox"> Sumir ao chegar a zero</label>
 <div id="object-weapon-damage"></div>
@@ -540,6 +544,7 @@
 <div class="fields">
 <label>Balas por carregador<input id="weapon-copy-capacity" type="number" min="1" max="999" step="1" required></label>
 <label>Tempo de recarga (s)<input id="weapon-copy-reload" type="number" min="0.1" max="60" step="0.001" required></label>
+<label>Dano<input id="weapon-copy-damage" type="number" min="0" max="10000" step="1" required></label>
 </div>
 <div class="weapon-editor-actions">
 <button id="save-weapon-changes" class="primary" type="submit" hidden>Salvar alterações</button>

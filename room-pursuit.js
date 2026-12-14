@@ -55,7 +55,7 @@ export function setupRoomPursuit(room,world) {
 
   function visionWalls(){
     return [...colliders].filter(([id])=>!room.disabled.has(id) && !room.consumed.has(id))
-      .flatMap(([id,boxes])=>room.doors.has(id) ? room.sources.get(id)?.openBounds ?? [] : boxes).concat(vectorSolids.filter(([id])=>!room.disabled.has(id)).map(([,box])=>box));
+      .flatMap(([id,boxes])=>room.doors.has(id) ? room.sources.get(id)?.openBounds ?? [] : boxes).concat(vectorSolids.filter(([id])=>!room.disabled.has(id) && !room.consumed.has(id)).map(([,box])=>box));
   }
   function canSee(object,target,config,obstacles=visionWalls()){
     if(room.disabled.has(object.id) || room.consumed.has(object.id) || room.collected.has(object.id))return false;

@@ -99,13 +99,14 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     for (const input of fields) {
       const field=input.dataset.field;
       input.closest('label').hidden = (['text','fontSize'].includes(field) && !['text','button'].includes(item.type))
-        || (['channel','startsDisabled','spawn','touchDamage','damageInterval'].includes(field) && item.layer!=='world')
+        || (['channel','startsDisabled','spawn','touchDamage','damageInterval','receivesDamage','damageMultiplier','maxHealth'].includes(field) && item.layer!=='world')
         || (['pivotX','pivotY'].includes(field) && !timeline.isActive())
         || (field==='damageInterval' && !item.touchDamage)
+        || (['damageMultiplier','maxHealth'].includes(field) && !item.receivesDamage)
         || (field==='startsDisabled' && !item.channel) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
         || (field==='action' && (item.type!=='button' || item.layer!=='hud')) || (['w','h'].includes(field) && item.type==='path');
       if (input.type==='checkbox') input.checked=Boolean(item[field]);
-      else input.value=item[field] ?? (field==='touchDamage' ? 0 : field==='damageInterval' ? 1 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
+      else input.value=item[field] ?? (field==='touchDamage' ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
     }
   }
 

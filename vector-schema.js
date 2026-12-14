@@ -21,6 +21,9 @@ const element = z.object({
   spawn:z.boolean().optional(),
   touchDamage:z.number().int().min(0).max(1000).optional(),
   damageInterval:z.number().min(.2).max(30).optional(),
+  receivesDamage:z.boolean().optional(),
+  damageMultiplier:z.number().min(.01).max(100).optional(),
+  maxHealth:z.number().int().min(1).max(10000).optional(),
   action:z.enum(['none','restart'])
 }).refine(item=>item.type!=='path' || (item.points?.length ?? 0)>=2,'Um traço precisa de pelo menos dois pontos.');
 

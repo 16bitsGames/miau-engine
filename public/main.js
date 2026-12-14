@@ -3072,7 +3072,7 @@ function restoreScenePieces() {
 }
 function hasInteraction(object) {
   return object.eventRules?.some(rule=>rule.event==='interact') ||
-    (!roomId && sceneScripts.some(s=>s.bindings.some(b=>b.target===object.id)&&/\bonInteract\s*\(/.test(s.code)));
+    (sceneScripts.some(s=>s.bindings.some(b=>b.target===object.id)&&/\bonInteract\s*\(/.test(s.code)));
 }
 let driving;
 let vehicleSpeed=0;
@@ -4437,7 +4437,7 @@ function joinRoom() {
   resetPaths();
   encounters.reset();
   multiplayer = connectRoom({
-    scene,world:shared,room:roomId,
+    scene,world:shared,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
     setStatus:text=>{ $('room-status').textContent = text; },
@@ -4481,11 +4481,13 @@ $('open-room').onclick = ()=>{
   releaseMouseLock();
   keys.clear();
   if (!roomId) {
+    restoreRuntimeProperties();
     roomId = T.MathUtils.generateUUID().toLowerCase();
     const address = new URL(location.href);
     address.searchParams.set('sala',roomId);
     history.replaceState(null,'',address);
   }
+  if(!multiplayer)scriptHost.start(roomId);
   joinRoom();
   $('room-url').value = location.href;
   roomDialog.showModal();
@@ -4876,13 +4878,14 @@ let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
 const scriptHost=setupScripts({
   read:()=>sceneScripts,
+  rpc:(key,method,args)=>multiplayer?.rpc(key,method,args),
   save:scripts=>editScene(()=>{sceneScripts=scripts}),
   selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
   targets:()=>[{id:'player',name:'Jogador'},...objects.map(o=>({id:o.id,name:pieceName(o)+' · X '+o.x+' / Z '+o.z})),
     ...(vectorLayout?.elements??[]).filter(o=>o.layer==='world').map(o=>({id:o.id,name:'2D · '+o.name}))],
-  signal:name=>encounters.playerEvent('scriptSignal',name),
+  signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value){
-    if(!playing||roomId)return;
+    if(!playing||(roomId&&!['message','sound'].includes(kind)))return;
     if(kind==='message'&&typeof value==='string')presentEventEffect({action:'showMessage',text:value.slice(0,160)});
     if(kind==='sound'&&['chime','alert','pickup'].includes(value))presentEventEffect({action:'playSound',sound:value});
     if(kind==='score'&&Number.isSafeInteger(value)&&Math.abs(value)<=10000)presentEventEffect({action:'addScore',amount:value});
@@ -5207,7 +5210,10 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if (id==='farol-2d') {
+      if(id==='cofre'){
+        const {vaultExample}=await import('./examples/cofre.js');
+        demo=vaultExample();
+      } else if (id==='farol-2d') {
         const {lighthouseVectorExample} = await import('./vector-demos.js');
         demo = lighthouseVectorExample(makeId);
       } else if (id==='estacao') {

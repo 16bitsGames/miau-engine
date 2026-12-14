@@ -4,6 +4,7 @@ import {dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed} from '.
 import { appearanceSchema } from './appearance-schema.js';
 import {applyObjectProperty,objectProperty,validPropertyValue} from './public/object-properties.js';
 import { defaultPlayerSettings,damageObject,damageObjectByAmount } from './public/object-health.js';
+import {roomScripts} from './room-scripts.js';
 import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './public/punch-hit.js';
 import { resolveWeaponShot,blastTargets,shotTravelSeconds } from './public/shot-target.js';
 import { weaponById,refreshWeapon,spendShot,setWeapon,normalizeWeaponScene } from './public/weapons.js';
@@ -47,7 +48,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
   function broadcast(room) {
     const players = [...room.peers.values()].filter(peer=>peer.state).map(peer=>({id:peer.id,...peer.state,weapon:peer.progress.weapon,shot:peer.shot,punch:peer.punch}));
-    const snapshot = {type:'snapshot',players,count:room.peers.size,sceneScoped:room.sceneScoped,actors:room.pursuit.snapshot(),vehicles:room.vehicles.snapshot(),pathTime:room.paths.time,drops:[...room.drops.values()],
+    const snapshot = {type:'snapshot',sync:room.scripts?.snapshot(),players,count:room.peers.size,sceneScoped:room.sceneScoped,actors:room.pursuit.snapshot(),vehicles:room.vehicles.snapshot(),pathTime:room.paths.time,drops:[...room.drops.values()],
       world:{revision:room.revision,doors:[...room.doors],collected:[...room.collected],
         disabled:[...room.disabled],consumed:[...room.consumed],
         disabledLights:[...room.disabledEffects.light],disabledParticles:[...room.disabledEffects.particles],
@@ -555,6 +556,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     let room = rooms.get(key);
     if (!room) {
       room = buildRoom(world);
+      room.scripts=roomScripts(room,world,changeRoomProperty);
       room.projectKey=projectKey;
       room.sceneId=sceneId;
       room.sceneScoped=Boolean(project.scenes?.length);
@@ -765,6 +767,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       let data;
       try { data = JSON.parse(raw.toString()); } catch { return; }
       if ((data?.epoch ?? 0)!==peer.epoch || peer.pendingScene) return;
+      if(data?.type==='scriptRpc'){room.scripts?.receive(peer,data,now);return}
       if (data?.type)  {
         if (data.type==='eventKey') {
           if (now-(peer.lastEventKey ?? -Infinity)<45) return;
@@ -820,7 +823,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       room.peers.delete(socket);
       const remaining=siblings();
       if(!remaining.some(scene=>scene.peers.size)){
-        for(const [key,scene] of rooms)if(scene.projectKey===projectKey)rooms.delete(key);
+        for(const [key,scene] of rooms)if(scene.projectKey===projectKey){scene.scripts?.stop();rooms.delete(key)}
         restarts.delete(projectKey);
       }else room.dirty=true;
     });
@@ -849,6 +852,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       room.paths.update(clock);
       room.vehicles.update(clock);
       updateRoomEvents(room,clock);
+      room.scripts?.tick(clock);
       room.pursuit.update(clock);
       room.applyEffects(clock);
       if(room.playerSettings.restartOnDeath && [...room.peers.values()].some(peer=>!peer.health) && !restarts.has(room.projectKey)){
@@ -863,6 +867,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       for(const [key,room] of rooms){
         if(room.projectKey!==projectKey)continue;
         peers.push(...room.peers.values());
+        room.scripts?.stop();
         rooms.delete(key);
       }
       for(const peer of peers)peer.restartMatch();
@@ -901,6 +906,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     },
     stop() {
+      for(const room of rooms.values())room.scripts?.stop();
       clearInterval(snapshots);
       clearInterval(heartbeat);
       for (const socket of sockets.clients) socket.terminate();

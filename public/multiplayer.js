@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { makeAvatar,poseAvatar,disposeAvatar,actionPose,setAvatarWeapon } from './avatar.js';
 
-export function connectRoom({scene,world,room,localState,setStatus,setWorld,setActors,setVehicles,setPathTime,setDrops,setDialogue,setSelf,setScene,onEffect}) {
+export function connectRoom({scene,world,room,localState,setStatus,setWorld,setActors,setVehicles,setPathTime,setDrops,setDialogue,setSelf,setScene,onEffect,onNetwork}) {
   const peers = new Map();
   const endpoint = new URL('/api/rooms',location.href);
   endpoint.protocol = location.protocol==='https:' ? 'wss:' : 'ws:';
@@ -45,7 +45,12 @@ export function connectRoom({scene,world,room,localState,setStatus,setWorld,setA
     }
     if(message.type==='dialogue'){setDialogue(message.presentation);return;}
     if (message.type==='eventEffect') { onEffect(message.action); return; }
+    if(message.type==='scriptCalls'){
+      if(message.epoch===epoch)onNetwork?.(ownId,undefined,message.sync,message.calls);
+      return;
+    }
     if (message.type!=='snapshot') return;
+    if(message.sync)onNetwork?.(ownId,message.players.map(({id,position})=>({id,position})),message.sync);
     if (message.world.revision!==worldRevision) {
       worldRevision = message.world.revision;
       setWorld(message.world);
@@ -128,6 +133,10 @@ export function connectRoom({scene,world,room,localState,setStatus,setWorld,setA
       socket.send(JSON.stringify({type:'respawn',keepCheckpoint,epoch}));
       previous = '';
       return true;
+    },
+    rpc(key,method,args){
+      if(ownId&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)
+        socket.send(JSON.stringify({type:'scriptRpc',key,method,args,epoch}));
     },
     sendAction(action) {
       if (!ownId || socket.readyState!==WebSocket.OPEN) return false;

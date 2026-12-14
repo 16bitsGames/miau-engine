@@ -172,8 +172,32 @@ docker compose --env-file .env.deploy ps</code></pre>
 <li>Contato com o jogador: <code>onCollisionEnter(player)</code>, <code>onCollisionExit(player)</code>, <code>onTriggerEnter(player)</code> e <code>onTriggerExit(player)</code>. No jogador: <code>onJump()</code>, <code>onDamage(valor)</code> e <code>onDeath()</code>.</li>
 <li>Use <code>this.transform.position.x</code>, <code>this.transform.translate(0,1,0)</code> ou <code>this.transform.rotate(0,45,0)</code> em graus. Nos desenhos 2D do cenário, use X e Y em pixels e <code>this.gameObject.set("fill","#ff6600")</code>. As alterações do teste são temporárias.</li>
 <li><code>Input.getKey("w")</code>, <code>Input.getKeyDown("q")</code> e <code>Input.getKeyUp("q")</code> leem o teclado. Para o botão esquerdo do mouse use <code>mouse0</code>. No controle, use <code>pad.jump</code> ou <code>pad.interact</code>. Use <code>UI.message("Olá")</code>, <code>UI.addScore(5)</code>, <code>Audio.play("chime")</code> e <code>Scene.load("Fase 2")</code>.</li>
-<li>Use <code>console.log()</code>, <code>console.warn()</code> e <code>console.error()</code>. O console guarda as últimas 200 mensagens. Scripts executam em partida individual, sem acesso direto ao navegador, rede ou arquivos. Se um loop exceder o limite de execução, corrija o código e teste novamente.</li>
+<li>Use <code>console.log()</code>, <code>console.warn()</code> e <code>console.error()</code>. O console guarda as últimas 200 mensagens. Os scripts usam uma API isolada, sem acesso direto ao navegador, à rede ou aos arquivos do computador. Se um loop exceder o limite de execução, corrija o código e teste novamente.</li>
 </ul></section>
+<section id="rede"><h2>Scripts multiplayer</h2>
+<p>Abra a <a href="/sala-cofre">Sala do Cofre</a> em duas janelas. Pressione E junto ao interruptor, atravesse a porta com W e use E no baú. Só o primeiro jogador leva o tesouro. Feche todas as conexões da sala para recomeçar. Em <a href="/?exemplo=cofre">Editar exemplo</a>, veja os dois scripts. O teste individual simula as duas pontas. Para compartilhar alterações, publique uma cópia e convide os jogadores para a mesma sala.</p>
+<pre><code>export default class Botao extends Component {
+  static rpc = { acionar: "server", avisar: "clients" };
+  static sync = { ligado: false };
+
+  onInteract() { Network.server("acionar"); }
+
+  acionar() {
+    const [x,y,z] = Network.sender.position;
+    const p = this.transform.position;
+    if (Math.hypot(x-p.x,y-p.y,z-p.z) &gt; 3) return;
+    this.ligado = !this.ligado;
+    this.gameObject.set("color", this.ligado ? "#47ff90" : "#ff8020");
+    Network.all("avisar", this.ligado);
+  }
+
+  avisar(ligado) { UI.message(ligado ? "Ligado" : "Desligado"); }
+  onSync(nome, valor) { console.log(nome, valor); }
+}</code></pre>
+<p>Declare os métodos em <code>static rpc</code>. O cliente chama <code>Network.server</code>. O servidor chama <code>Network.all</code> para todos, <code>Network.others</code> para os demais ou <code>Network.send(Network.sender, "avisar", true)</code> para o solicitante. O primeiro argumento após o destino é o nome do método, seguido por até oito valores simples. Uma chamada só alcança o mesmo script no mesmo objeto da cena.</p>
+<p>Em <code>static sync</code>, declare até 16 campos por vínculo e 256 por cena, com números, valores lógicos ou textos de até 200 caracteres. Só o servidor altera esses campos e as propriedades compartilhadas da cena. O cliente recebe os valores iniciais e as mudanças em <code>onSync</code>. O estado vive na sala enquanto houver jogadores. Mensagens e áudio são efeitos locais e não se repetem ao entrar depois.</p>
+<p>Use <code>Network.isServer</code> e <code>Network.isClient</code> para separar as responsabilidades. No teste individual, ambos são verdadeiros. O servidor executa os componentes que declaram rpc ou sync. Valide distância e regras do jogo no método remoto. Consulte <code>Network.players</code>, <code>Network.localPlayer</code> e os métodos <code>onNetworkStart()</code>, <code>onPlayerJoin(player)</code> e <code>onPlayerLeave(player)</code>. A versão exportada independente funciona em modo individual.</p>
+</section>
 <footer><a href="#top">Voltar ao topo</a> · <a href="/">Abrir o editor</a></footer>
 </main></body>
 </html>

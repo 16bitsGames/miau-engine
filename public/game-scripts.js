@@ -49,6 +49,8 @@ function loadEditor(){
         interface LabObject {id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:string):any}
         declare class Component {id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:string):any}
         declare const Scene:{find(name:string):LabObject;player:LabObject;load(name:string):void};
+        interface RemotePlayer {id:string;position:number[]}
+        declare const Network:{isServer:boolean;isClient:boolean;sender:RemotePlayer;localPlayer:RemotePlayer;players:RemotePlayer[];server(method:string,...args:any[]):void;all(method:string,...args:any[]):void;others(method:string,...args:any[]):void;send(player:RemotePlayer|string,method:string,...args:any[]):void};
         declare const Events:{emit(signal:string):void};
         declare const Time:{time:number;deltaTime:number};
         declare const Input:{getKey(key:string):boolean;getKeyDown(key:string):boolean;getKeyUp(key:string):boolean};
@@ -63,7 +65,7 @@ function loadEditor(){
   };
   document.head.append(loader);
 }
-export function setupScripts({read,save,targets,selected,apply,signal,effect}){
+export function setupScripts({read,save,targets,selected,apply,signal,effect,rpc}){
   const dialog=$('script-dialog'),plain=$('script-plain'),list=$('script-list'),name=$('script-name');
   const object=$('script-target'),enabled=$('script-attach'),fields=$('script-fields'),status=$('script-status');
   let draft,index,target,dirty,version=0;
@@ -174,6 +176,7 @@ export function setupScripts({read,save,targets,selected,apply,signal,effect}){
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();$('script-save').click()}
   });
   $('script-clear').onclick=()=>{$('script-output').replaceChildren();$('script-count').textContent='0'};
+  let net={},calls=[];
   let runner,busy,events=[],elapsed=0,first,watchdog;
   function stop(){
     clearTimeout(watchdog);runner?.terminate();runner=null;events=[];elapsed=0;busy=false;
@@ -184,7 +187,7 @@ export function setupScripts({read,save,targets,selected,apply,signal,effect}){
     stop();
     first=read().filter(s=>s.bindings.length);
     if(!first.length)return;
-    if(multiplayer){log('warn','Scripts','Scripts locais desativados em salas multiplayer.');return}
+    net={mode:multiplayer?'client':'solo'};calls=[];
     runner=worker();
     runner.onerror=e=>fail(e.message||'Falha no interpretador.');
     runner.onmessage=({data})=>{
@@ -194,6 +197,7 @@ export function setupScripts({read,save,targets,selected,apply,signal,effect}){
       for(const cmd of data.commands){
         if(!Array.isArray(cmd)||cmd.some(v=>!['string','number','boolean'].includes(typeof v)))continue;
         const [type,a,b,c]=cmd;
+        if(type==='rpc'&&multiplayer&&c==='server')rpc(a,b,cmd.slice(5));
         if(type==='log'&&['log','warn','error'].includes(a))log(a,b,c);
         if(type==='set'&&typeof b==='string'){
           const warning=apply(a,b,c);
@@ -205,15 +209,21 @@ export function setupScripts({read,save,targets,selected,apply,signal,effect}){
     };
   }
   return {open,start,stop,
+    network(ownId,players,sync,incoming=[]){
+      net.ownId=ownId;
+      if(players)net.players=players;
+      net.sync=sync;
+      if(calls.length<128)calls.push(...incoming);
+    },
     event(id,method,arg){if(runner&&events.length<64)events.push([id,method,arg])},
     tick(dt,objects,keys){
-      if(!runner)return;
+      if(!runner||(net.mode==='client'&&!net.players))return;
       elapsed=Math.min(.1,elapsed+dt);
       if(busy)return;
       busy=true;
       watchdog=setTimeout(()=>fail('Tempo de execução excedido.'),first?5000:2000);
-      runner.postMessage({scripts:first,dt:elapsed,objects:objects(),keys:[...keys()],events});
-      first=undefined;elapsed=0;events=[];
+      runner.postMessage({...net,calls,scripts:first,dt:elapsed,objects:objects(),keys:[...keys()],events});
+      first=undefined;elapsed=0;events=[];calls=[];net.sync=undefined;
     }
   };
 }

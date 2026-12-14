@@ -44,6 +44,11 @@
 .start-card[data-genre="explore"] .start-genre{color:#a2e8d8}
 .start-card-copy span{display:flex;justify-content:space-between;margin-top:auto;padding-top:10px;color:#e2cbff;font-weight:700;font-size:.9rem}
 #start-screen a:focus-visible,#start-screen button:focus-visible,#home-nav a:focus-visible{outline:2px solid #f5bf9c;outline-offset:2px}
+.start-card.vault-card{display:flex;flex-direction:column}
+.start-card.vault-card>a{height:auto}
+.start-card.vault-card>a:first-child{flex:1}
+.start-card.vault-card .vault-join{background:#453576;padding:12px 16px;font-weight:700}
+.start-card.vault-card .vault-join:hover{background:#604699}
 .start-card>a:focus-visible{outline-offset:-3px}
 @media(max-width:790px){.start-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.home-hero{grid-template-columns:1.12fr 1fr}}
 @media(max-width:600px){

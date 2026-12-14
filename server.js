@@ -1,6 +1,7 @@
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
+import {vaultId,vaultExample} from './public/examples/cofre.js';
 import {scriptBundle} from './script-bundle.js';
 import { exportHtml5 } from './html5-export.js';
 import { maxDialogueLines,maxDialogueReplies } from './public/dialogue.js';
@@ -526,6 +527,7 @@ app.get('/api/worlds', async (req,res)=>{
 app.post('/api/worlds/:id/play', async (req,res)=>{
   if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
   const id = z.uuid().parse(req.params.id);
+  if(id===vaultId)return res.sendStatus(204);
   const {rows} = await db.query(
     `WITH visible AS (
       SELECT w.id,w.publication_id FROM worlds w
@@ -546,7 +548,8 @@ app.post('/api/worlds/:id/play', async (req,res)=>{
   if (!rows.length) return res.status(404).json({error:'Jogo não encontrado.'});
   res.status(204).end();
 });
-const loadVisibleWorld = id=>db.query('SELECT w.data FROM worlds w LEFT JOIN publications p ON p.id=w.publication_id WHERE w.id=$1 AND w.hidden_at IS NULL AND p.hidden_at IS NULL',[id]);
+app.get('/sala-cofre',(req,res)=>res.redirect('/?jogo='+vaultId+'&sala=cc000000-7777-4000-8000-000000000002'));
+const loadVisibleWorld = id=>id===vaultId?{rows:[{data:world.parse(vaultExample())}]}:db.query('SELECT w.data FROM worlds w LEFT JOIN publications p ON p.id=w.publication_id WHERE w.id=$1 AND w.hidden_at IS NULL AND p.hidden_at IS NULL',[id]);
 app.get('/api/worlds/:id', async (req,res)=>{
   const id = z.uuid().parse(req.params.id);
   const {rows} = await loadVisibleWorld(id);

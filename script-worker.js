@@ -19,9 +19,35 @@ function evaluate(code,file,budget=30){
   return JSON.parse(value);
 }
 function environment(){
-  const classes=[],instances=[],out=[],cache=new Map();
+  const classes=[],instances=[],out=[],cache=new Map(),updates=new Map();
+  let mode='solo',running,sender,players=[],local,depth=0;
+  const scalar=v=>typeof v==='boolean'||(typeof v==='number'&&Number.isFinite(v))||(typeof v==='string'&&v.length<=200);
+  const Network={
+    get isServer(){return mode!=='client'},get isClient(){return mode!=='server'},
+    get sender(){return sender},get players(){return players},get localPlayer(){return local},
+    server(method,...args){rpc('server',method,args)},
+    all(method,...args){rpc('all',method,args)},
+    others(method,...args){rpc('others',method,args)},
+    send(player,method,...args){rpc(player?.id??player,method,args)}
+  };
+  function rpc(to,method,args){
+    const item=running;
+    const side=to==='server'?'server':'clients';
+    if(typeof to!=='string'||typeof method!=='string')throw Error('Destino ou método inválido');
+    if(!item||!Object.hasOwn(item.rpc,method)||item.rpc[method]!==side||args.length>8||!args.every(scalar))throw Error('RPC inválida: '+method);
+    if(mode==='solo'){
+      if(to==='others')return;
+      if(depth>=8)throw Error('Chamadas recursivas demais');
+      depth++;sender=local;call(item,method,...args);depth--;return;
+    }
+    if((mode==='client')!==(side==='server'))throw Error('Direção de RPC inválida');
+    send('rpc',item.key,method,to,sender?.id??'',...args);
+  }
   const Time={time:0,deltaTime:0};
   let keys=[],previous=[],current='',scene=[],acc=0;
+  function sync(item,key){
+    updates.set(item.key+':'+key,['sync',item.key,key,item.state[key]]);
+  }
   function send(...command){ if(out.length<128)out.push(command); }
   const console=Object.fromEntries(['log','warn','error'].map(level=>[level,(...args)=>
     send('log',level,current,args.map(v=>typeof v==='object'?JSON.stringify(v):String(v)).join(' ').slice(0,600))]));
@@ -70,9 +96,9 @@ function environment(){
   }
   function call(item,method,...args){
     if(item.failed || ['constructor','__proto__'].includes(method) || typeof item.instance[method]!=='function')return;
-    current=item.name;
+    const before=running;running=item;current=item.name;
     try{item.instance[method](...args)}
-    catch(e){console.error(method+': '+e.message,e.stack);item.failed=true}
+    catch(e){console.error(method+': '+e.message,e.stack);item.failed=true}finally{running=before}
   }
   function register(Type){
     if(!(Type.prototype instanceof Component))throw Error('Use uma classe que estenda Component.');
@@ -82,15 +108,28 @@ function environment(){
     for(const [key,v] of Object.entries(props)){
       if(!/^[a-zA-Z_]\w{0,39}$/.test(key)||key in Type.prototype||key==='id'||!['number','boolean','string'].includes(typeof v)||String(v).length>200)throw Error('Propriedade inválida: '+key);
     }
+    for(const [method,side] of Object.entries(Type.rpc??{})){
+      if(!/^[a-zA-Z_]\w{0,39}$/.test(method)||method==='constructor'||!Object.hasOwn(Type.prototype,method)||typeof Type.prototype[method]!=='function'||!['server','clients'].includes(side))throw Error('RPC inválida: '+method);
+    }
+    if(Object.keys(Type.sync??{}).length>16)throw Error('Use até 16 variáveis sincronizadas.');
+    for(const [key,v] of Object.entries(Type.sync??{})){
+      if(!/^[a-zA-Z_]\w{0,39}$/.test(key)||key in Type.prototype||key==='id'||key in props||!scalar(v))throw Error('Variável inválida: '+key);
+    }
     return JSON.stringify(props);
   }
   function tick(frame){
+    mode=frame.mode??'solo';
     scene=frame.objects.map(wrap);
+    const oldPlayers=players;
+    players=frame.players??[{id:'player',position:[scene[0].x,scene[0].y,scene[0].z]}];
+    local=players.find(p=>p.id===(frame.ownId??'player'));
+    sender=local;
     previous=keys;keys=frame.keys;
     Time.deltaTime=frame.dt;Time.time+=frame.dt;
     if(frame.scripts){
       frame.scripts.forEach(({name,bindings},index)=>{
         const Type=classes[index];
+        if(mode==='server'&&!Type.rpc&&!Type.sync)return;
         for(const {target,values} of bindings){
           if(!Scene.find(target))continue;
           current=name;
@@ -98,13 +137,38 @@ function environment(){
           for(const [key,v] of Object.entries(values)){
             if(Object.hasOwn(Type.properties??{},key)&&typeof v===typeof Type.properties[key])instance[key]=v;
           }
-          instances.push({instance,name});
+          const item={instance,name,key:index+':'+target,rpc:Type.rpc??{},state:{...Type.sync}};
+          for(const key of Object.keys(item.state)){
+            Object.defineProperty(instance,key,{get:()=>item.state[key],set:v=>{
+              if(mode==='client')throw Error('Apenas o servidor altera '+key);
+              if(!scalar(v)||typeof v!==typeof item.state[key])throw Error('Valor inválido: '+key);
+              if(v===item.state[key])return;
+              item.state[key]=v;
+              if(mode==='server')sync(item,key);
+              else call(item,'onSync',key,v);
+            }});
+            if(mode==='server')sync(item,key);
+          }
+          instances.push(item);
         }
       });
-      for(const i of instances)call(i,'awake');
+      if(updates.size>256)throw Error('Use até 256 campos sincronizados por cena.');
+      for(const i of instances){
+        call(i,'awake');
+        if(mode==='server'||mode==='solo')call(i,'onNetworkStart');
+      }
     }
     const active=[];
     for(const i of instances){
+      for(const [id,key,v] of frame.sync??[]){
+        if(id!==i.key||!Object.hasOwn(i.state,key)||typeof i.state[key]!==typeof v)continue;
+        if(i.received?.has(key)&&i.state[key]===v)continue;
+        (i.received??=new Set()).add(key);
+        i.state[key]=v;call(i,'onSync',key,v);
+      }
+      if(mode==='client'&&local&&i.localId!==local.id){i.localId=local.id;call(i,'onNetworkStart')}
+      for(const p of players)if(!oldPlayers.some(o=>o.id===p.id))call(i,'onPlayerJoin',p);
+      for(const p of oldPlayers)if(!players.some(o=>o.id===p.id))call(i,'onPlayerLeave',p);
       const obj=i.instance.gameObject;
       if(!obj?.enabled){
         if(i.active)call(i,'onDisable');
@@ -113,6 +177,12 @@ function environment(){
       if(!i.active)call(i,'onEnable');
       i.active=true;
       if(!i.started){call(i,'start');i.started=true}
+      for(const [id,method,from,...args] of frame.calls??[]){
+        if(id!==i.key||!Object.hasOwn(i.rpc,method)||i.rpc[method]!== (mode==='server'?'server':'clients'))continue;
+        sender=players.find(p=>p.id===from);
+        if(mode!=='server'||sender)call(i,method,...args);
+        sender=local;
+      }
       if(!!obj.touch!==!!i.touch){
         call(i,(obj.trigger?'onTrigger':'onCollision')+(obj.touch?'Enter':'Exit'),Scene.player);i.touch=obj.touch;
       }
@@ -123,9 +193,11 @@ function environment(){
     while(acc>=.02){for(const i of active)call(i,'fixedUpdate',.02);acc-=.02}
     for(const i of active)call(i,'update',frame.dt);
     for(const i of active)call(i,'lateUpdate',frame.dt);
-    return JSON.stringify(out.splice(0));
+    const commands=out.splice(0);
+    if(updates.size){commands.push(...updates.values());updates.clear()}
+    return JSON.stringify(commands);
   }
-  return {register,tick,Component,Time,Scene,Input,Events,UI,Audio,console};
+  return {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console};
 }
 self.onmessage=async({data})=>{
   let file='Scripts';
@@ -134,7 +206,7 @@ self.onmessage=async({data})=>{
       vm=(await engine).newContext();
       vm.runtime.setMemoryLimit(16*1024*1024);
       vm.runtime.setMaxStackSize(256*1024);
-      evaluate('const {register,tick,Component,Time,Scene,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file);
+      evaluate('const {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file);
       for(const script of data.scripts){
         file=script.name;
         const source=script.code.trim().replace(/^export\s+default\s+/,'').replace(/;\s*$/,'');

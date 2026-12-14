@@ -239,7 +239,9 @@ function sceneEventObjects() {
 function eventMesh(object) {
   return object.vectorId ? vectorMeshes.get(object.id) : meshes.get(object.id);
 }
+let previewingScene = false;
 function applyLighting(game=false) {
+  game ||= previewingScene;
   const setting = {...defaultLighting,...lighting};
   scene.background.set(game || lighting.sky ? setting.sky : '#32363b');
   ambient.intensity = game ? setting.ambient : Math.max(setting.ambient,1.6);
@@ -601,7 +603,7 @@ function syncMesh(object) {
   mesh.position.set(object.x,object.y,object.z);
   mesh.rotation.set(...Object.values(rotationFields).map(field=>T.MathUtils.degToRad(object[field])));
   mesh.scale.set(object.scale,object.scaleY,object.scaleZ);
-  if(!playing && selection.length===1 && selection[0].id===object.id)pathEditor.preview(object);
+  if(!playing && !previewingScene && selection.length===1 && selection[0].id===object.id)pathEditor.preview(object);
   if (item.behavior==='door') {
     for (const [index,part] of item.parts.entries()) {
       const child = mesh.children[index];
@@ -741,7 +743,7 @@ function attachSelection() {
   const snap = snapsToGrid(selection);
   transform.setTranslationSnap(snap && selection.length===1 ? 1 : null);
   transform.setRotationSnap(snap ? Math.PI/2 : null);
-  if (playing || terrainTool.active() || !selection.length) {
+  if (playing || previewingScene || terrainTool.active() || !selection.length) {
     transform.detach();
     return;
   }
@@ -2004,6 +2006,59 @@ const playCameraAim = new T.Vector3();
 const playCameraOffset = new T.Vector3();
 const playCameraRay = new T.Raycaster();
 const platformCamera=new T.OrthographicCamera(-9,9,5,-5,.05,110);
+const scenePreviewCamera = camera.clone();
+const scenePreviewPlatformCamera = platformCamera.clone();
+
+function setScenePreview(active) {
+  if (previewingScene===active) return;
+  previewingScene = active;
+  $('viewport').classList.toggle('previewing-scene',active);
+  $('show-scene-preview').setAttribute('aria-pressed',String(active));
+  if (active) {
+    finishDrag();
+    hideCatalogPreview();
+    terrainTool.mode(false);
+  }
+  controls.enabled = !active;
+  grid.visible = !active;
+  outline.visible = !active && selection.length>0;
+  pathEditor.preview(!active && selection.length===1 ? selection[0] : null);
+  attachSelection();
+  applyLighting();
+}
+function editorSpawnDisabled(object) {
+  const activation = activationSpec(object);
+  return Boolean(activation && activation.startsDisabled!==false);
+}
+function sceneSpawn(isDisabled,arrival) {
+  const points = sceneEventObjects().filter(object=>object.behavior==='spawn' && !isChaseTarget(object) && !isDisabled(object));
+  return points.find(object=>object.id===arrival) ?? points[0];
+}
+function spawnCoordinates(spawn) {
+  const x = spawn?.x ?? 0, z = spawn?.z ?? 0, y = spawn?.y ?? 0;
+  const ground = spawn?.vectorId && !terrain ? y : Math.max(y,terrainHeight(terrain,x,z));
+  return [x,ground+standingHalfHeight,z];
+}
+function previewView(position) {
+  if (isPlatformCamera()) {
+    const halfWidth = Math.max(6,5.2*camera.aspect), halfHeight = halfWidth/camera.aspect;
+    const view = scenePreviewPlatformCamera;
+    Object.assign(view,{left:-halfWidth,right:halfWidth,top:halfHeight,bottom:-halfHeight});
+    view.updateProjectionMatrix();
+    const [x,y,z] = position;
+    view.position.set(x+1.6,y+3.05,z+26);
+    view.lookAt(x+1.6,y+.8,z);
+    view.updateMatrixWorld();
+    return view;
+  }
+  const view = scenePreviewCamera;
+  view.aspect = camera.aspect;
+  view.updateProjectionMatrix();
+  view.position.fromArray(position);
+  view.position.y += standingHalfHeight*.73;
+  view.lookAt(view.position.x,view.position.y,view.position.z-1);
+  return view;
+}
 let platformAspect=0;
 const cameraHits = [];
 const cameraWallMargin = .28;
@@ -2504,6 +2559,7 @@ function mountGameScene(id,entry){
   enterPlay(entry);
 }
 function enterPlay(transition) {
+  if (previewingScene) vectorEditor.show3D();
   vectorEditor.stopAnimationPreview();
   $('event-diagnostics').hidden = Boolean(shared);
   $('event-log').replaceChildren();
@@ -2655,12 +2711,8 @@ function reset(keepCheckpoint=false,serverTransition=false) {
       syncMesh({...object,y:object.y+terrainHeight(terrain,object.x,object.z)});
     }
   }
-  const spawnPoints=sceneEventObjects().filter(o=>o.behavior==='spawn' && !isChaseTarget(o) && !disabledObjectIds.has(o.id));
-  const spawn=spawnPoints.find(o=>o.id===transition?.arrival) ?? spawnPoints[0];
-  const spawnX=spawn?.x ?? 0, spawnZ=spawn?.z ?? 0;
-  const spawnY=spawn?.y ?? 0;
-  const ground=spawn?.vectorId && !terrain ? spawnY : Math.max(spawnY,terrainHeight(terrain,spawnX,spawnZ));
-  avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? [spawnX,ground+.62,spawnZ]);
+  const spawn = sceneSpawn(object=>disabledObjectIds.has(object.id),transition?.arrival);
+  avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? spawnCoordinates(spawn));
   avatar.rotation.y = Math.PI;
   strideDistance = 0;
   setPlayerPose();
@@ -4457,7 +4509,7 @@ function updateGamepad(dt,dialog) {
 const vectorEditor = setupVectorEditor({
   read:()=>vectorLayout,
   sceneKey:()=>activeSceneId,
-  onViewChange:()=>{ finishDrag(); hideCatalogPreview(); },
+  onViewChange:()=>{ setScenePreview(false); finishDrag(); hideCatalogPreview(); },
   onSelectionChange:()=>renderSceneObjects(),
   onEvents:id=>openEventSheet(id,true),
   canOpen:()=>!playing && !shared && !viewingDraft,
@@ -4468,19 +4520,25 @@ const vectorEditor = setupVectorEditor({
     status('Interface vetorial aplicada à cena.');
   }
 });
+$('show-scene-preview').onclick = ()=>{
+  if (playing || previewingScene) return;
+  vectorEditor.show3D();
+  $('show-editor-3d').setAttribute('aria-pressed','false');
+  setScenePreview(true);
+};
 const vectorOverlay = $('vector-game-stage');
 const vectorStage = setupVectorStage(vectorOverlay,action=>{
   if (playing && action==='restart' && !document.querySelector('dialog[open]')) reset();
 });
 const vectorProjectionPoint = new T.Vector3();
-function renderVectorGame(now) {
-  const mode2d = playing && vectorLayout?.mode==='2d';
+function renderVectorGame(now,previewPosition,view) {
+  const mode2d = (playing || previewingScene) && vectorLayout?.mode==='2d';
   $('viewport').classList.toggle('vector-platform',mode2d);
-  if (!playing || !vectorLayout?.elements.length) { vectorStage.hide(); return; }
+  if ((!playing && !(previewingScene && mode2d)) || !vectorLayout?.elements.length) { vectorStage.hide(); return; }
   let projection;
   if (mode2d) {
     const project = (x,y,z)=>{
-      vectorProjectionPoint.set(x,y,z).project(platformCamera);
+      vectorProjectionPoint.set(x,y,z).project(previewingScene ? view : platformCamera);
       return [(vectorProjectionPoint.x+1)*canvas.clientWidth/2,(1-vectorProjectionPoint.y)*canvas.clientHeight/2];
     };
     const ox=-vectorWorldOriginX/vectorWorldScale, oy=vectorWorldOriginY/vectorWorldScale, unit=1/vectorWorldScale;
@@ -4488,9 +4546,16 @@ function renderVectorGame(now) {
     const x=project(ox+unit,oy,0), y=project(ox,oy-unit,0);
     projection={
       origin,unitX:[x[0]-origin[0],x[1]-origin[1]],unitY:[y[0]-origin[0],y[1]-origin[1]],
-      player:project(avatar.position.x,avatar.position.y,avatar.position.z),
-      flip:Math.sin(avatar.rotation.y)<-.01 ? -1 : 1
+      player:project(...(previewPosition ?? avatar.position.toArray())),
+      flip:!previewingScene && Math.sin(avatar.rotation.y)<-.01 ? -1 : 1
     };
+  }
+  if (previewingScene) {
+    const disabled = new Set(drawingObjects().filter(editorSpawnDisabled).map(object=>object.id));
+    const capacity = weaponById(playerSettings.weapon)?.capacity ?? 0;
+    vectorStage.update(vectorLayout,{vida:playerSettings.health,vidaMaxima:playerSettings.health,vidaPercentual:1,
+      municao:capacity,capacidade:capacity,pontos:0,variables:new Map()},projection,disabled,'idle',0);
+    return;
   }
   vectorStage.update(vectorLayout,{
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
@@ -4510,9 +4575,24 @@ renderer.setAnimationLoop(now=>{
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) simulate(dt,elapsed);
   commitSceneChange();
   multiplayer?.update(now,dt);
-  if (!playing) controls.update();
+  if (!playing && !previewingScene) controls.update();
+  const previewHidden = [];
+  if (previewingScene) {
+    outline.visible = false;
+    for (const mesh of meshes.values()) {
+      const object = mesh.userData.object;
+      if (!mesh.visible) continue;
+      const visual = isEncounterMarker(object) || editorSpawnDisabled(object) ? mesh
+        : catalog.get(object.assetId)?.prefab==='empty' ? mesh.children[0].material : null;
+      if (visual?.visible) {
+        visual.visible = false;
+        previewHidden.push(visual);
+      }
+    }
+  }
   for (const [mesh,light] of pointLights) {
-    light.visible = mesh.visible && (!playing || !disabledEffects.light.has(mesh.userData.object.id));
+    light.visible = mesh.visible && (!playing || !disabledEffects.light.has(mesh.userData.object.id))
+      && (!previewingScene || !mesh.userData.object.components.light.startsOff);
     if (light.visible) {
       const height=mesh.userData.object.components.light.height ?? defaultPointLight.height;
       if(light.isSpotLight){
@@ -4531,7 +4611,7 @@ renderer.setAnimationLoop(now=>{
     if (cameraDrag && !cameraDrag.moved && performance.now()-cameraDrag.started>=mouseHoldDelay) cameraDrag.firing = true;
     if (keys.has('f') || ((isFirstPerson() || isPlatformCamera()) ? automaticMousePress!==null : cameraDrag?.firing && !cameraDrag.moved)) fireEquippedWeapon();
   }
-  const selectedLight=!playing && selection.length===1 ? pointLights.get(meshes.get(selection[0].id)) : null;
+  const selectedLight=!playing && !previewingScene && selection.length===1 ? pointLights.get(meshes.get(selection[0].id)) : null;
   if(selectedLight?.isSpotLight){
     sceneSpotlightGuide.update(selectedLight.position,selectedLight.target.position,selectedLight.angle,selectedLight.distance);
   }else sceneSpotlightGuide.guide.visible=false;
@@ -4548,12 +4628,14 @@ renderer.setAnimationLoop(now=>{
   shotVisuals.update(dt);
   particles.update(dt,mesh=>{
     const object=mesh.userData.object;
-    return playing ? !disabledEffects.particles.has(object.id) : selection.length===1 && selection[0]===object;
+    return playing ? !disabledEffects.particles.has(object.id) : !previewingScene && selection.length===1 && selection[0]===object;
   });
-  const view=playing && isPlatformCamera() ? platformCamera : camera;
+  const previewPosition = previewingScene ? spawnCoordinates(sceneSpawn(editorSpawnDisabled)) : null;
+  const view = previewPosition ? previewView(previewPosition) : playing && isPlatformCamera() ? platformCamera : camera;
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   renderer.render(scene,view);
-  renderVectorGame(now);
+  for (const visual of previewHidden) visual.visible = true;
+  renderVectorGame(now,previewPosition,view);
   if (avatarDialog.open && avatarStage) {
     if (avatarPreviewDirty) {
       if (previewAvatar) disposeAvatar(previewAvatar);
@@ -4790,6 +4872,7 @@ async function initialize() {
     $('play').disabled=false;
     if (!shared && !viewingDraft) {
       $('show-editor-3d').disabled=false;
+      $('show-scene-preview').disabled=false;
       $('open-vector-editor').disabled=false;
       updatePublicationLabel();
       accountSession.then(()=>{

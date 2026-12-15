@@ -5186,9 +5186,6 @@ async function initialize() {
       console.warn('Falha ao carregar a sessão',error);
       $('open-account').title = 'Não foi possível carregar a sessão. Abra Entrar para autenticar novamente.';
     });
-    api('health').then(health=>{
-      $('connection').textContent = health.ai ? 'PostgreSQL · OpenAI' : 'PostgreSQL · IA sem chave';
-    }).catch(()=>{ $('connection').textContent = 'Servidor indisponível'; });
     await refreshCatalog();
     if (shared || editId || draftId || accountDraftId || collaborationPath) {
       const world = shared || editId ? await api('worlds/'+encodeURIComponent(shared || editId))

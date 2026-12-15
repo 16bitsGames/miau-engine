@@ -301,7 +301,7 @@ const openAIKey=process.env.OPENAI_API_KEY?.trim();
 const generationModel=process.env.OPENAI_MODEL?.trim() || defaultOpenAIModel;
 app.get('/api/health', async (_,res)=>{
   await db.query('SELECT 1');
-  res.json({database:'ok',ai:Boolean(openAIKey),aiProvider:'openai'});
+  res.json({status:'ok'});
 });
 app.get('/api/catalog', async (req,res)=>{
   const account=await accountFor(db,req);
@@ -364,7 +364,7 @@ async function requirePublishingAccount(req,res,next) {
 }
 app.post('/api/generate', requirePublishingAccount, async (req,res)=>{
   const prompt = z.string().trim().min(5).max(480).parse(req.body?.prompt);
-  if(!openAIKey)return res.status(503).json({error:'Preencha OPENAI_API_KEY no .env e reinicie o servidor.'});
+  if(!openAIKey)return res.status(503).json({error:'A geração de itens está indisponível.'});
   if(generationInProgress)return res.status(429).json({error:'Já existe uma geração em andamento.'});
   generationInProgress=true;
   try {
@@ -373,8 +373,8 @@ app.post('/api/generate', requirePublishingAccount, async (req,res)=>{
     if(result.error)return res.status(502).json({error:result.error});
     res.json(normalizeGeneratedModel(result.data));
   } catch(error) {
-    const message=error.name==='TimeoutError' ? 'A OpenAI demorou para responder. Tente novamente.' :
-      'Não foi possível montar um item válido com a resposta da OpenAI. Tente uma descrição mais específica.';
+    const message=error.name==='TimeoutError' ? 'A geração demorou para responder. Tente novamente.' :
+      'Não foi possível montar um item válido a partir da descrição. Tente uma descrição mais específica.';
     res.status(502).json({error:message});
   } finally {
     generationInProgress=false;

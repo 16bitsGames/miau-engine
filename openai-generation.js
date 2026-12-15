@@ -20,12 +20,12 @@ export async function requestOpenAIModel({key,model,instructions,prompt,schema})
     const detail=await response.json().catch(()=>null);
     const code=detail?.error?.code;
     console.error('OpenAI geração',{status:response.status,code,requestId:response.headers.get('x-request-id')});
-    if(response.status===401)return {error:'A chave da OpenAI é inválida. Confira OPENAI_API_KEY no .env e reinicie.'};
-    if(response.status===403 || response.status===404)return {error:'A conta ou o projeto da OpenAI não tem acesso ao modelo configurado.'};
+    if(response.status===401)return {error:'A geração de itens está indisponível. Tente novamente mais tarde.'};
+    if(response.status===403 || response.status===404)return {error:'A geração de itens está indisponível. Tente novamente mais tarde.'};
     if(response.status===429)return {error:code==='insufficient_quota'?
-      'O projeto da OpenAI está sem saldo ou atingiu a cota de cobrança. Confira o painel da API.':
-      'O limite de requisições da OpenAI foi atingido. Aguarde e tente de novo.'};
-    return {error:'A OpenAI recusou a geração. Confira o modelo configurado e tente de novo.'};
+      'A geração de itens está indisponível. Tente novamente mais tarde.':
+      'O limite de solicitações foi atingido. Aguarde e tente de novo.'};
+    return {error:'A geração de itens está indisponível. Tente novamente mais tarde.'};
   }
   const data=await response.json();
   if(data.usage){
@@ -37,9 +37,9 @@ export async function requestOpenAIModel({key,model,instructions,prompt,schema})
   }
   const content=(data.output ?? []).filter(item=>item.type==='message').flatMap(item=>item.content ?? []);
   if(content.some(part=>part.type==='refusal')){
-    return {error:'A OpenAI não pôde atender a esse pedido. Tente outra descrição.'};
+    return {error:'Não foi possível gerar esse item. Tente outra descrição.'};
   }
-  if(data.status!=='completed')return {error:'A OpenAI não concluiu a geração.'};
+  if(data.status!=='completed')return {error:'A geração não foi concluída.'};
   const output=content.filter(part=>part.type==='output_text').map(part=>part.text).join('');
   return {data:JSON.parse(output)};
 }

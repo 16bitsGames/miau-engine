@@ -55,7 +55,7 @@ function loadEditor(){
         declare const Time:{time:number;deltaTime:number};
         declare const Input:{getKey(key:string):boolean;getKeyDown(key:string):boolean;getKeyUp(key:string):boolean};
         declare const UI:{message(text:string):void;addScore(amount:number):void};
-      `,'mundo-lab.d.ts');
+      `,'miau-engine.d.ts');
       $('script-code').hidden=false;
       plain.hidden=true;
       editor=window.monaco.editor.create($('script-code'),{value:plain.value,language:'javascript',

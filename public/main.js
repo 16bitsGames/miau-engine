@@ -4523,6 +4523,7 @@ function sceneData() {
 }
 function projectChanged() {
   lastProjectEdit = performance.now();
+  window.dispatchEvent(new Event('mundo:project-changed'));
   scheduleAutosave();
 }
 function scheduleAutosave() {
@@ -4703,7 +4704,7 @@ async function downloadGameExport(format,button) {
     const filename = scene.title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
       .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
     link.href = url;
-    link.download = (filename || 'mundo-lab')+'-'+(format==='windows' || format==='linux' ? format+'-x64' : format)+'.zip';
+    link.download = (filename || 'miau-engine')+'-'+(format==='windows' || format==='linux' ? format+'-x64' : format)+'.zip';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
     publishStatus.textContent = format==='html5'
@@ -5266,6 +5267,16 @@ async function initialize() {
     if (!shared && !viewingDraft) {
       $('show-editor-3d').disabled=false;
       $('open-scripts').disabled=Boolean(shared||viewingDraft);
+      import('./bit.js').then(({setupBit})=>setupBit(()=>{
+        if(vectorEditor.isActive()){
+          const item=vectorEditor.list().find(o=>o.id===vectorEditor.selectionId());
+          return 'Editor 2D · '+(item?.type??'sem desenho selecionado');
+        }
+        const obj=selection[0];
+        const colorField=!selection.length?'sem seleção':selection.length>1?'seleção múltipla':
+          $('object-color-field').hidden?'sem propriedade Cor':$('object-color-label').firstChild.textContent.trim();
+        return 'Editor 3D · '+colorField+($('object-inspector').hidden?' · painel fechado':'')+' · '+(obj ? [catalog.get(obj.assetId)?.prefab??obj.assetId,obj.behavior,...Object.keys(obj.components??{})].join(', ') : 'sem seleção');
+      })).catch(error=>console.error('Miau',error));
       $('show-scene-preview').disabled=false;
       $('open-vector-editor').disabled=false;
       updatePublicationLabel();

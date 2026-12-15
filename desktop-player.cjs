@@ -1,13 +1,13 @@
 const { app, BrowserWindow, dialog, protocol } = require('electron');
 const { join } = require('node:path');
 
-const gameUrl = 'mundo-lab://game/index.html';
+const gameUrl = 'miau-engine://game/index.html';
 protocol.registerSchemesAsPrivileged([
-  { scheme:'mundo-lab', privileges:{ standard:true, secure:true, supportFetchAPI:true } }
+  { scheme:'miau-engine', privileges:{ standard:true, secure:true, supportFetchAPI:true } }
 ]);
 
 app.whenReady().then(async ()=>{
-  protocol.registerSource('mundo-lab',{
+  protocol.registerSource('miau-engine',{
     routes:[{
       match:{host:'game'},
       source:{type:'directory',root:join(__dirname,'game')}

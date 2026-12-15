@@ -531,3 +531,45 @@ body.editor-theme{
 #script-output .error{color:#ff9999}
 #script-output .warn{color:#ffda85}
 body.shared #script-console,html[data-html5-game] #script-console{display:none}
+
+/* Barra do editor: dimensionar os grupos pelo conteúdo, sem reservar uma linha para cada rótulo. */
+.editor-theme>header{justify-content:flex-start;gap:8px;padding:6px 10px}
+.editor-theme>header #title{flex:1 1 220px;min-width:110px;padding:6px 8px;text-overflow:ellipsis;font-size:.875rem;order:0}
+.editor-theme>header .editor-toolbar{flex:none;align-items:center;gap:6px;margin-left:auto}
+.editor-theme>header .toolbar-group{width:max-content;padding:3px;gap:3px;border-radius:5px}
+.editor-theme>header .toolbar-label{line-height:1.1}
+.editor-theme>header .toolbar-utilities{flex-wrap:nowrap}
+.editor-theme>header #open-account{max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editor-theme>header #open-main-menu{position:static;flex:none;width:32px;height:32px}
+.editor-theme>header .editor-toolbar button{padding:6px 8px;border-radius:4px;white-space:nowrap}
+@media(max-width:1530px){
+  .editor-theme>header{gap:5px;padding:5px 7px}
+  .editor-theme>header .brand{font-size:.94rem}
+  .editor-theme>header .logo{margin-right:2px}
+  .editor-theme>header .editor-toolbar{gap:4px}
+  .editor-theme>header .toolbar-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .editor-theme>header .editor-toolbar button{font-size:.79rem;padding:6px}
+  .editor-theme>header #open-account{max-width:100px}
+}
+@media(max-width:1199px){
+  .editor-theme>header{flex-wrap:wrap}
+  .editor-theme>header #title{min-width:0;flex:1 1 0;max-width:none}
+  .editor-theme>header .editor-toolbar{display:contents}
+  .editor-theme>header .toolbar-group{order:2;max-width:100%}
+  .editor-theme>header::after{content:"";order:1;flex-basis:100%;margin-block:-5px}
+}
+@media(max-width:740px){
+  .editor-theme>header .toolbar-edit{order:3;width:100%}
+  .editor-theme>header .toolbar-publication{margin-left:auto}
+  .editor-theme>header .toolbar-edit button{flex:auto}
+}
+@media(max-width:530px){
+  .editor-theme>header .toolbar-edit button{flex:1 0 28%}
+}
+@media(max-width:560px){
+  .editor-theme>header .brand{font-size:0}
+  .editor-theme>header .logo{font-size:24px}
+  .editor-theme>header .toolbar-utilities{max-width:45%;flex-wrap:wrap;justify-content:flex-end}
+}
+
+.editor-theme>header .logo{width:29px;height:29px}

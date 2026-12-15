@@ -3,23 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Manual do Mundo Lab</title>
+<link rel="icon" type="image/svg+xml" href="/miau.svg">
+<title>Manual da Miau Engine</title>
 <style>
 :root{color-scheme:dark;--bg:#10131e;--panel:#1d2336;--line:#3a435e;--text:#f1f1fb;--link:#c2b6ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.65 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:clamp(16px,5vw,48px)}a{color:var(--link)}h1,h2,h3{line-height:1.2}h1{font-size:clamp(2rem,6vw,3.8rem);margin:16px 0}h2{margin-top:2rem;padding-top:1rem;border-top:1px solid var(--line)}nav,aside{padding:14px 20px;background:var(--panel);border-radius:12px}nav ol{columns:2;padding-left:24px;margin:.4rem 0}nav li{break-inside:avoid}kbd,code{background:var(--panel);padding:2px 5px;border-radius:4px}pre{padding:14px;overflow:auto;background:var(--panel);border-radius:8px}pre code{padding:0}table{width:100%;border-collapse:collapse}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}footer{margin-top:2rem}@media(max-width:580px){nav ol{columns:1}}@media print{:root{color-scheme:light;--bg:#fff;--panel:#eee;--line:#aaa;--text:#111;--link:#222}main{max-width:none;padding:0}h2,h3{break-after:avoid}}
-</style>
+table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-top:1rem}nav li{break-inside:avoid}</style>
 </head>
 <body id="top"><main>
-<header><a href="/">Abrir Mundo Lab</a><h1>Manual do Mundo Lab</h1><p>Crie, teste e publique jogos 3D no navegador. Use este guia para montar uma primeira cena e consultar as ferramentas do editor.</p></header>
+<header><a href="/">Abrir Miau Engine</a><h1>Manual da Miau Engine</h1><p>Crie, teste e publique jogos 2D e 3D no navegador. Use este guia para montar uma primeira cena e consultar as ferramentas do editor.</p></header>
 <nav aria-label="Sumário"><strong>Sumário</strong><ol>
-<li><a href="#inicio">Primeiros passos</a></li><li><a href="#editor">Editor 3D</a></li><li><a href="#pecas">Peças e componentes</a></li><li><a href="#eventos">Eventos sem scripts</a></li><li><a href="#receitas">Receitas de jogo</a></li><li><a href="#catalogo">Modelos, sons, IA e conjuntos</a></li><li><a href="#visual">Iluminação e personagem</a></li><li><a href="#teste">Testar e jogar</a></li><li><a href="#publicar">Salvar, colaborar e publicar</a></li><li><a href="#salas">Multiplayer e moderação</a></li><li><a href="#servidor">Instalação e hospedagem</a></li><li><a href="#veiculos-terreno">Veículos, corridas e terreno</a></li>
-<li><a href="#scripts">Scripts JavaScript</a></li></ol></nav>
+<li><a href="#inicio">Primeiros passos</a></li>
+<li><a href="#editor">Editor 3D</a></li>
+<li><a href="#cor-objeto">Cor do objeto selecionado</a></li>
+<li><a href="#pecas">Comportamentos e componentes</a></li>
+<li><a href="#eventos">Eventos sem scripts</a></li>
+<li><a href="#receitas">Receitas de jogo</a></li>
+<li><a href="#catalogo">Modelos, sons, IA e conjuntos</a></li>
+<li><a href="#modelos-ia">Editar objetos gerados por IA</a></li>
+<li><a href="#visual">Iluminação e personagem</a></li>
+<li><a href="#teste">Testar e jogar</a></li>
+<li><a href="#interface-vetorial">Interface e desenho 2D</a></li>
+<li><a href="#dialogos">NPCs e diálogos</a></li>
+<li><a href="#inventario-interativo">Inventário interativo</a></li>
+<li><a href="#publicar">Salvar, colaborar e publicar</a></li>
+<li><a href="#salas">Multiplayer e moderação</a></li>
+<li><a href="#servidor">Instalação e hospedagem</a></li>
+<li><a href="#veiculos-terreno">Veículos, corridas e terreno</a></li>
+<li><a href="#scripts">Scripts JavaScript</a></li>
+<li><a href="#rede">Scripts multiplayer</a></li>
+<li><a href="#painel">Seleção, grupos e propriedades</a></li>
+<li><a href="#salvamento">Salvar e recuperar projetos</a></li>
+<li><a href="#fases">Cenas, fases e ponto de chegada</a></li>
+<li><a href="#jogador">Propriedades do jogador e câmera</a></li>
+<li><a href="#preview">Preview e navegação livre</a></li>
+<li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
+<li><a href="#regras">Configurar gatilhos e ações</a></li>
+<li><a href="#animar">Animar modelos 3D e desenhos 2D</a></li>
+<li><a href="#codigo">Scripts de objetos e propriedades</a></li>
+<li><a href="#exportar">Exportar HTML5, Windows, Linux e macOS</a></li>
+<li><a href="#quando-cena">Gatilhos de eventos · Cena inteira</a></li>
+<li><a href="#quando-jogador">Gatilhos de eventos · Jogador</a></li>
+<li><a href="#quando-objeto">Gatilhos de eventos · Objeto 3D</a></li>
+<li><a href="#quando-desenho">Gatilhos de eventos · Objeto 2D</a></li>
+<li><a href="#quando-zona">Gatilhos de eventos · Zona de gatilho</a></li>
+<li><a href="#acoes">Ações de eventos por categoria</a></li>
+<li><a href="#campos-3d">Mudar propriedade · campos 3D</a></li>
+<li><a href="#campos-2d">Mudar propriedade · campos 2D</a></li>
+</ol></nav>
 <section id="inicio"><h2>1. Primeiros passos</h2>
 <ol><li>Na tela inicial, abra <strong>Projetos → Novo projeto</strong> para começar do zero. Dê um nome no topo. Para criar outra cena no mesmo projeto, use <strong>Cenas → Adicionar cena</strong>.</li><li>No <strong>Catálogo</strong>, arraste para a cena <strong>Ponto inicial</strong>, um piso e uma <strong>Bandeira</strong>. Posicione a bandeira alguns passos à frente.</li><li>Clique em <strong>Testar jogo</strong>, ande até a bandeira e confira a vitória. Use <strong>Voltar ao editor</strong> e <strong>Salvar</strong>.</li></ol>
-<aside>Abra a <a href="/?exemplo=estacao">Estação 17 no editor</a> para estudar um exemplo completo. A cópia abre com 103 peças, oito salas e seis objetivos. Em <strong>Testar jogo</strong>, procure o cartão na primeira sala à esquerda e use <kbd>E</kbd> perto dele. A sequência demonstra uma porta com chave, um perseguidor sorteado, um fusível, iluminação acionada por evento e evacuação.</aside>
+<aside>Abra a <a href="/?exemplo=estacao">Estação 17 no editor</a> para estudar um exemplo completo. Em Testar jogo, recolha o cartão azul na segurança à esquerda, pressione Q perto da porta do laboratório à direita e derrote a criatura para concluir a missão.</aside>
 </section>
 <section id="editor"><h2>2. Editor 3D</h2>
-<p>Busque itens pelo nome no catálogo. Clique para adicionar ou arraste até o ponto desejado. Clique numa peça na cena ou na lista <strong>Objetos da cena</strong> para selecioná-la. Arraste o fundo para orbitar e use a rodinha para aproximar ou afastar a câmera do editor.</p>
+<p>Busque itens pelo nome no catálogo. Clique para selecionar o item no catálogo. Para adicioná-lo, arraste-o até o ponto desejado da cena. Clique numa peça na cena ou na lista <strong>Objetos da cena</strong> para selecioná-la. Arraste o fundo para orbitar e use a rodinha para aproximar ou afastar a câmera do editor.</p>
 <table><thead><tr><th>Ferramenta</th><th>Como usar</th></tr></thead><tbody>
 <tr><td>Mover</td><td>Arraste a peça ou use as setas. X e Z deslocam no chão. Y altera a altura.</td></tr>
 <tr><td>Girar</td><td>Arraste o círculo do eixo desejado. Você também pode digitar os graus nas propriedades.</td></tr>
@@ -31,6 +68,15 @@
 <tr><td>Histórico</td><td><kbd>Ctrl</kbd> + <kbd>Z</kbd> desfaz e <kbd>Ctrl</kbd> + <kbd>Y</kbd> refaz.</td></tr>
 </tbody></table><p>A cena aceita até 140 objetos. <strong>Jogador</strong> é uma entrada permanente da lista e tem seus próprios eventos.</p>
 </section>
+<section id="cor-objeto"><h2>Cor do objeto selecionado</h2>
+<p data-bit="color">Com a peça selecionada na cena, abra o painel <strong>Propriedades</strong> ao lado de <strong>Objetos da cena</strong>. Clique no quadrado da propriedade <strong>Cor</strong>, logo abaixo de <strong>Nome da peça</strong>, e escolha a nova cor. A mudança vale para essa peça e aparece assim que você confirma a escolha no seletor. Use <strong>Restaurar cor</strong> para voltar à original.</p>
+<p data-bit="closed">Se fechou o painel, clique de novo na peça em <strong>Objetos da cena</strong> para reabrir <strong>Propriedades</strong>.</p>
+<p data-bit="group">Para mudar a cor de uma peça agrupada, expanda o grupo em <strong>Objetos da cena</strong> e clique no nome da peça. Se selecionou várias peças, selecione apenas uma para exibir a propriedade <strong>Cor</strong>.</p>
+<p data-bit="character">No painel <strong>Propriedades</strong> do personagem selecionado, clique em <strong>Cor da roupa</strong> e escolha a cor no seletor. Use <strong>Restaurar cor</strong> para desfazer a personalização.</p>
+<p data-bit="invisible">Objetos vazios e zonas de gatilho não têm a propriedade <strong>Cor</strong>. Selecione uma peça visível na cena.</p>
+<p data-bit="drawing">No Editor 2D, selecione o desenho e use <strong>Preenchimento</strong> para mudar a cor interna ou <strong>Contorno</strong> para mudar a cor da borda nas propriedades do desenho.</p>
+<p>O botão Editar do Catálogo personalizado altera o modelo do catálogo. Para mudar apenas a cor de um objeto já colocado na cena, use as propriedades da peça.</p>
+</section>
 <section id="pecas"><h2>3. Comportamentos e componentes</h2>
 <p>O campo <strong>Comportamento</strong> define o papel básico da peça. <strong>Sólido</strong> bloqueia a passagem. <strong>Decoração</strong> permite atravessar. <strong>Perigo</strong> causa morte ao contato. <strong>Colecionável</strong> entra no contador. <strong>Objetivo final</strong> encerra a partida quando a cena não usa etapas. <strong>Ponto inicial</strong> determina onde o jogador começa. Uma porta de madeira pode usar <strong>Porta interativa</strong> e abrir com <kbd>E</kbd>.</p>
 <p>Selecione uma peça e abra <strong>Componentes do objeto</strong>. Você pode combinar os componentes na mesma peça.</p>
@@ -40,7 +86,7 @@
 <li><strong>Curar ao tocar</strong> configura vida recuperada e <strong>Sumir ao pegar</strong>. Um item reutilizável cura uma vez por contato.</li>
 <li><strong>Checkpoint ao tocar</strong> muda o ponto de retorno após morrer.</li>
 <li><strong>Item de inventário</strong> aparece em objetos colecionáveis. Defina nome, quantidade e se coleta ao toque. Desmarque <strong>Coletar ao tocar</strong> para controlar a coleta pela ação <strong>Coletar item</strong>.</li>
-<li><strong>Vida</strong> define a vida máxima do objeto e quanto dano cada arma da biblioteca causa. Dano 0 torna o objeto imune àquela arma. Marque <strong>Sumir ao chegar a zero</strong> para remover a peça da partida ao ser destruída. Na folha de eventos use <strong>Ao chegar a zero de vida</strong> para configurar uma consequência.</li>
+<li>Ative <strong>Recebe dano</strong> e ajuste Vida máxima do objeto e Multiplicador de dano. Consulte <a href="#regras">Configurar gatilhos e ações</a> para reagir à destruição.</li>
 <li><strong>Emitir luz</strong> adiciona cor, intensidade e alcance a uma luz que acompanha a peça. Há até 12 luzes locais por cena.</li>
 </ul>
 <p><strong>Canal de ativação</strong> é o nome que conecta um objeto aos eventos que o habilitam ou desativam. Use <strong>Iniciar desativado</strong> para deixar a peça indisponível até a primeira ativação. Perseguição e luz entram em ação quando a peça é habilitada.</p>
@@ -48,7 +94,7 @@
 <section id="eventos"><h2>4. Eventos sem scripts</h2>
 <p>Abra <strong>Eventos do objeto</strong> nas propriedades, <strong>Eventos</strong> na linha do jogador ou <strong>Eventos</strong> no topo para escolher a cena inteira ou outra peça. Clique em <strong>Adicionar evento</strong>, escolha <strong>Quando</strong>, configure as condições e inclua as ações na ordem desejada.</p>
 <table><thead><tr><th>Origem</th><th>Quando executa</th></tr></thead><tbody>
-<tr><td>Cena inteira</td><td>Ao iniciar a cena ou a cada intervalo configurado.</td></tr><tr><td>Jogador</td><td>Ao pular, tomar dano, morrer ou disparar.</td></tr><tr><td>Objeto</td><td>Ao tocar, sair do contato, enquanto toca ao pressionar <kbd>E</kbd> por perto ao acertar com disparo ou ao chegar a zero de vida.</td></tr><tr><td>Zona de gatilho</td><td>Ao entrar, ao sair ou enquanto estiver dentro da região. Mova ou escale a zona no editor para ajustar sua área.</td></tr>
+<tr><td>Cena inteira</td><td>Ao iniciar a cena ou a cada intervalo configurado.</td></tr><tr><td>Jogador</td><td>Ao pular, tomar dano, morrer ou disparar.</td></tr><tr><td>Objeto</td><td>Ao tocar, sair do contato, enquanto toca, ao pressionar <kbd>E</kbd> por perto, ao acertar com disparo ou ao chegar a zero de vida.</td></tr><tr><td>Zona de gatilho</td><td>Ao entrar, ao sair ou enquanto estiver dentro da região. Mova ou escale a zona no editor para ajustar sua área.</td></tr>
 </tbody></table>
 <p><strong>Chance (%)</strong> é a probabilidade em cada tentativa. Em <strong>Ao entrar</strong>, a próxima tentativa vem ao sair e entrar de novo. Use <strong>Enquanto estiver na zona</strong> e configure o intervalo para repetir tentativas durante a permanência. <strong>Vida até (%)</strong> aplica um teto de vida. Uma condição de variável compara um número com <strong>Igual a</strong>, <strong>Maior ou igual a</strong> ou <strong>Menor ou igual a</strong>. <strong>Exigir item no inventário</strong> testa nome e quantidade mínima.</p>
 <ul>
@@ -74,7 +120,8 @@
 <h3>Importar áudio</h3><p>Entre na conta e abra <strong>Biblioteca de sons</strong>. Nomeie e importe um <strong>WAV PCM</strong>, mono ou estéreo, de até <strong>4 MB e 30 segundos</strong>. Use <strong>Ouvir</strong> para a prévia. Selecione o nome importado na ação <strong>Tocar som</strong>. Converta MP3 ou OGG para WAV PCM antes de enviar. Se o navegador bloquear áudio ao abrir o jogo, interaja com a página e teste de novo.</p>
 <h3>Criar item com IA</h3><p>Com a OpenAI configurada no servidor, abra <strong>Criar item com IA</strong> e descreva formas, cores e detalhes. Exemplo: <em>Um gerador industrial baixo com uma caixa amarela, bobinas cinzas e duas lâmpadas vermelhas</em>. Use <strong>Gerar prévia</strong>, gire a miniatura para avaliar e clique em <strong>Salvar no catálogo</strong>. O resultado é montado com formas 3D coloridas e pode receber componentes e eventos.</p>
 <h3>Biblioteca de armas</h3><p>Abra <strong>Biblioteca de armas</strong> para ver Pistola (6 tiros), Metralhadora (30), Espingarda (12) e Bazuca (1). Em um evento, use <strong>Equipar arma</strong> e escolha um desses itens. Use <strong>Desequipar arma</strong> para retirar o equipamento. Durante o jogo, clique com o botão esquerdo na cena ou pressione <kbd>F</kbd> para disparar. Segure F ou o botão esquerdo para disparar continuamente com a Metralhadora. Em terceira pessoa, segure o botão sem arrastar. Arrastar gira a câmera. A Espingarda espalha vários projéteis pelo alvo. A Bazuca dispara um projétil que explode ao atingir uma parede ou peça e causa dano em área aos objetos com Vida que estiverem ao alcance, sem atravessar cobertura. A recarga é automática quando a munição acaba.</p><p>Para montar um alvo, abra os eventos de uma peça e escolha <strong>Ao acertar com disparo</strong>. Configure uma consequência, como somar pontos ou desativar a peça por um canal. Paredes e portas bloqueiam o disparo. Para executar uma regra ao disparar, inclusive se errar, use <strong>Ao disparar</strong> nos eventos do jogador.</p>
-<h3>Criar personagens para o jogo</h3><p>Em <strong>Personagem</strong>, monte o visual, teste as animações e dê um nome em <strong>Personagem do catálogo</strong>. Use <strong>Salvar como personagem do catálogo</strong> para disponibilizá-lo no catálogo compartilhado. Arraste-o para a cena ou clique no item para inserir. Configure componentes como <strong>Perseguir jogador</strong>, <strong>Vida</strong> e <strong>Causar dano ao tocar</strong> nas propriedades. Para criar uma variante, selecione a peça e use <strong>Editar visual do personagem</strong> antes de salvar com um novo nome.</p>
+<p>Na categoria Armas do catálogo, o cadeado identifica itens base protegidos. Para criar uma variante no jogo, escolha a base, dê outro Nome e use Salvar cópia no catálogo. A cópia tem campos Balas por carregador, Tempo de recarga (s) e Dano. Para atualizar a variante selecione a cópia e use Salvar alterações.</p>
+<h3>Criar personagens para o jogo</h3><p>Em <strong>Personagem</strong>, monte o visual, teste as animações e dê um nome em <strong>Personagem do catálogo</strong>. Use <strong>Salvar como personagem do catálogo</strong> para disponibilizá-lo no catálogo compartilhado. Arraste-o para a cena. Configure componentes como <strong>Perseguir jogador</strong>, <strong>Recebe dano</strong> e <strong>Causar dano ao tocar</strong> nas propriedades. Para criar uma variante, selecione a peça e use <strong>Editar visual do personagem</strong> antes de salvar com um novo nome.</p>
 <h3>Modelar acessórios</h3><p>Abra <strong>Personagem → Modelar acessório</strong>. Escolha o slot e, para braços e pernas, o lado. O ponto amarelo indica a origem local (0, 0, 0). Adicione formas, selecione-as na cena ou na lista e use Mover, Girar e Escalar. Ajuste as medidas nos campos X, Y e Z, use a grade para alinhar e teste com Animar prévia. Use <strong>Salvar e equipar</strong> para aplicar à prévia e <strong>Salvar personagem</strong> para guardar o personagem. A biblioteca de modelos fica no navegador em que foi criada.</p>
 <h3>Salvar um conjunto reutilizável</h3><p>Selecione, por exemplo, as peças de um quarto, abra <strong>Conjuntos reutilizáveis</strong> no catálogo e use <strong>Salvar seleção</strong>. Dê um nome. Em outra cena, abra <strong>Conjuntos reutilizáveis</strong> no catálogo e use <strong>Inserir</strong>. Cada cópia entra agrupada, preserva transformações relativas, componentes e eventos e pode ser editada separadamente. Referências de coleta a peças internas apontam para as novas cópias. Confira os canais e referências a objetos externos ou etapas ao trocar de cena. A biblioteca de conjuntos fica no navegador atual.</p>
 </section>
@@ -103,7 +150,7 @@
 <section id="interface-vetorial"><h2>Interface e desenho 2D</h2>
 <p>Na área central do editor, selecione <strong>Editor 2D</strong> ao lado de <strong>Editor 3D</strong>. No <strong>Catálogo 2D</strong>, escolha as ferramentas de retângulo, elipse, texto e lápis. Arraste para desenhar ou mover. No modo <strong>Selecionar</strong>, arraste os pontos brancos para ajustar um traço. Na lista de elementos, você pode renomear, alterar a ordem e excluir.</p>
 <p>Na camada <strong>Interface</strong>, escolha a âncora de cada elemento. A <strong>Barra de vida</strong> acompanha automaticamente a vida do jogador. Textos podem usar <code>{{vida}}</code>, <code>{{vidaMaxima}}</code>, <code>{{municao}}</code>, <code>{{capacidade}}</code>, <code>{{pontos}}</code> e <code>{{var:nome}}</code>. Um botão pode reiniciar a partida. Veja tudo funcionando na <a href="/?exemplo=estacao">Estação 17</a>.</p>
-<p>Escolha <strong>Plataforma 2D desenhada</strong> para mostrar as camadas <strong>Cenário 2D</strong> e <strong>Personagem 2D</strong> durante a partida. Selecione um retângulo, uma elipse ou um caminho fechado em <strong>Cenário 2D</strong> e marque <strong>Colisão sólida</strong>. O contorno verde mostra a área retangular que bloqueia o jogador e pode servir de piso, parede ou teto. Cada desenho do cenário aparece em <strong>Objetos 2D</strong> na lista da cena. Abra <strong>Eventos</strong> pelo desenho ou pela lista para usar os mesmos gatilhos e ações do editor. Defina um <strong>Canal de eventos</strong> para habilitar ou desativar o desenho e sua colisão por outra regra. Use <strong>Novo Projeto 2D</strong> no menu para começar direto no editor vetorial. Nas propriedades de um desenho do cenário, marque <strong>Ponto inicial do jogador</strong> ou informe o <strong>Dano ao tocar</strong>. Para encerrar uma missão, abra <strong>Eventos</strong> e combine <strong>Ao pressionar E perto do objeto</strong> com <strong>Concluir missão</strong>. No <a href="/?exemplo=farol-2d">Farol de Papel</a>, a alavanca abre o portão e o marco de chegada conclui a missão.</p>
+<p>Escolha <strong>Plataforma 2D desenhada</strong> para mostrar as camadas <strong>Cenário 2D</strong> e <strong>Personagem 2D</strong> durante a partida. Selecione um retângulo, uma elipse ou um caminho fechado em <strong>Cenário 2D</strong> e marque <strong>Colisão sólida</strong>. O contorno verde mostra a área retangular que bloqueia o jogador e pode servir de piso, parede ou teto. Cada desenho do cenário aparece em <strong>Objetos 2D</strong> na lista da cena. Abra <strong>Eventos</strong> pelo desenho ou pela lista para escolher entre os gatilhos de contato, proximidade e interação do desenho. Defina um <strong>Canal de eventos</strong> para habilitar ou desativar o desenho e sua colisão por outra regra. Use <strong>Novo Projeto 2D</strong> no menu para começar direto no editor vetorial. Nas propriedades de um desenho do cenário, marque <strong>Ponto inicial do jogador</strong> ou informe o <strong>Dano ao tocar</strong>. Para encerrar uma missão, abra <strong>Eventos</strong> e combine <strong>Ao pressionar E perto do objeto</strong> com <strong>Concluir missão</strong>. No <a href="/?exemplo=farol-2d">Farol de Papel</a>, a alavanca abre o portão e o marco de chegada conclui a missão.</p>
 <p>Para animar, escolha a camada e clique em <strong>Animar</strong>. Na timeline, crie ou escolha uma animação e selecione o tempo. No desenho, use <strong>Mover</strong>, <strong>Girar</strong> ou <strong>Escalar</strong>. Soltar o mouse grava a pose. Para alterar valores digitados, use <strong>Gravar quadro</strong>. Nos campos de pivô, você pode escolher o ponto de rotação do desenho. Para iniciar por evento, escolha a ação <strong>Reproduzir animação</strong>, o desenho e o clipe. No Farol de Papel, a alavanca inicia <strong>Luz do farol</strong> ao pressionar <kbd>E</kbd>. Na camada Personagem 2D, selecione <strong>Ao andar ou correr</strong> para vincular a animação ao movimento. Veja o clipe <strong>Caminhada</strong> no Farol de Papel.</p>
 <p>Clique em <strong>Aplicar à cena</strong>, teste o jogo e use <strong>Salvar</strong> para guardar a edição no projeto.</p>
 </section>
@@ -118,9 +165,9 @@
 </section>
 <section id="publicar"><h2>9. Salvar, colaborar e publicar</h2>
 <ul>
-<li><strong>Entrar → Criar conta</strong> cadastra nome, e-mail e senha. Use <strong>Salvar</strong> para guardar a cena na conta ou, como visitante, neste navegador. Abra os rascunhos em <strong>Projetos</strong>.</li>
+<li><strong>Entrar → Criar conta</strong> cadastra nome, e-mail e senha. Use <strong>Salvar</strong> para guardar o projeto na conta após entrar. Abra os rascunhos em <strong>Projetos</strong>.</li>
 <li><strong>Projetos → Colaboradores</strong> aparece para o dono do rascunho salvo na conta. Informe o e-mail de uma conta existente e escolha <strong>Visualizar e testar</strong> ou <strong>Editar e salvar</strong>. O projeto aparece na lista da outra pessoa. O dono pode alterar ou revogar o acesso e publicar. Se a revisão avançou, reabra o projeto para carregar as alterações mais recentes antes de salvar.</li>
-<li>Escolha uma categoria em <strong>Objetivos e HUD</strong>. Use <strong>Publicar link → Copiar link</strong> para compartilhar. Ao publicar mudanças, <strong>Atualizar publicação</strong> mantém o mesmo link. Salvar um rascunho e atualizar a publicação são etapas distintas.</li>
+<li>Escolha uma categoria em <strong>Objetivos e HUD</strong>. Use <strong>Publicar → Publicar aqui → Copiar link</strong> para compartilhar. Ao publicar mudanças, <strong>Atualizar publicação</strong> mantém o mesmo link. Salvar um rascunho e atualizar a publicação são etapas distintas.</li>
 <li>Use o menu no canto superior direito para abrir um novo projeto, consultar o manual ou voltar à página inicial.</li>
 </ul>
 </section>
@@ -152,6 +199,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Experimente as cenas <a href="/?exemplo=corrida">Circuito da Serra</a>, <a href="/?exemplo=cidade">Distrito 08</a> e <a href="/?exemplo=vale">Vale das Duas Margens</a>.</p>
 </section>
 <section id="scripts"><h2>Scripts JavaScript</h2>
+<p>Para adicionar um script ao jogador, procure <strong>Objetos da cena → Jogador → Scripts</strong>. Clique diretamente no botão Scripts da linha do Jogador. Confira se Objeto está em Jogador e marque Usar neste objeto. O primeiro script vazio aparece automaticamente. Para testar, coloque <code>console.log("Olá");</code> dentro de <code>start()</code>, depois clique em Verificar, Aplicar scripts e Testar jogo. Abra o Console na parte inferior para ver a mensagem.</p>
 <p>Selecione um caixote, clique em <strong>Scripts</strong> junto a Preview e confira o campo Objeto. Cada novo script recebe um nome livre, como Script1.js, e dois métodos vazios. Para testar, escreva <code>console.log("Iniciou");</code> dentro de <code>start()</code>, clique em <strong>Aplicar scripts</strong> e depois em <strong>Testar jogo</strong>. Confira a mensagem no Console na parte inferior.</p>
 <p>Para usar o mesmo código em outra peça, escolha o script na lista, mude Objeto e marque <strong>Usar neste objeto</strong>. Cada vínculo guarda seus valores. Desmarcar remove o vínculo atual. Excluir script remove todos os vínculos dele na cena. Use Verificar depois de editar o código e Ctrl+S para aplicar à cena. Salve o projeto para manter as alterações.</p>
 <h3>Exemplo de interruptor</h3>
@@ -198,6 +246,267 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Em <code>static sync</code>, declare até 16 campos por vínculo e 256 por cena, com números, valores lógicos ou textos de até 200 caracteres. Só o servidor altera esses campos e as propriedades compartilhadas da cena. O cliente recebe os valores iniciais e as mudanças em <code>onSync</code>. O estado vive na sala enquanto houver jogadores. Mensagens e áudio são efeitos locais e não se repetem ao entrar depois.</p>
 <p>Use <code>Network.isServer</code> e <code>Network.isClient</code> para separar as responsabilidades. No teste individual, ambos são verdadeiros. O servidor executa os componentes que declaram rpc ou sync. Valide distância e regras do jogo no método remoto. Consulte <code>Network.players</code>, <code>Network.localPlayer</code> e os métodos <code>onNetworkStart()</code>, <code>onPlayerJoin(player)</code> e <code>onPlayerLeave(player)</code>. A versão exportada independente funciona em modo individual.</p>
 </section>
+<section id="painel"><h2>Seleção, grupos e propriedades</h2>
+<p>No Catálogo à esquerda, expanda a categoria ou pesquise pelo nome. Passe o mouse para ver a prévia. Um clique seleciona o item. Para criar uma instância, arraste até a cena e solte. Em Primitivas há Cubo, Esfera, Cilindro, Triângulo, Retângulo e Quad.</p>
+<p>Para renomear uma peça, selecione-a em Objetos da cena à direita e edite Nome da peça em Propriedades. O lápis na lista também permite renomear. O X fecha o painel sem excluir o objeto. Arraste as divisórias laterais para alargar os painéis.</p>
+<p>Para editar uma peça dentro de um grupo sem desagrupar, expanda a seta do grupo e clique no nome da filha. Clicar no cenário seleciona o grupo inteiro ao soltar o mouse. Arrastar para orbitar preserva a seleção. Agrupar organiza esta cena. Para reutilizar a montagem em outra, use Conjuntos reutilizáveis → Salvar seleção.</p>
+</section>
+<section id="salvamento"><h2>Salvar e recuperar projetos</h2>
+<p>Faça login em Entrar e use Salvar. O salvamento automático espera 5 segundos após a última mudança. Cada nova edição reinicia a espera. Sem conta, durante o teste, na versão publicada ou com permissão de visualização, o salvamento automático não grava. Antes de fechar, confira a confirmação de salvamento.</p>
+<p>Em Projetos, identifique o rascunho pela prévia e pelo nome. Para continuar em outro navegador, entre na mesma conta. O menu de três barras oferece Novo projeto, Novo projeto 2D, Manual e Fechar. Fechar volta à página inicial mantendo a sessão.</p>
+<p>Para abrir a ajuda, clique no gato Miau e escreva sua pergunta. Arraste o gato para reposicioná-lo. Se o fechou no X, use o menu → Miau · Ajuda. Após 45 segundos sem edição ele dorme. Clique no Miau para acordá-lo e abrir o chat. Uma alteração do projeto também o acorda antes de salvar.</p>
+</section>
+<section id="fases"><h2>Cenas, fases e ponto de chegada</h2>
+<p>Para criar uma fase, abra Cenas → Adicionar cena. Cena em edição escolhe qual mapa modificar. Edite Nome da cena para identificá-lo. Escolha a cena inicial separadamente para definir onde começa o jogo. Para mudar onde o jogador nasce dentro da fase, posicione o Ponto inicial.</p>
+<p>Para criar um portal, adicione uma segunda cena e prepare o destino. Volte à primeira, abra Eventos da peça de saída → Adicionar evento → Ao tocar o objeto → Trocar de cena. Escolha a cena de destino e o Ponto de chegada. Marque separadamente Manter vida, Manter inventário e Manter pontuação conforme o que deve atravessar com o jogador.</p>
+<p>No multiplayer, a troca de cena vale para cada jogador. Quem ficou na fase anterior continua nela. Teste o portal da Travessia dos Cristais com duas janelas na mesma sala e atravesse primeiro em apenas uma.</p>
+</section>
+<section id="jogador"><h2>Propriedades do jogador e câmera</h2>
+<p>Em Objetos da cena → Jogador → Propriedades, ajuste Vida inicial e Arma equipada. Friend Fire permite dano entre jogadores. Reiniciar a partida ao morrer reinicia o jogo em vez de apenas reposicionar o personagem. Finalize em Aplicar propriedades. Para mudar o visual do avatar use Personagem.</p>
+<p>Para mudar a velocidade ou configurar pulo duplo, abra Jogador → Propriedades. Velocidade de caminhada usa unidades por segundo. Altura do pulo controla a subida e Duração do pulo controla o tempo no ar. Reduza a duração se avançar demais. Em Pulos antes de tocar o chão escolha 1 para pulo simples ou 2 para pulo duplo. Clique em Aplicar propriedades.</p>
+<p>Em Jogador → Propriedades → Tipo de câmera, escolha Terceira pessoa e configure Visão disponível para permitir ambas ou fixar só uma. Com ambas, aproxime ao máximo com a rodinha para entrar em primeira pessoa e afaste para sair. A cabeça acompanha a inclinação. Esc libera o cursor. Plataforma usa câmera lateral sem zoom.</p>
+</section>
+<section id="preview"><h2>Preview e navegação livre</h2>
+<p>Ao lado de Editor 3D e Editor 2D, clique em Preview para ver a iluminação a partir do nascimento do jogador. Arraste o mouse para olhar, use WASD ou setas para navegar, Q para descer, E para subir, Shift para acelerar e R para voltar ao início. Volte pela aba do editor. Para executar eventos e scripts use Testar jogo.</p>
+</section>
+<section id="efeitos"><h2>Luzes, lanternas e partículas</h2>
+<p>Para criar uma lâmpada, selecione a peça e marque Emitir luz em Componentes do objeto. Em Tipo de luz escolha Pontual · lâmpada para iluminar ao redor ou Direcional · refletor para um feixe. Ajuste cor, intensidade, alcance e altura. No refletor ajuste o ângulo e gire a peça acompanhando o cone amarelo. Para iluminar sem mostrar uma peça, use Vazio.</p>
+<p>Para acender por interruptor, marque Começar desligada na luz. Em Eventos do interruptor use Ao pressionar E perto do objeto → Ligar luz. Escolha a luz como alvo. Para apagar, configure outra regra com Desligar luz. Confira o resultado em Testar jogo.</p>
+<p>Para fazer uma lanterna como acessório, abra Personagem → Modelar acessório. Ative Emitir luz, escolha Direcional · refletor e defina Direção segue a peça. Gire essa parte até o cone amarelo apontar para o destino. Também é possível emitir partículas no acessório. A lanterna é equipamento.</p>
+<p>Para criar partículas, adicione Vazio ou selecione uma peça → Componentes do objeto → Emitir partículas. Escolha Faíscas, Fumaça ou Brilho e aplique a predefinição. Ajuste cor, emissão, duração, tamanho, velocidade vertical, dispersão, aceleração e altura. Use Ligar partículas e Desligar partículas em eventos para controlar a emissão.</p>
+</section>
+<section id="regras"><h2>Configurar gatilhos e ações</h2>
+<p>Para criar um evento, clique em Eventos na linha da peça ou do Jogador → Adicionar evento. Pesquise em Quando pelo gatilho e em Ação pelo que acontecerá. Se faltar uma opção, confira Onde executar. Para uma regra global selecione Cena inteira. Uma zona só é necessária para delimitar uma região.</p>
+<p>Para repetir a cada meio segundo, em Cena inteira escolha A cada intervalo e informe 0,5 em Intervalo (s). O campo aceita de 0,01 a 180 segundos, inclusive frações. Também aparece em condições contínuas como Enquanto toca o objeto, Enquanto estiver na zona e Está correndo. Ao pular dispara no início e Está pulando acompanha o estado.</p>
+<p>Para mudar a cor por evento, na linha da peça abra Eventos → Adicionar evento → Ao tocar o objeto. Em Ação escolha Objetos → Mudar propriedade. Escolha o objeto de destino, a propriedade Cor e a nova cor. As mudanças durante a partida são temporárias. Para um desenho 2D procure Preenchimento. A lista depende do tipo e dos componentes do alvo.</p>
+<p>Para abrir uma porta com uma tecla, na porta escolha Eventos → Ao pressionar uma tecla perto do objeto. Defina Q e a ação Abrir esta porta. Adicione Exigir item no inventário para conferir um cartão. Para responder ao teclado em qualquer lugar use Jogador → Eventos → Ao pressionar uma tecla.</p>
+<p>Para perseguir ao ver o jogador, ative Perseguir jogador e Perseguir só depois de ver o jogador. Ajuste alcance e campo de visão. Para patrulhar antes do alerta, configure Mover por percurso. Use Ao ver o jogador para reagir à detecção e Ao receber um golpe → Alertar perseguidor para acordá-lo mesmo fora do campo de visão.</p>
+<p>Para reagir à destruição, habilite Recebe dano na peça. Configure Vida máxima do objeto, Multiplicador de dano e Sumir ao chegar a zero. Em Eventos da peça escolha Ao morrer (vida zerada) → Concluir missão. Para reagir à morte do jogador abra Eventos na linha Jogador e escolha Ao morrer.</p>
+</section>
+<section id="animar"><h2>Animar modelos 3D e desenhos 2D</h2>
+<p>Para animar um modelo gerado por IA, abra Catálogo personalizado → Editar → Animar. Crie uma animação, dê um nome e escolha a duração. Selecione o modelo inteiro ou uma parte. Em Tempo (s) zero use Gravar quadro. Avance na linha do tempo, mova, gire ou escale e grave outro quadro. Confira em Reproduzir. Repetir mantém o ciclo. Salve o modelo ou use Salvar como novo item para preservar o original.</p>
+<p>Para iniciar só por evento, desmarque Reproduzir automaticamente no jogo. Escolha Reproduzir animação e indique o alvo e a animação. Para gestos de personagens use Reproduzir animação de personagem.</p>
+<p>No Farol de Papel, para girar o feixe no Editor 2D, selecione Cenário 2D → Animar e o desenho da luz. Registre a posição inicial, avance o tempo, use Girar e solte. Faça mais quadros em tempos diferentes. Na alavanca use Eventos → Ao pressionar E perto do objeto → Reproduzir animação e selecione a animação do feixe. Teste perto da alavanca.</p>
+</section>
+<section id="codigo"><h2>Scripts de objetos e propriedades</h2>
+<p>Para ler o nome da peça em JavaScript use <code>this.gameObject.name</code>. Para mudar a cor de uma peça 3D por script use <code>this.gameObject.set("color","#ff6600")</code>. No desenho 2D use <code>this.gameObject.set("fill","#ff6600")</code>. Para acessar o componente de luz use <code>const luz = this.getComponent("Light")</code> e confira se existe antes de ler seus campos.</p>
+<p>Para reduzir a escala ao colidir com o jogador, coloque este método dentro da classe do script da peça sólida. A escala aceita zero. Para uma zona use onTriggerEnter no lugar de onCollisionEnter.</p>
+<pre>onCollisionEnter(player) {
+  this.transform.scale.set(0.1, 0.1, 0.1);
+  console.log(this.gameObject.name);
+}</pre>
+<p>Para localizar outra peça por nome no script, use <code>const porta = Scene.find("Porta azul")</code>. Confira se encontrou o objeto antes de usá-lo. Dê nomes distintos às peças. Para acessar o jogador, use <code>Scene.player</code>.</p>
+<p>Para chamar uma função de script por evento, crie um método como <code>ativar() { UI.message("Ativado") }</code> dentro da classe. Aplique o script à peça. Na ação Executar função de script selecione a peça em Objeto e escreva <code>ativar</code> em Função, sem parênteses.</p>
+<p>Para disparar um evento visual pelo script, chame <code>Events.emit("abrir")</code> em um método. Em Eventos → Cena inteira → Ao receber sinal de script, escreva <code>abrir</code> em Sinal. Use Mostrar mensagem como ação para conferir o recebimento em Testar jogo.</p>
+<p>Para depurar, use Verificar → Aplicar scripts → Testar jogo e consulte o console inferior. Confira Objeto e Usar neste objeto se o método não executar. Um novo script começa com start() e update(dt) vazios.</p>
+</section>
+<section id="exportar"><h2>Exportar HTML5, Windows, Linux e macOS</h2>
+<p>Para baixar o jogo para um site, abra Publicar → HTML5. Extraia o ZIP, preserve as subpastas e hospede o conteúdo em um servidor HTTP ou HTTPS. Abra index.html pelo endereço do site. Para usar salas multiplayer, use Publicar aqui na Miau Engine. A exportação independente é individual.</p>
+<p>Para computador, abra Publicar e escolha Windows, Linux ou macOS. Selecione a arquitetura correspondente quando disponível. Extraia o ZIP inteiro e abra o executável ou aplicativo com o nome do jogo. Mantenha os arquivos de suporte junto dele. Para consoles, as opções abrem informações de parceria e ajuda.</p>
+<p>Na página inicial, Jogos publicados mostra até oito jogos. Mais novos ordena por data e Populares por partidas. Use Explorar Mais para pesquisar e filtrar. Ao jogar, use os três pontos para sair e voltar à origem com os filtros da lista.</p>
+</section>
+<!-- referencia gerada -->
+<section id="quando-cena"><h2>Gatilhos de eventos · Cena inteira</h2>
+<p><strong>Cena e tempo</strong> · Ao iniciar a cena · A cada intervalo · Ao receber sinal de script</p>
+</section>
+<section id="quando-jogador"><h2>Gatilhos de eventos · Jogador</h2>
+<p><strong>Teclado</strong> · Ao pressionar uma tecla</p>
+<p><strong>Missões</strong> · Ao concluir a missão</p>
+<p><strong>Movimento</strong> · Ao pular · Está andando · Está pulando · Está correndo</p>
+<p><strong>Vida e combate</strong> · Ao tomar dano · Ao receber um golpe · Ao morrer · Ao disparar</p>
+<p><strong>Inventário</strong> · Ao coletar um item · Ao equipar um item · Ao desequipar um item · Ao usar um item · Ao largar um item · Ao entregar um item</p>
+</section>
+<section id="quando-objeto"><h2>Gatilhos de eventos · Objeto 3D</h2>
+<p><strong>Visão</strong> · Ao ver o jogador</p>
+<p><strong>Teclado</strong> · Ao pressionar uma tecla perto do objeto</p>
+<p><strong>Contato e proximidade</strong> · Ao tocar o objeto · Ao parar de tocar · Enquanto toca o objeto · Quando o jogador estiver perto</p>
+<p><strong>Interação e diálogo</strong> · Ao pressionar E perto do objeto · Ao escolher resposta no diálogo</p>
+<p><strong>Vida e combate</strong> · Ao acertar com disparo · Ao receber um golpe · Ao morrer (vida zerada)</p>
+<p><strong>Veículos e corrida</strong> · Ao entrar no veículo · Ao sair do veículo · Ao passar pelo ponto de corrida</p>
+<p><strong>Percurso</strong> · Ao chegar a um ponto do percurso</p>
+<p><strong>Inventário</strong> · Quando este item for coletado · Ao receber uma entrega</p>
+</section>
+<section id="quando-desenho"><h2>Gatilhos de eventos · Objeto 2D</h2>
+<p><strong>Contato e proximidade</strong> · Ao tocar o objeto · Ao parar de tocar · Enquanto toca o objeto · Quando o jogador estiver perto</p>
+<p><strong>Interação</strong> · Ao pressionar E perto do objeto · Ao pressionar uma tecla perto do objeto</p>
+</section>
+<section id="quando-zona"><h2>Gatilhos de eventos · Zona de gatilho</h2>
+<p><strong>Zona</strong> · Ao entrar · Ao sair · Enquanto estiver na zona</p>
+</section>
+<section id="acoes"><h2>Ações de eventos por categoria</h2>
+<p>Abra Ação e pesquise pelo nome. A lista depende do objeto, dos componentes e dos destinos disponíveis.</p>
+<p><strong>Cenas</strong> · Trocar de cena</p>
+<p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
+<p><strong>Variáveis e pontos</strong> · Definir variável · Somar à variável · Somar pontos</p>
+<p><strong>Iluminação e partículas</strong> · Ligar luz · Desligar luz · Ligar partículas · Desligar partículas · Ligar lanterna · Desligar lanterna</p>
+<p><strong>Mensagens e sons</strong> · Mostrar mensagem · Tocar som</p>
+<p><strong>Jogador e combate</strong> · Curar jogador · Causar dano ao jogador · Teletransportar jogador · Equipar arma · Desequipar arma · Soco no jogador</p>
+<p><strong>Personagens</strong> · Reproduzir animação de personagem · Alertar perseguidor</p>
+<p><strong>Inventário</strong> · Adicionar ao inventário · Retirar do inventário · Coletar item</p>
+<p><strong>Missões</strong> · Iniciar missão · Concluir etapa · Concluir missão</p>
+</section>
+<section id="campos-3d"><h2>Mudar propriedade · campos 3D</h2>
+<p>Localize o campo pelo nome no evento. A chave interna identifica o campo no projeto. Os índices i dos pontos adicionais e assentos começam em zero. Só aparecem campos aplicáveis ao alvo.</p>
+<h3>Objeto</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Nome</td><td><code>name</code></td><td>texto</td></tr>
+<tr><td>Cor</td><td><code>color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Habilitado</td><td><code>enabled</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Comportamento</td><td><code>behavior</code></td><td>Sólido, Decoração, Perigo, Colecionável, Objetivo final, Ponto inicial</td></tr>
+<tr><td>X</td><td><code>x</code></td><td>-80 a 80</td></tr>
+<tr><td>Altura</td><td><code>y</code></td><td>-8 a 40</td></tr>
+<tr><td>Z</td><td><code>z</code></td><td>-80 a 80</td></tr>
+<tr><td>Giro X</td><td><code>rotationX</code></td><td>-360 a 360</td></tr>
+<tr><td>Giro Y</td><td><code>rotation</code></td><td>-360 a 360</td></tr>
+<tr><td>Giro Z</td><td><code>rotationZ</code></td><td>-360 a 360</td></tr>
+<tr><td>Escala X</td><td><code>scale</code></td><td>0 a 5</td></tr>
+<tr><td>Escala Y</td><td><code>scaleY</code></td><td>0 a 5</td></tr>
+<tr><td>Escala Z</td><td><code>scaleZ</code></td><td>0 a 5</td></tr>
+</tbody></table>
+<h3>Ativação</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Canal</td><td><code>activation.channel</code></td><td>texto</td></tr>
+<tr><td>Desativado</td><td><code>activation.startsDisabled</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Gatilho</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Canal</td><td><code>encounter.channel</code></td><td>texto</td></tr>
+<tr><td>Chance (%)</td><td><code>encounter.chance</code></td><td>0 a 100</td></tr>
+<tr><td>Intervalo (s)</td><td><code>encounter.interval</code></td><td>0.01 a 180</td></tr>
+<tr><td>Ação</td><td><code>encounter.action</code></td><td>Perseguir, Habilitar, Desativar</td></tr>
+<tr><td>Disparar</td><td><code>encounter.event</code></td><td>Ao entrar, Ao sair, Enquanto estiver na zona</td></tr>
+<tr><td>Alvos</td><td><code>encounter.execution</code></td><td>Sortear um, Executar todos</td></tr>
+<tr><td>Duração</td><td><code>encounter.duration</code></td><td>2 a 120</td></tr>
+<tr><td>Velocidade</td><td><code>encounter.speed</code></td><td>1 a 10</td></tr>
+<tr><td>Distância</td><td><code>encounter.distance</code></td><td>2 a 20</td></tr>
+</tbody></table>
+<h3>Perseguição</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Velocidade</td><td><code>components.pursue.speed</code></td><td>1 a 10</td></tr>
+</tbody></table>
+<h3>Visão</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Alcance</td><td><code>components.pursue.vision.range</code></td><td>2 a 20</td></tr>
+<tr><td>Campo de visão</td><td><code>components.pursue.vision.angle</code></td><td>20 a 360</td></tr>
+</tbody></table>
+<h3>Vida</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Vida máxima</td><td><code>components.health.health</code></td><td>1 a 10000</td></tr>
+<tr><td>Multiplicador de dano</td><td><code>components.health.multiplier</code></td><td>0.01 a 100</td></tr>
+<tr><td>Sumir ao chegar a zero</td><td><code>components.health.hide</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Dano por arma</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Pistola</td><td><code>components.health.damage.pistol</code></td><td>0 a 10000</td></tr>
+<tr><td>Metralhadora</td><td><code>components.health.damage.machine</code></td><td>0 a 10000</td></tr>
+<tr><td>Espingarda</td><td><code>components.health.damage.shotgun</code></td><td>0 a 10000</td></tr>
+<tr><td>Bazuca</td><td><code>components.health.damage.bazooka</code></td><td>0 a 10000</td></tr>
+</tbody></table>
+<h3>Luz</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Tipo</td><td><code>components.light.type</code></td><td>Pontual · lâmpada, Direcional · refletor</td></tr>
+<tr><td>Luz desligada</td><td><code>components.light.startsOff</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Cor da luz local</td><td><code>components.light.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Intensidade da luz local</td><td><code>components.light.intensity</code></td><td>0.1 a 120</td></tr>
+<tr><td>Alcance da luz local</td><td><code>components.light.range</code></td><td>1 a 30</td></tr>
+<tr><td>Abertura do feixe (°)</td><td><code>components.light.angle</code></td><td>10 a 140</td></tr>
+<tr><td>Altura da luz</td><td><code>components.light.height</code></td><td>-8 a 12</td></tr>
+</tbody></table>
+<h3>Partículas</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Cor</td><td><code>components.particles.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Taxa</td><td><code>components.particles.rate</code></td><td>1 a 400</td></tr>
+<tr><td>Duração</td><td><code>components.particles.lifetime</code></td><td>0.1 a 6</td></tr>
+<tr><td>Tamanho</td><td><code>components.particles.size</code></td><td>0.05 a 2</td></tr>
+<tr><td>Velocidade</td><td><code>components.particles.speed</code></td><td>-8 a 8</td></tr>
+<tr><td>Dispersão</td><td><code>components.particles.spread</code></td><td>0 a 8</td></tr>
+<tr><td>Gravidade</td><td><code>components.particles.gravity</code></td><td>-12 a 12</td></tr>
+<tr><td>Altura</td><td><code>components.particles.offset</code></td><td>-8 a 12</td></tr>
+<tr><td>Partículas desligadas</td><td><code>components.particles.startsOff</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Veículo</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Velocidade máxima</td><td><code>components.vehicle.maxSpeed</code></td><td>3 a 35</td></tr>
+<tr><td>Aceleração</td><td><code>components.vehicle.acceleration</code></td><td>1 a 30</td></tr>
+<tr><td>Direção</td><td><code>components.vehicle.steering</code></td><td>0.5 a 4</td></tr>
+<tr><td>Altura do banco</td><td><code>components.vehicle.seatHeight</code></td><td>0.3 a 8</td></tr>
+</tbody></table>
+<h3>Percurso</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Velocidade</td><td><code>components.path.speed</code></td><td>0.2 a 20</td></tr>
+<tr><td>Repetição</td><td><code>components.path.repeat</code></td><td>Só uma vez, Em circuito, Ida e volta</td></tr>
+<tr><td>Pausa inicial</td><td><code>components.path.startPause</code></td><td>0 a 60</td></tr>
+</tbody></table>
+<h3>Ponto N do percurso</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>X</td><td><code>components.path.points.i.x</code></td><td>-80 a 80</td></tr>
+<tr><td>Y</td><td><code>components.path.points.i.y</code></td><td>-40 a 40</td></tr>
+<tr><td>Z</td><td><code>components.path.points.i.z</code></td><td>-80 a 80</td></tr>
+<tr><td>Pausa</td><td><code>components.path.points.i.pause</code></td><td>0 a 60</td></tr>
+</tbody></table>
+<h3>Assento N</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Função</td><td><code>components.seats.i.role</code></td><td>Motorista, Passageiro</td></tr>
+<tr><td>X</td><td><code>components.seats.i.x</code></td><td>-8 a 8</td></tr>
+<tr><td>Y</td><td><code>components.seats.i.y</code></td><td>0.3 a 8</td></tr>
+<tr><td>Z</td><td><code>components.seats.i.z</code></td><td>-8 a 8</td></tr>
+</tbody></table>
+<h3>Água</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Profundidade</td><td><code>components.water.depth</code></td><td>0.5 a 12</td></tr>
+<tr><td>Velocidade de nado</td><td><code>components.water.speed</code></td><td>1 a 10</td></tr>
+<tr><td>Direção da correnteza</td><td><code>components.water.direction</code></td><td>-360 a 360</td></tr>
+<tr><td>Força da correnteza</td><td><code>components.water.strength</code></td><td>0 a 10</td></tr>
+</tbody></table>
+<h3>Corrida</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Ordem</td><td><code>components.raceGate.order</code></td><td>1 a 30</td></tr>
+<tr><td>Linha de chegada</td><td><code>components.raceGate.finish</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Voltas</td><td><code>components.raceGate.laps</code></td><td>1 a 12</td></tr>
+<tr><td>Raio</td><td><code>components.raceGate.radius</code></td><td>0.5 a 12</td></tr>
+<tr><td>Exigir veículo</td><td><code>components.raceGate.vehicleOnly</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Contagem regressiva</td><td><code>components.raceGate.countdown</code></td><td>1 a 15</td></tr>
+</tbody></table>
+<h3>Inventário</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Item</td><td><code>components.inventoryPickup.item</code></td><td>texto</td></tr>
+<tr><td>Quantidade</td><td><code>components.inventoryPickup.amount</code></td><td>1 a 999</td></tr>
+<tr><td>Coletar ao tocar</td><td><code>components.inventoryPickup.onTouch</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Coleta individual</td><td><code>components.inventoryPickup.perPlayer</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Dano ao tocar</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Dano</td><td><code>components.damageOnTouch.amount</code></td><td>1 a 100</td></tr>
+<tr><td>Intervalo</td><td><code>components.damageOnTouch.interval</code></td><td>0.2 a 30</td></tr>
+</tbody></table>
+<h3>Cura ao tocar</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Cura</td><td><code>components.healOnTouch.amount</code></td><td>1 a 100</td></tr>
+<tr><td>Sumir ao curar</td><td><code>components.healOnTouch.consume</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Componentes</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Recebe dano</td><td><code>component.health</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Luz local</td><td><code>component.light</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Partículas</td><td><code>component.particles</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Perseguir jogador</td><td><code>component.pursue</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Água</td><td><code>component.water</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Checkpoint</td><td><code>component.checkpoint</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Causa dano ao tocar</td><td><code>component.damageOnTouch</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Cura ao tocar</td><td><code>component.healOnTouch</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Coleta no inventário</td><td><code>component.inventoryPickup</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+</section>
+<section id="campos-2d"><h2>Mudar propriedade · campos 2D</h2>
+<p>Localize o campo pelo nome no evento. A chave interna identifica o campo no projeto. Os índices i dos pontos adicionais e assentos começam em zero. Só aparecem campos aplicáveis ao alvo.</p>
+<h3>Desenho 2D</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Nome</td><td><code>2d.name</code></td><td>texto</td></tr>
+<tr><td>Habilitado</td><td><code>2d.enabled</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Texto</td><td><code>2d.text</code></td><td>texto</td></tr>
+<tr><td>Tamanho do texto</td><td><code>2d.fontSize</code></td><td>8 a 100</td></tr>
+<tr><td>X</td><td><code>2d.x</code></td><td>-4096 a 4096</td></tr>
+<tr><td>Y</td><td><code>2d.y</code></td><td>-4096 a 4096</td></tr>
+<tr><td>Largura</td><td><code>2d.w</code></td><td>1 a 1920</td></tr>
+<tr><td>Altura</td><td><code>2d.h</code></td><td>1 a 1080</td></tr>
+<tr><td>Pivô X</td><td><code>2d.pivotX</code></td><td>-4096 a 4096</td></tr>
+<tr><td>Pivô Y</td><td><code>2d.pivotY</code></td><td>-4096 a 4096</td></tr>
+<tr><td>Preenchimento</td><td><code>2d.fill</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Contorno</td><td><code>2d.stroke</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Espessura do contorno</td><td><code>2d.strokeWidth</code></td><td>0 a 32</td></tr>
+<tr><td>Fechar caminho</td><td><code>2d.closed</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Colisão sólida</td><td><code>2d.collision</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Ponto inicial</td><td><code>2d.spawn</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Dano ao tocar</td><td><code>2d.touchDamage</code></td><td>0 a 1000</td></tr>
+<tr><td>Intervalo do dano</td><td><code>2d.damageInterval</code></td><td>0.2 a 30</td></tr>
+<tr><td>Recebe dano</td><td><code>2d.receivesDamage</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Multiplicador de dano</td><td><code>2d.damageMultiplier</code></td><td>0.01 a 100</td></tr>
+<tr><td>Vida máxima</td><td><code>2d.maxHealth</code></td><td>1 a 10000</td></tr>
+<tr><td>Canal</td><td><code>2d.channel</code></td><td>texto</td></tr>
+<tr><td>Desativado</td><td><code>2d.startsDisabled</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+</section>
+<!-- fim referencia -->
 <footer><a href="#top">Voltar ao topo</a> · <a href="/">Abrir o editor</a></footer>
 </main></body>
 </html>

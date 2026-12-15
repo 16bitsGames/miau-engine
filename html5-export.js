@@ -26,7 +26,7 @@ function collectResources(value,sounds,weapons) {
 async function runtimeFiles(root) {
   const publicRoot = join(root,'public');
   const paths = (await readdir(publicRoot)).filter(name=>name.endsWith('.js'));
-  paths.push('style.css');
+  paths.push('style.css','miau.svg');
   const files = await Promise.all(paths.map(async name=>[name,await readFile(join(publicRoot,name))]));
   const html = await readFile(join(publicRoot,'index.html'),'utf8');
   const homeStart = html.indexOf('<main id="start-screen"');
@@ -37,6 +37,7 @@ async function runtimeFiles(root) {
     .replace('<html lang="pt-BR">','<html lang="pt-BR" data-html5-game>')
     .replace('href="/style.css"','href="./style.css"')
     .replace('<link rel="stylesheet" href="/home.css">','')
+    .replaceAll('"/miau.svg"','"./miau.svg"')
     .replaceAll('"/vendor/three/','"./vendor/three/');
   files.push(['index.html',strToU8(page+'<script type="module" src="./main.js"></script>\n</body></html>\n')]);
   const vendor = join(root,'node_modules','three');
@@ -75,10 +76,10 @@ export async function buildGameFiles({root,db,starter,scene}) {
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
   for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];
   files['LEIA-ME.txt'] = strToU8(
-    'Mundo Lab · Exportação HTML5\r\n\r\n'
+    'Miau Engine · Exportação HTML5\r\n\r\n'
     +'Extraia o ZIP e envie todos os arquivos para a mesma pasta do seu site, mantendo as subpastas.\r\n'
     +'Abra o index.html pelo endereço HTTP ou HTTPS do site. Para testar no computador, use um servidor HTTP local.\r\n'
-    +'O jogo roda em modo individual. Salas multiplayer e serviços de conta dependem do Mundo Lab.\r\n'
+    +'O jogo roda em modo individual. Salas multiplayer e serviços de conta dependem da Miau Engine.\r\n'
   );
   return files;
 }

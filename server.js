@@ -1,6 +1,7 @@
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
+import {attachBit} from "./bit-assistant.js";
 import {vaultId,vaultExample} from './public/examples/cofre.js';
 import {scriptBundle} from './script-bundle.js';
 import { exportHtml5 } from './html5-export.js';
@@ -439,10 +440,10 @@ app.post('/api/exports/:format',async (req,res)=>{
     res.set('Cache-Control','no-store');
     if (format!=='html5') {
       const zip = await exportDesktop(format,options);
-      res.attachment('mundo-lab-'+format+'.zip');
+      res.attachment('miau-engine-'+format+'.zip');
       await pipeline(zip,res);
     } else {
-      res.attachment('mundo-lab-html5.zip').send(await exportHtml5(options));
+      res.attachment('miau-engine-html5.zip').send(await exportHtml5(options));
     }
   } catch (error) {
     if (!res.headersSent && [400,413,503].includes(error.status)) return res.status(error.status).json({error:error.message});
@@ -556,6 +557,7 @@ app.get('/api/worlds/:id', async (req,res)=>{
   if (!rows.length) return res.status(404).json({error:'Mundo não encontrado.'});
   res.json(rows[0].data);
 });
+attachBit(app);
 attachAccounts(app,()=>db,world);
 attachSounds(app,()=>db);
 attachModels(app,()=>db);
@@ -642,7 +644,7 @@ try {
     const definitions = custom.length ? await db.query('SELECT item FROM catalog WHERE id=ANY($1::text[])',[custom]) : {rows:[]};
     return {...data,assetDefinitions:definitions.rows.map(row=>row.item)};
   },publicOrigin);
-  console.log('Mundo Lab: http://localhost:'+port);
+  console.log('Miau Engine: http://localhost:'+port);
   for (const signal of ['SIGINT','SIGTERM']) process.once(signal,()=>shutdown().finally(()=>process.exit()));
 } catch(error) {
   console.error(error);

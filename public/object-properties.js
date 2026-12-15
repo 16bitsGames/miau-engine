@@ -155,3 +155,5 @@ export function applyObjectProperty(object,key,value,vector=false) {
   set(object,0);
   return true;
 }
+
+export function propertyReference(){return [...fields];}

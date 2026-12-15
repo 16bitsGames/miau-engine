@@ -1,4 +1,4 @@
-# Mundo Lab
+# Miau Engine
 
 Editor local para criar, testar, publicar e jogar cenas 3D no navegador com Three.js.
 
@@ -42,7 +42,7 @@ A geração usa [Structured Outputs da OpenAI](https://developers.openai.com/api
 Uma conta comum pode denunciar um jogo publicado na própria página do jogo.
 A fila **Moderação** só aparece para contas autorizadas. Para conceder o acesso,
 um administrador do PostgreSQL deve identificar o UUID da conta e atualizar
-a permissão no banco do Mundo Lab:
+a permissão no banco da Miau Engine:
 
 ```sql
 UPDATE accounts SET moderator = true WHERE id = '<uuid da conta>';
@@ -54,7 +54,7 @@ salas correspondentes. As decisões ficam registradas em `moderation_actions`.
 
 ## Hospedagem com Docker Compose
 
-O arquivo `compose.yaml` executa uma instância do Mundo Lab, PostgreSQL 17
+O arquivo `compose.yaml` executa uma instância da Miau Engine, PostgreSQL 17
 com volume persistente e Caddy como proxy HTTPS. As salas WebSocket mantêm
 o estado em memória, então mantenha uma única instância da aplicação.
 
@@ -77,7 +77,7 @@ itens com IA e inserir itens no catálogo exigem sessão.
 Para fazer backup em um shell Linux no servidor, use:
 
 ```sh
-docker compose --env-file .env.deploy exec -T database pg_dump -U mundo_lab -d mundo_lab -Fc > mundo-lab.dump
+docker compose --env-file .env.deploy exec -T database pg_dump -U mundo_lab -d mundo_lab -Fc > miau-engine.dump
 ```
 
 Para restaurar, use uma base vazia e execute `pg_restore` antes de iniciar

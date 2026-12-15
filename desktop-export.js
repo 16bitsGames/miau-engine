@@ -21,7 +21,7 @@ const runtimes = new Map();
 
 async function cacheRuntime({platform,size:runtimeSize,hash:runtimeHash}) {
   const archiveName = `electron-v${electronVersion}-${platform}.zip`;
-  const directory = join(tmpdir(),'mundo-lab-electron');
+  const directory = join(tmpdir(),'miau-engine-electron');
   const destination = join(directory,archiveName);
   await mkdir(directory,{recursive:true});
   if ((await stat(destination).catch(()=>null))?.size===runtimeSize) {
@@ -72,7 +72,7 @@ function desktopGameName(title) {
     if (Buffer.byteLength(shortened+character)>180) break;
     shortened += character;
   }
-  const name = shortened.replace(/^[. ]+|[. ]+$/g,'') || 'Mundo Lab';
+  const name = shortened.replace(/^[. ]+|[. ]+$/g,'') || 'Miau Engine';
   const reserved = /^(?:CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])(?:\s*\.|$)/i;
   return reserved.test(name) ? 'Jogo - '+name : name;
 }
@@ -131,7 +131,7 @@ export async function exportDesktop(format,options) {
       }
       output.addBuffer(launcher,appDirectory+'/main.cjs');
       output.addBuffer(Buffer.from(JSON.stringify({
-        name:'mundo-lab-game',productName:options.scene.title,version:'1.0.0',main:'main.cjs'
+        name:'miau-engine-game',productName:options.scene.title,version:'1.0.0',main:'main.cjs'
       })),appDirectory+'/package.json');
       for (const [name,value] of Object.entries(files)) {
         const [data,settings] = Array.isArray(value) ? value : [value,{}];
@@ -141,7 +141,7 @@ export async function exportDesktop(format,options) {
         ? 'Este pacote não está assinado nem notarizado para distribuição pública no macOS.\r\n'
         : 'Mantenha o executável junto com os outros arquivos da pasta.\r\n';
       output.addBuffer(Buffer.from(
-        `Mundo Lab · Jogo para ${targets[format].label}\r\n\r\nExtraia o ZIP inteiro e abra ${executable}.\r\n`
+        `Miau Engine · Jogo para ${targets[format].label}\r\n\r\nExtraia o ZIP inteiro e abra ${executable}.\r\n`
         +platformNote+'O jogo roda em modo individual.\r\n'
       ),'LEIA-ME.txt');
       output.end();

@@ -21,7 +21,8 @@ html[data-game-loading="pending"] #game-loading a{display:none}
 @keyframes loading-game{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#game-loading::before{animation:none!important}}
 </style>
-<title>Mundo Lab</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/home.css">
+<link rel="icon" type="image/svg+xml" href="/miau.svg">
+<title>Miau Engine</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/home.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
@@ -40,7 +41,7 @@ if(document.documentElement.dataset.gameLoading){
 }
 </script>
 <header>
-  <a class="brand" href="/" aria-label="Mundo Lab, página inicial"><span class="logo" aria-hidden="true">◈</span> Mundo Lab</a>
+  <a class="brand" href="/" aria-label="Miau Engine, página inicial"><img class="logo" src="/miau.svg" width="34" height="34" alt=""> Miau Engine</a>
   <nav id="home-nav" aria-label="Navegação principal" hidden>
     <a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/?aprender=1">Aprender</a><a href="/#comunidade">Comunidade</a>
   </nav>
@@ -86,14 +87,14 @@ if(document.documentElement.dataset.gameLoading){
         </div>
       </div>
       <div class="home-hero-art">
-        <img src="/examples/mundo-lab-hero.webp" width="1200" height="800" alt="">
+        <img src="/examples/miau-engine-hero.webp" width="1200" height="800" alt="">
         <div class="hero-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <button id="pause-hero" type="button" hidden>Pausar animação</button>
       </div>
     </section>
     <section class="home-paths" aria-label="Recursos para começar">
       <a href="/?aprender=1"><span class="home-path-icon" aria-hidden="true">◇</span><div><h2>Exemplos editáveis</h2><p>Abra um jogo pronto e veja como suas cenas, componentes e eventos funcionam juntos.</p></div><span aria-hidden="true">→</span></a>
-      <a href="/manual.html"><span class="home-path-icon" aria-hidden="true">≡</span><div><h2>Manual do editor</h2><p>Consulte os controles e aprenda a usar os recursos do Mundo Lab.</p></div><span aria-hidden="true">→</span></a>
+      <a href="/manual.html"><span class="home-path-icon" aria-hidden="true">≡</span><div><h2>Manual do editor</h2><p>Consulte os controles e aprenda a usar os recursos da Miau Engine.</p></div><span aria-hidden="true">→</span></a>
     </section>
     <section id="recursos" class="home-section" aria-labelledby="features-heading">
       <div class="home-section-heading">
@@ -133,7 +134,7 @@ if(document.documentElement.dataset.gameLoading){
       <img loading="lazy" src="/examples/home-community.webp" width="1000" height="667" alt="">
       <div>
         <p class="home-kicker">Em breve</p>
-        <h2 id="community-heading">Comunidade Mundo Lab</h2>
+        <h2 id="community-heading">Comunidade Miau Engine</h2>
         <p>Um espaço planejado para descobrir criações de outros jogadores, trocar ideias e participar de desafios.</p>
         <ul><li>Galeria de jogos da comunidade</li><li>Desafios de criação</li><li>Feedback entre criadores</li></ul>
       </div>
@@ -167,7 +168,7 @@ if(document.documentElement.dataset.gameLoading){
         <p>Explore jogos prontos, abra as cenas no editor e experimente suas próprias mudanças.</p>
         <a class="home-link" href="/manual.html">Consultar manual <span aria-hidden="true">↗</span></a>
       </div>
-      <img src="/examples/mundo-lab-learn.webp" width="900" height="600" alt="">
+      <img src="/examples/miau-engine-learn.webp" width="900" height="600" alt="">
     </section>
     <section aria-labelledby="examples-heading">
     <div class="learn-library-heading">
@@ -801,7 +802,7 @@ if(document.documentElement.dataset.gameLoading){
     <h2 id="publish-heading">Publicar jogo</h2>
     <section class="publish-online" aria-labelledby="publish-online-heading">
       <svg class="publish-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="m12 2 10 10-10 10L2 12Z M12 7l5 5-5 5-5-5Z"/></svg>
-      <div><h3 id="publish-online-heading">Mundo Lab</h3><p>Gere um link para jogar no navegador e compartilhar seu jogo.</p></div>
+      <div><h3 id="publish-online-heading">Miau Engine</h3><p>Gere um link para jogar no navegador e compartilhar seu jogo.</p></div>
       <button id="publish-here" class="primary" type="button">Publicar aqui</button>
     </section>
     <p id="publish-page-status" role="status"></p>
@@ -881,12 +882,12 @@ if (home) {
   if (!explore) nav.querySelector(learning ? 'a[href="/?aprender=1"]' : 'a[href="/"]').setAttribute('aria-current','page');
   document.getElementById(explore ? 'explore-view' : learning ? 'learning-view' : 'landing-view').hidden = false;
   document.getElementById('start-screen').hidden = false;
-  if (explore) document.title = 'Explorar jogos · Mundo Lab';
-  else if (learning) document.title = 'Aprender · Mundo Lab';
+  if (explore) document.title = 'Explorar jogos · Miau Engine';
+  else if (learning) document.title = 'Aprender · Miau Engine';
 }
 if (!home && !query.has('jogo') && !query.has('projeto')) document.body.classList.add('editor-theme');
 import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(error=>{
-  console.error('Falha ao iniciar o Mundo Lab',error);
+  console.error('Falha ao iniciar a Miau Engine',error);
   if(document.documentElement.dataset.gameLoading){window.dispatchEvent(new Event('game-load-error'));return}
   const status = document.getElementById('status');
   status.textContent = 'Não foi possível iniciar o editor 3D. ';

@@ -72,13 +72,15 @@ export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,eff
     report?.('Condição de variável não atendida');
     return false;
   }
-  if (!rule.actions.some(action=>action.action==='chainEvent' || isVariableAction(action) || (isDoorAction(action) && setDoor) ||
+  if (!rule.graph && !rule.actions.some(action=>action.action==='chainEvent' || isVariableAction(action) || (isDoorAction(action) && setDoor) ||
       (isEffect(action) && effect) || channelTargets(action.channel,action.action!=='disable').length)) {
     report?.('Sem ações aplicáveis ou alvos disponíveis');
     return false;
   }
   if (Math.random()*100>=rule.chance) { report?.('Sorteio não passou'); return true; }
-  let applied = false;
+  let applied = Boolean(rule.graph);
+  const test=rule.graph?.test;
+  const pass=!test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);
   for (const action of rule.actions) {
     if(action.action==='chainEvent'){applied=true;continue}
     if (isEffect(action)) { applied = (effect?.(action)!==false && Boolean(effect)) || applied; continue; }
@@ -102,7 +104,7 @@ export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,eff
       setEnabled(targets[Math.floor(Math.random()*targets.length)],enabled);
     }
   }
-  if(applied)effect?.complete?.(rule);
+  if(applied)effect?.complete?.(rule,pass);
   report?.(applied ? 'Executado' : 'Sem ações aplicáveis ou alvos disponíveis');
   return applied;
 }

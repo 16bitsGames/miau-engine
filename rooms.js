@@ -524,7 +524,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(room.scripts)(context?.peer.effect??broadcast)({action:'eventComplete',name});
     });
     room.flow.tick(performance.now()/1000);
-    broadcast.complete=rule=>room.flow.complete(rule);
+    broadcast.complete=(rule,pass)=>room.flow.complete(rule,undefined,pass);
     room.broadcast=broadcast;
   }
   function updateRoomEvents(room,clock) {
@@ -776,7 +776,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
-    peer.effect.complete=rule=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch});
+    peer.effect.complete=(rule,pass)=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch},pass);
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
     room.dirty = true;

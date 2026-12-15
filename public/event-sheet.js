@@ -202,13 +202,8 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     patchRule(ruleIndex,rule=>({...rule,actions:rule.actions.map((action,i)=>i===actionIndex ? change(action) : action)}),refresh);
   }
 
-  function render() {
-    identifyEvents();
-    const allRules=[undefined,...sources()].flatMap(owner=>rulesFor(owner).map(rule=>({rule,owner})));
+  function prepare(zone){
     const weaponOptions = weaponEntries().map(([id,{name}])=>[id,name]);
-    const zone = currentZone();
-    empty.hidden = true;
-    selector.disabled = false;
     const pickups = sources().filter(object=>object.behavior==='collect' && !object.components?.pursue && !object.features?.pursue);
     const characters = sources().filter(isCharacter);
     const pursuers=sources().filter(object=>object.components?.pursue || object.behavior==='monster-spawn');
@@ -240,14 +235,64 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     for(const [key,{component}] of Object.entries(effectSwitches)){
       availableActions[key]=component==='flashlight' ? hasFlashlight() : Boolean(targetsByEffect[component].length);
     }
+    function makeAction(value,current={},destinationsForRule=[]){
+      if(value==='chainEvent'){
+        if(!destinationsForRule.length){alert('Crie outro evento na cena para poder selecioná-lo.');return current}
+        return {action:value,eventId:destinationsForRule[0][0],delay:0};
+      }
+      const effect=effectSwitches[value];
+      if(effect){
+        if(effect.component==='flashlight')return {action:value};
+        const targets=targetsByEffect[effect.component];
+        return {action:value,target:(targets.includes(zone) ? zone.id : targets[0]?.id) ?? current.target};
+      }
+      if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
+      if (value==='changeProperty') {
+        const target = propertyTargets.includes(zone) ? zone : propertyTargets[0];
+        return propertyAction(target,target.vectorId ? '2d.x' : 'x');
+      }
+      if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
+      if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
+      if (value==='playSound') return {action:value,sound:'chime'};
+      if (value==='healPlayer' || value==='damagePlayer') return {action:value,amount:25};
+      if (value==='teleportPlayer') return {action:value,x:zone?.x ?? 0,y:zone?.y ?? 0,z:zone?.z ?? 0};
+      if (value==='collectObject') return {action:value,target:pickups.includes(zone) ? zone.id : pickups[0].id};
+      if (usesItem(value)) return {action:value,item:current.item ?? 'Chave',amount:current.amount ?? 1};
+      if (value==='equipWeapon') return {action:value,weapon:weaponOptions[0][0]};
+      if (value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
+      if (value==='punchPlayer') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,amount:24,range:1};
+      if (value==='animateModel') {
+        const object=animatedModels.includes(zone) ? zone : animatedModels[0];
+        return {action:value,target:object.id,clip:modelClipKey(modelClips(object)[0])};
+      }
+      if(value==='alertPursuer')return {action:value,target:(pursuers.includes(zone) ? zone : pursuers[0])?.id ?? current.target};
+      if (value==='animateCharacter') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,animation:'punch'};
+      if (value==='addScore') return {action:value,amount:1};
+      if (value==='completeObjective') return {action:value,target:stages[0]?.id ?? current.target};
+      if (usesDoor(value)) return {action:value};
+      if (usesVariable(value)) return {action:value,name:current.name ?? 'contador',value:current.value ?? 1};
+      return {action:value,channel:current.channel ?? 'principal',execution:current.execution ?? 'all'};
+    }
+    return {weaponOptions,pickups,characters,pursuers,animatedModels,propertyTargets,propertyOptions,propertyAction,stages,destinations,targetsByEffect,availableActions,makeAction};
+  }
+  let focusId;
+  function render() {
+    identifyEvents();
+    const allRules=[undefined,...sources()].flatMap(owner=>rulesFor(owner).map(rule=>({rule,owner})));
+    const zone=currentZone();
+    empty.hidden=true;
+    selector.disabled=false;
+    const {weaponOptions,pickups,characters,pursuers,animatedModels,propertyTargets,propertyOptions,propertyAction,stages,destinations,targetsByEffect,availableActions,makeAction}=prepare(zone);
     const rules = rulesFor(zone);
     empty.hidden = rules.length>0;
     empty.textContent = zone ? 'Este objeto ainda não tem eventos.' : 'Nenhum evento para a cena inteira.';
+    add.hidden=Boolean(focusId);
     add.disabled = rules.length>=24;
     list.replaceChildren();
     for (const [index,rule] of rules.entries()) {
       const card = document.createElement('section');
       card.className = 'event-card';
+      card.hidden=Boolean(focusId && focusId!==rule.eventId);
       const heading = document.createElement('h3');
       heading.textContent = 'ID '+rule.eventId;
       const name=document.createElement('input');
@@ -385,44 +430,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
           usesDoor(key) ? canUseDoor : availableActions[key]!==false || key===action.action
         )]);
         row.append(renderEventPicker('Ação','ação',action.action,value=>{
-          patchAction(index,actionIndex,current=>{
-            if(value==='chainEvent'){
-              if(!destinationsForRule.length){alert('Crie outro evento na cena para poder selecioná-lo.');return current}
-              return {action:value,eventId:destinationsForRule[0][0],delay:0};
-            }
-            const effect=effectSwitches[value];
-            if(effect){
-              if(effect.component==='flashlight')return {action:value};
-              const targets=targetsByEffect[effect.component];
-              return {action:value,target:(targets.includes(zone) ? zone.id : targets[0]?.id) ?? current.target};
-            }
-            if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
-            if (value==='changeProperty') {
-              const target = propertyTargets.includes(zone) ? zone : propertyTargets[0];
-              return propertyAction(target,target.vectorId ? '2d.x' : 'x');
-            }
-            if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
-            if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
-            if (value==='playSound') return {action:value,sound:'chime'};
-            if (value==='healPlayer' || value==='damagePlayer') return {action:value,amount:25};
-            if (value==='teleportPlayer') return {action:value,x:zone?.x ?? 0,y:zone?.y ?? 0,z:zone?.z ?? 0};
-            if (value==='collectObject') return {action:value,target:pickups.includes(zone) ? zone.id : pickups[0].id};
-            if (usesItem(value)) return {action:value,item:current.item ?? 'Chave',amount:current.amount ?? 1};
-            if (value==='equipWeapon') return {action:value,weapon:weaponOptions[0][0]};
-            if (value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
-            if (value==='punchPlayer') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,amount:24,range:1};
-            if (value==='animateModel') {
-              const object=animatedModels.includes(zone) ? zone : animatedModels[0];
-              return {action:value,target:object.id,clip:modelClipKey(modelClips(object)[0])};
-            }
-            if(value==='alertPursuer')return {action:value,target:(pursuers.includes(zone) ? zone : pursuers[0])?.id ?? current.target};
-            if (value==='animateCharacter') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,animation:'punch'};
-            if (value==='addScore') return {action:value,amount:1};
-            if (value==='completeObjective') return {action:value,target:stages[0]?.id ?? current.target};
-            if (usesDoor(value)) return {action:value};
-            if (usesVariable(value)) return {action:value,name:current.name ?? 'contador',value:current.value ?? 1};
-            return {action:value,channel:current.channel ?? 'principal',execution:current.execution ?? 'all'};
-          },true);
+          patchAction(index,actionIndex,current=>makeAction(value,current,destinationsForRule),true);
           list.children[index]?.querySelectorAll('.event-actions .event-timing summary')[actionIndex]?.focus();
         },groups));
         const effect=effectSwitches[action.action];
@@ -556,9 +564,10 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       }),true));
       addAction.disabled = rule.actions.length>=12;
       footer.append(addAction,button('Remover evento',()=>{
-        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
+        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>[r.graph?.next,r.graph?.no].includes(rule.eventId)||r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
         if(ref){alert('Remova primeiro a ligação em '+eventName(ref)+'.');return}
         const current = currentZone();
+        if(focusId)dialog.close();
         saveRules(current,rulesFor(current).filter((_,i)=>i!==index));
         render();
       }));
@@ -578,7 +587,8 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
   };
   selector.onchange = render;
   document.getElementById('close-events').onclick = ()=>dialog.close();
-  return (selectedId,objectOnly=false)=>{
+  function open(selectedId,objectOnly=false,focus){
+    focusId=focus;
     const options = sources();
     selector.replaceChildren(new Option('Cena inteira','scene'),...options.map((zone,index)=>
       new Option(zone.behavior==='player' ? 'Jogador' : sourceName(zone)+' · '+(index+1)+' · X '+zone.x+' / Z '+zone.z,zone.id)
@@ -586,11 +596,12 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     selector.value = options.some(zone=>zone.id===selectedId) ? selectedId : 'scene';
     const source = currentZone();
     const locked = Boolean(objectOnly && source);
-    selector.parentElement.hidden = locked;
-    document.getElementById('events-heading').textContent = locked
+    selector.parentElement.hidden = locked||Boolean(focus);
+    document.getElementById('events-heading').textContent = focus ? 'Graph · '+(source?sourceName(source):'Cena inteira') : locked
       ? 'Eventos · '+sourceName(source) : 'Eventos da cena';
     render();
     dialog.showModal();
-  };
+  }
+  return Object.assign(open,{prepare});
 }
 export {playerTiming,sceneTiming,objectTiming,vectorTiming,timing,actionGroups};

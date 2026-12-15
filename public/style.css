@@ -149,7 +149,7 @@ body.playing .toolbar-project{display:none}
 .object-entry:not(.player-entry){grid-template-columns:minmax(0,1fr) auto auto}
 .object-rename{padding:5px 6px;color:#c5b8ff}
 #rename-object-form button{margin-top:10px}
-.object-events{font-size:.74rem;padding:6px 7px;color:#c5b8ff}
+.object-events,.graph-shortcut{font-size:.74rem;padding:6px 7px;color:#c5b8ff}
 
 .player-entry{border-bottom:1px solid var(--line);padding:0 0 7px;margin-bottom:2px;align-items:center}.player-entry span{font-size:.87rem;padding-left:8px;font-weight:650}
 
@@ -470,7 +470,7 @@ body.editor-theme{
 .editor-theme :is(button[aria-pressed=true],button.selected):hover:not(:disabled){background:#38658d;border-color:#8dbce2}
 .editor-theme .viewport-editor-tabs button:not([aria-pressed=true]){background:transparent;border-color:transparent}
 .editor-theme .viewport-editor-tabs button:not([aria-pressed=true]):hover{background:var(--editor-hover)}
-.editor-theme :is(.object-events,.object-rename,.catalog-model-edit,.vector-object-list>summary,.vector-catalog-group button span){color:var(--editor-link)}
+.editor-theme :is(.object-events,.graph-shortcut,.object-rename,.catalog-model-edit,.vector-object-list>summary,.vector-catalog-group button span){color:var(--editor-link)}
 .editor-theme :is(.catalog-category summary,.vector-catalog-group h2,.generated-inspector legend){color:var(--muted)}
 .editor-theme :is(#catalog-preview,dialog){background:var(--panel);border-color:#565c64}
 .editor-theme #viewport:not(.vector-platform){background:#303438}
@@ -579,3 +579,65 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 .event-card h3 input:invalid{outline:2px solid #ff8778}
 .event-action label:has([aria-label="Evento de destino"]){flex:3;min-width:160px}
 .event-card>small[role="alert"]{color:#ffb4a8}
+
+/* Miau Graph */
+#graph-editor{position:absolute;inset:0;z-index:5;background:#242629;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding-top:57px;font-size:13px;color:#eee;overflow:hidden}
+#graph-editor[hidden],#graph-editor [hidden]{display:none}
+#graph-editor :is(button,input,select){font:inherit;padding:6px 8px;border-radius:4px}
+#graph-editor .graph-bar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:7px 12px;background:#33363b;border-block:1px solid #141519}
+.graph-bar label{display:flex;align-items:center;white-space:nowrap;gap:7px;flex:1;min-width:168px;max-width:350px}
+#graph-board{position:relative;overflow:hidden;touch-action:none;user-select:none;outline:none;cursor:grab;background-color:#191b20;background-image:radial-gradient(#464b57 1px,transparent 1.3px)}
+#graph-board:active{cursor:grabbing}
+#graph-plane{position:absolute;top:0;left:0;transform-origin:0 0}
+#graph-lines{position:absolute;overflow:visible;pointer-events:none;fill:none;stroke-width:3;stroke:#94cef9}
+#graph-lines .no{stroke:#ff9289}
+#graph-lines .draft{stroke:#fff;stroke-dasharray:6 4}
+#graph-editor .trigger{--node:#ff8286;--tone:#913e50}
+#graph-editor .action{--node:#87c8ff;--tone:#285e91}
+#graph-editor .delay{--node:#5ae1d7;--tone:#196d70}
+#graph-editor .test{--node:#ffc363;--tone:#885914}
+.graph-node{position:absolute;width:224px;border-radius:9px;background:#292d35;border:1px solid #535864;box-shadow:0 5px 13px #0006;padding:0 12px 12px;cursor:move}
+.graph-node.chosen{outline:2px solid var(--node);outline-offset:2px}
+.node-bar{margin:0 -12px 8px;padding:7px 8px 7px 12px;background:linear-gradient(110deg,var(--tone),#292d35);border-radius:8px 8px 0 0;border-top:2px solid var(--node);display:flex;justify-content:space-between;align-items:center;gap:5px}
+#graph-editor .node-bar button{padding:1px 5px;color:white;background:#0003;border:0;font-size:17px}
+.node-meta{font-size:12px;color:#bec7d6;margin-bottom:9px}
+.node-meta,.node-details{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#graph-editor .node-details{width:100%;text-align:left;background:#1c2027;color:#d8eaff}
+#graph-editor .graph-port{position:absolute;top:47px;border-radius:50%;width:18px;height:18px;padding:0;border:3px solid #b9ddff;background:#1b212b;cursor:crosshair;z-index:1}
+#graph-editor .graph-port.in{left:-10px}
+#graph-editor .graph-port:not(.in){right:-10px}
+#graph-editor .graph-port.linked{background:#87c8ff}
+#graph-editor .graph-port.no{top:auto;bottom:12px;border-color:#ff9289}
+#graph-editor .no.linked{background:#ff9289}
+#graph-editor .graph-port:hover{transform:scale(1.3);background:white}
+.graph-node.test{padding-right:42px}
+.node-test{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#graph-editor .node-test :is(input,select){padding:5px 3px}
+.yes-label,.no-label{position:absolute;right:13px;top:48px;color:#9cdcff;font-size:11px}
+.no-label{top:auto;bottom:14px;color:#ffaea7}
+.node-delay{display:flex;align-items:center;gap:10px}
+#graph-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:360px;text-align:center;line-height:1.6;color:#bec7d6}
+#graph-empty strong{font-size:18px;color:white}
+.graph-status{display:flex;align-items:center;justify-content:space-between;padding:4px 10px 4px 100px;color:#c5ced9;font-size:12px;border-top:1px solid #444}
+#graph-menu{position:absolute;display:flex;flex-direction:column;background:#2a2e35;box-shadow:0 8px 32px #0008;border:1px solid #586271;border-radius:9px;padding:9px;gap:9px;width:min(310px,95%);height:min(390px,90%);z-index:2}
+#graph-menu>div{overflow:auto}
+#graph-menu strong{display:block;color:#b0bfce;font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:10px 6px 5px}
+#graph-menu button{display:block;background:transparent;width:100%;text-align:left;border:none}
+#graph-menu button:before{content:'';display:inline-block;width:9px;height:9px;background:var(--node);border-radius:2px;margin-right:9px}
+#graph-menu button:hover{background:#42556b}
+
+#viewport:has(#graph-editor:not([hidden])) #object-inspector{display:none!important}
+#graph-editor .graph-status{padding-left:135px}
+.node-extra{color:#bdcfdf;font-size:11px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.object-entry:not(.player-entry):has(.object-rename):has(.graph-shortcut){grid-template-columns:minmax(0,1fr) auto auto auto}
+.object-entry:not(.player-entry):has(.graph-shortcut) .row{overflow-wrap:anywhere}
+#objects{container-type:inline-size}
+@container (max-width:300px){
+  #objects .object-entry:not(.player-entry):has(.graph-shortcut){grid-template-columns:1fr 1fr auto}
+  .object-entry:not(.player-entry):has(.graph-shortcut) .row{grid-column:1/3}
+  .object-entry:has(.graph-shortcut) .object-rename{grid-area:1/3}
+  .object-entry:not(.player-entry):has(.graph-shortcut) .object-events{grid-area:2/1}
+  .object-entry:not(.player-entry):has(.graph-shortcut) .graph-shortcut{grid-area:2/2/3/4}
+  .object-entry:not(.player-entry):has(.graph-shortcut):not(:has(.object-rename)) .row{grid-column:1/-1}
+  .object-entry:not(.player-entry):has(.graph-shortcut) button{padding-block:4px}
+}

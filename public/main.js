@@ -1,3 +1,4 @@
+import {setupGraph} from './graph.js';
 import {ensureEventIds,eventName,eventEntries} from './event-flow.js';
 import { vectorClipsForObject } from './vector-animation.js';
 import { setupEditorSplitters } from './editor-splitters.js';
@@ -847,8 +848,18 @@ function objectRow(object,name,groupMembers=null) {
   rename.title='Renomear peça';
   rename.setAttribute('aria-label','Renomear '+name);
   rename.onclick=()=>openRenamePiece(object);
-  row.append(button,events,rename);
+  row.append(button,events,graphButton(object.id,name),rename);
   return row;
+}
+function graphButton(id,name){
+  const button=document.createElement('button');
+  button.className='graph-shortcut';
+  button.type='button';
+  button.title='Graph · '+name;
+  button.setAttribute('aria-label',button.title);
+  button.textContent='Graph';
+  button.onclick=()=>graph.open(id);
+  return button;
 }
 function renderSceneObjects() {
   const groups = new Map();
@@ -878,7 +889,7 @@ function renderSceneObjects() {
   scriptButton.className='object-events';
   scriptButton.textContent='Scripts';
   scriptButton.onclick=()=>scriptHost.open('player');
-  playerEntry.append(playerName,properties,playerEvents,scriptButton);
+  playerEntry.append(playerName,properties,playerEvents,scriptButton,graphButton("player","Jogador"));
   const rows = [playerEntry];
   const drawings=vectorEditor.list();
   const objectList=$('objects');
@@ -910,7 +921,7 @@ function renderSceneObjects() {
           vectorEditor.selectDrawing(drawing.id);
           $('vector-object-events').click();
         };
-        row.append(events);
+        row.append(events,graphButton(drawing.id,drawing.name));
       }
       group.append(row);
     }
@@ -1160,6 +1171,7 @@ function openSceneInEditor(id){
   redoHistory=history?.redo ?? [];
   activeSceneId=id;
   loadSceneData(entry.data,entry.selectedIds);
+  graph.close();
   if (vectorLayout?.mode==='2d') vectorEditor.show2D();
   else vectorEditor.refresh();
   if (previewingScene) resetPreviewNavigation();
@@ -1733,7 +1745,7 @@ $('add-objective').onsubmit = event=>{
 };
 
 const soundLibrary = setupSoundLibrary(api);
-const openEventSheet = setupEventSheet({
+const eventOptions = {
   identifyEvents,
   sceneTargets,
   propertySource:object=>object.vectorId ? vectorLayout?.elements.find(item=>item.id===object.vectorId) : object,
@@ -1747,7 +1759,9 @@ const openEventSheet = setupEventSheet({
   sources:()=>[playerSource,...objects,...drawingObjects()],
   sourceName:object=>object===playerSource ? 'Jogador' : pieceName(object),
   rulesFor:zone=>zone===playerSource ? playerRules : zone ? rulesForZone(zone) : sceneRules,
-  saveRules:(zone,rules)=>editScene(()=>{
+  saveRules:(zone,rules)=>editScene(()=>writeRules(zone,rules))
+};
+function writeRules(zone,rules){
     if (!zone) { sceneRules = rules; return; }
     if (zone===playerSource) { playerRules = rules; return; }
     if (zone.vectorId) {
@@ -1758,7 +1772,13 @@ const openEventSheet = setupEventSheet({
     }
     zone.eventRules = rules;
     if (selection.length===1 && selection[0]===zone && isEncounterMarker(zone)) showEncounterSettings(zone);
-  })
+  }
+const openEventSheet=setupEventSheet(eventOptions);
+const graph=setupGraph({
+  ...eventOptions,openEventSheet,editScene,writeRules,replayEdit,
+  selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
+  show3D:()=>vectorEditor.show3D(),
+  copyIds:()=>++eventSequence
 });
 $('open-events').onclick = () => openEventSheet();
 $('open-zone-events').onclick = () => openEventSheet(selection[0]?.id,true);
@@ -2787,6 +2807,7 @@ function mountGameScene(id,entry){
   enterPlay(entry);
 }
 function enterPlay(transition) {
+  graph.suspend();
   if (previewingScene) vectorEditor.show3D();
   vectorEditor.stopAnimationPreview();
   $('event-diagnostics').hidden = Boolean(shared);
@@ -2826,6 +2847,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  queueMicrotask(()=>graph.resume());
   scriptHost.stop();
   modelPlayback.clear();
   particles.reset();
@@ -3911,6 +3933,10 @@ function relinkCopiedEvents(copies){
   for(const {rule} of entries){delete rule.eventId;delete rule.eventName}
   identifyEvents();
   const ids=new Map(entries.map(({rule},i)=>[oldIds[i],rule.eventId]));
+  for(const {rule} of entries)if(rule.graph){
+    const {next,no}=rule.graph;
+    rule.graph={...rule.graph,x:rule.graph.x+32,y:rule.graph.y+32,next:ids.get(next)??next,no:ids.get(no)??no};
+  }
   for(const {rule} of entries)if(rule.actions)rule.actions=rule.actions.map(action=>
     action.action==='chainEvent'&&ids.has(action.eventId)?{...action,eventId:ids.get(action.eventId)}:action);
 }
@@ -4546,6 +4572,7 @@ function sceneData() {
   return result;
 }
 function projectChanged() {
+  graph.refresh();
   lastProjectEdit = performance.now();
   window.dispatchEvent(new Event('mundo:project-changed'));
   scheduleAutosave();
@@ -4846,7 +4873,7 @@ function updateGamepad(dt,dialog) {
 const vectorEditor = setupVectorEditor({
   read:()=>vectorLayout,
   sceneKey:()=>activeSceneId,
-  onViewChange:()=>{ setScenePreview(false); finishDrag(); hideCatalogPreview(); },
+  onViewChange:()=>{ graph.close();setScenePreview(false); finishDrag(); hideCatalogPreview(); },
   onSelectionChange:()=>renderSceneObjects(),
   onEvents:id=>openEventSheet(id,true),
   canOpen:()=>!playing && !shared && !viewingDraft,
@@ -5241,7 +5268,10 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if(id==='cofre'){
+      if(id==='graph'){
+        const {graphExample}=await import('./examples/graph.js');
+        demo=graphExample(makeId);
+      } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
       } else if (id==='farol-2d') {
@@ -5288,8 +5318,10 @@ async function initialize() {
     $('play').disabled=false;
     if (!shared && !viewingDraft) {
       $('show-editor-3d').disabled=false;
+      $('open-graph').disabled=Boolean(shared||viewingDraft);
       $('open-scripts').disabled=Boolean(shared||viewingDraft);
       import('./bit.js').then(({setupBit})=>setupBit(()=>{
+        if(!$('graph-editor').hidden)return 'Miau Graph · programação por blocos';
         if(vectorEditor.isActive()){
           const item=vectorEditor.list().find(o=>o.id===vectorEditor.selectionId());
           return 'Editor 2D · '+(item?.type??'sem desenho selecionado');
@@ -5312,6 +5344,7 @@ async function initialize() {
       savedScene = JSON.stringify(sceneData());
       accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
+      if(pageQuery.get('exemplo')==='graph')graph.open();
     }
     status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':vectorLayout?.mode==='2d'
       ? 'Desenhe o cenário e configure as propriedades dos objetos 2D.'

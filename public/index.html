@@ -126,7 +126,11 @@ if(document.documentElement.dataset.gameLoading){
           <div class="home-feature-art home-miau-art"><img loading="lazy" src="/examples/home-miau.svg" width="900" height="400" alt=""><span aria-hidden="true"></span></div>
           <div><h3>Assistente Miau</h3><p>Pergunte ao Miau como criar uma fase ou configurar um evento e siga o passo a passo sem sair do editor.</p><button type="button" disabled>Ver mais</button></div>
         </article>
-        <article class="home-feature home-publish">
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/home-graph.svg" width="900" height="400" alt="No Núcleo Zero, o portão verifica a energia e escolhe entre aguardar e mostrar um aviso."></div>
+          <div><h3>Miau Graph</h3><p>Programe sem escrever código. Conecte blocos para verificar se há energia, abrir um portão ou avisar o jogador.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+        <article class="home-feature">
           <div class="home-feature-art"><img loading="lazy" src="/examples/home-publish.svg" width="900" height="400" alt=""></div>
           <div><h3>Publicação e exportação</h3><p>Publique na Miau Engine e compartilhe o link para jogar com amigos. Você também pode exportar seu jogo para a web (HTML5), Windows, Linux e macOS (Apple Silicon ou Intel).</p><button type="button" disabled>Ver mais</button></div>
         </article>
@@ -194,6 +198,12 @@ if(document.documentElement.dataset.gameLoading){
       </div>
     </div>
     <div class="start-cards">
+      <article class="start-card" data-genre="explore">
+        <a href="/?exemplo=graph" aria-labelledby="card-graph">
+          <img loading="lazy" src="/examples/nucleo.png" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Miau Graph · Programação visual</p><h2 id="card-graph">Núcleo Zero</h2><p>Ligue o gerador e recupere o núcleo. Explore os dez blocos que controlam o jogo inteiro.</p><span>Abrir Graph <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
       <article class="start-card vault-card" data-genre="explore">
         <a href="/?exemplo=cofre" aria-labelledby="card-cofre">
           <img loading="lazy" src="/examples/cofre.png" width="760" height="430" alt="">
@@ -293,6 +303,7 @@ if(document.documentElement.dataset.gameLoading){
   <button id="show-editor-3d" type="button" aria-pressed="true" disabled>Editor 3D</button>
   <button id="open-vector-editor" type="button" aria-pressed="false" aria-controls="vector-editor" disabled>Editor 2D</button>
   <button id="show-scene-preview" type="button" aria-pressed="false" disabled>Preview</button>
+  <button type="button" id="open-graph" aria-controls="graph-editor" aria-pressed="false" disabled>Graph</button>
   <button type="button" id="open-scripts" disabled>Scripts</button>
 </div>
 <details id="script-console"><summary>›_ Console <span id="script-count">0</span></summary>
@@ -300,6 +311,22 @@ if(document.documentElement.dataset.gameLoading){
 <div id="script-output" role="log"></div></details>
 <div id="mode">Modo jogo</div>
 <div id="transform-tools" role="group" aria-label="Ferramenta da peça"><button id="translate-tool" type="button" aria-pressed="true">Mover</button><button id="rotate-tool" type="button" aria-pressed="false">Girar</button><button id="scale-tool" type="button" aria-pressed="false">Escalar</button><button id="grid-snap" type="button" aria-pressed="true" title="Encaixe de peças da casa em passos de 1 unidade e giros de 90°">Encaixe</button><button id="frame-scene" type="button" title="Enquadrar seleção ou cena">Enquadrar</button><button id="terrain-tool" type="button" aria-pressed="false">Terreno</button></div><div id="terrain-controls" hidden><label>Pincel<select id="terrain-brush"><option value="raise">Elevar</option><option value="lower">Rebaixar</option><option value="smooth">Suavizar</option><option value="paint">Pintar</option></select></label><label>Raio<input id="terrain-radius" type="number" min="2" max="16" value="6"></label><label id="terrain-paint-field" hidden>Cor do pincel<input id="terrain-paint-color" type="color" value="#795735"></label><button id="terrain-erase-paint" type="button" aria-pressed="false" hidden>Apagar pintura</button><label id="terrain-strength-field">Força<input id="terrain-strength" type="number" min=".1" max="3" step=".1" value=".8"></label><label id="terrain-base-color-field">Cor do terreno<input id="terrain-color" type="color" value="#53784c"></label><button id="terrain-flat" type="button">Nivelar</button><p id="terrain-tool-hint">Arraste para esculpir. Alt + arrastar gira a câmera.</p></div><div id="swim-hud" hidden>Nadando · WASD para se mover</div><div id="vehicle-hud" hidden></div><div id="race-hud" hidden></div><button id="race-ready" type="button" hidden>Marcar pronto</button><section id="race-board" hidden aria-labelledby="race-board-title"><h2 id="race-board-title">Classificação</h2><table><thead><tr><th>Pos.</th><th>Piloto</th><th>Prova</th><th>Melhor volta</th></tr></thead><tbody id="race-board-rows"></tbody></table></section><div id="score" hidden></div><div id="player-progress" hidden></div><button id="open-inventory" type="button" hidden>Inventário · I</button><div id="current-objective" role="status" hidden></div><div id="health" hidden></div><button id="flashlight-hud" type="button" aria-pressed="false" hidden>Lanterna · L</button><div id="checkpoint-status" role="status" hidden>Checkpoint ativo</div><div id="interaction" hidden></div><div id="event-message" role="status" hidden></div><details id="event-diagnostics" hidden><summary>Diagnóstico de eventos</summary><ol id="event-log"></ol></details><div id="crosshair" aria-hidden="true" hidden></div><div id="hint"></div>
+<section id="graph-editor" aria-label="Miau Graph" hidden>
+  <div class="graph-bar">
+    <label>Adicionar em <select id="graph-owner"></select></label>
+    <button id="graph-add" class="primary">＋ Bloco</button>
+    <button id="graph-fit">Enquadrar</button>
+    <button id="graph-undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button>
+    <button id="graph-redo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
+    <button id="graph-remove" title="Excluir seleção (Delete)">Excluir</button>
+  </div>
+  <div id="graph-board" tabindex="0">
+    <div id="graph-plane"><svg id="graph-lines" width="1" height="1"></svg><div id="graph-nodes"></div></div>
+    <div id="graph-empty"><strong>Monte sua primeira sequência</strong><p>Adicione um gatilho, depois uma ação. Arraste da saída à direita até a entrada à esquerda.</p><button class="primary">＋ Adicionar bloco</button></div>
+  </div>
+  <div class="graph-status"><span id="graph-info" role="status"></span><button id="graph-zoom" title="Voltar ao zoom original">100%</button></div>
+  <div id="graph-menu" hidden><input type="search" placeholder="Buscar bloco…" aria-label="Buscar bloco"><div></div></div>
+</section>
 <section id="vector-editor" aria-labelledby="vector-heading" hidden>
   <div class="dialog-head">
     <h2 id="vector-heading">Interface e desenho 2D</h2>

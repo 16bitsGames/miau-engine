@@ -52,6 +52,7 @@ export function search(question,context='',previous=''){
       if(d.id.startsWith('campos-')||d.id.startsWith('quando-')||d.id==='acoes')score*=.65;
       if(d.id==="scripts"&&d.body.includes("adicionar um script ao jogador")&&/adicion|criar|colocar/.test(q)&&/script/.test(q)&&/jogador|player/.test(q))score+=12;
       if(d.id==='codigo'&&/script|javascript/.test(q))score+=4;
+      if(d.id==='graph'&&(/graph|por blocos|programacao visual|nucleo zero/.test(q)||context.startsWith('Miau Graph')))score+=8;
       if(d.id==='encadear'&&/encade|emendar|delay|atraso|oneventcomplete|events\.run/.test(q))score+=8;
       if(d.id==='regras'&&/evento|gatilho/.test(q))score+=3;
       if(d.id==='rede'&&/rpc|sync|remot|sincroniz/.test(q))score+=6;

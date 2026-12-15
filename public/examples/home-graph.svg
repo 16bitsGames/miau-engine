@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400">
+  <title>Portão de Núcleo Zero no Miau Graph</title>
+  <defs>
+    <radialGradient id="sky"><stop stop-color="#462276"/><stop offset="1" stop-color="#100b2b"/></radialGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="12" cy="12" r="1.7" fill="#ad99fb" opacity=".4"/></pattern>
+    <filter id="light" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <path id="yes" d="M258 200H346M546 166C593 166 592 105 643 105"/>
+    <path id="no" d="M546 235C593 235 592 295 643 295"/>
+    <g id="box">
+      <rect y="7" width="200" height="114" rx="17" fill="#0c0828"/>
+      <rect width="200" height="114" rx="17" fill="#211c3e" stroke="currentColor" stroke-width="3"/>
+      <path d="M1 52V17Q1 1 17 1H183Q199 1 199 17V52Z" fill="currentColor" opacity=".42"/>
+    </g>
+    <circle id="pin" r="9" fill="#191630" stroke="currentColor" stroke-width="5"/>
+    <style>
+      @media(prefers-reduced-motion:no-preference){
+        .pulse{stroke-dasharray:16 140;animation:travel 2s linear infinite}
+        @keyframes travel{to{stroke-dashoffset:-156}}
+      }
+    </style>
+  </defs>
+  <rect width="900" height="400" fill="url(#sky)"/>
+  <rect width="900" height="400" fill="url(#dots)"/>
+  <g fill="none" stroke="#83eeff" stroke-width="5">
+    <g filter="url(#light)" stroke-width="12"><use href="#yes"/><use href="#no" stroke="#ff829b"/></g>
+    <use href="#yes"/><use href="#no" stroke="#ff829b"/>
+    <use href="#yes" class="pulse" stroke="white"/>
+  </g>
+  <g font-family="Arial,sans-serif" font-size="24" font-weight="bold" text-anchor="middle" fill="white" color="#92e9ff">
+    <g transform="translate(58 143)">
+      <use href="#box" color="#fb668a"/><text x="100" y="35">Interagir</text>
+      <text x="100" y="90" fill="#ffd2de">Tecla E</text>
+    </g>
+    <g transform="translate(346 120)">
+      <rect width="200" height="160" rx="17" stroke="#ffc16b" stroke-width="3" fill="#221a39"/>
+      <path d="M1 62V17Q1 1 17 1H183Q199 1 199 17V62Z" fill="#955422"/>
+      <text x="100" y="39">Tem energia?</text>
+      <path d="M31 109 57 83 83 109 57 135Z" fill="#ffbf58"/>
+      <text x="57" y="118" fill="#6e3817">?</text>
+      <text x="146" y="97" fill="#97f7ff">Sim</text><text x="146" y="132" fill="#ff9aac">Não</text>
+    </g>
+    <g transform="translate(643 48)">
+      <use href="#box" color="#47d8cc"/><text x="100" y="35">Aguardar</text><text x="100" y="90" fill="#83ffe7">0,75 s</text>
+    </g>
+    <g transform="translate(643 238)">
+      <use href="#box" color="#729fff"/><text x="100" y="35">Mensagem</text><text x="100" y="90" fill="#b6defe">Sem energia</text>
+    </g>
+    <use href="#pin" x="258" y="200"/><use href="#pin" x="346" y="200"/>
+    <use href="#pin" x="546" y="166"/><use href="#pin" x="643" y="105"/>
+    <use href="#pin" x="546" y="235" color="#ff829b"/><use href="#pin" x="643" y="295" color="#ff829b"/>
+  </g>
+</svg>

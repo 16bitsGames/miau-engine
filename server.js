@@ -1,4 +1,4 @@
-import {uniqueEvents} from './public/event-flow.js';
+import {uniqueEvents,eventEntries} from './public/event-flow.js';
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
@@ -131,6 +131,12 @@ const eventIdentity={
 };
 const eventRule = z.object({
   ...eventIdentity,
+  graph:z.object({
+    x:z.number().finite(),y:z.number().finite(),
+    next:z.number().int().positive().optional(),no:z.number().int().positive().optional(),
+    delay:z.number().nonnegative().optional(),
+    test:z.object({source:z.enum(['variable','item']),name:variableName,comparison:z.enum(['eq','gte','lte']),value:variableValue}).optional()
+  }).optional(),
   event:z.enum(['manual','enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
   chance:z.number().min(0).max(100),
   interval:z.number().min(.01).max(180),
@@ -173,7 +179,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['startObjectives','completeMission'])}),
     z.object({action:z.enum(['healPlayer','damagePlayer']),amount:z.number().int().min(1).max(100)}),
     z.object({action:z.literal('teleportPlayer'),x:z.number().min(-80).max(80),y:z.number().min(0).max(40),z:z.number().min(-80).max(80)})
-  ])).min(1).max(12)
+  ])).max(12)
 });
 const dialogue=z.object({
   name:z.string().trim().min(1).max(60),start:z.uuid(),
@@ -259,6 +265,7 @@ const sceneSchema = z.object({
     friendlyFire:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
   playerRules:z.array(eventRule.extend({event:z.enum(['manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
 })
+  .refine(scene=>eventEntries(scene).every(({rule})=>!rule.actions||rule.actions.length||rule.graph),'Evento sem ações.')
   .refine(uniqueEvents,'IDs e nomes de eventos devem ser únicos na cena.')
   .refine(({objects})=>objects.filter(object=>object.components?.light).length<=12,'Use até 12 luzes locais por cena.')
   .refine(({objects})=>new Set(objects.map(o=>o.id)).size===objects.length,'IDs de objetos repetidos.')

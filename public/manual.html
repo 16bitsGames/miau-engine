@@ -38,6 +38,7 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#jogador">Propriedades do jogador e câmera</a></li>
 <li><a href="#preview">Preview e navegação livre</a></li>
 <li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
+<li><a href="#graph">Miau Graph · Programação por blocos</a></li>
 <li><a href="#encadear">Encadear eventos e chamar por ID</a></li>
 <li><a href="#regras">Configurar gatilhos e ações</a></li>
 <li><a href="#animar">Animar modelos 3D e desenhos 2D</a></li>
@@ -275,6 +276,20 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Para acender por interruptor, marque Começar desligada na luz. Em Eventos do interruptor use Ao pressionar E perto do objeto → Ligar luz. Escolha a luz como alvo. Para apagar, configure outra regra com Desligar luz. Confira o resultado em Testar jogo.</p>
 <p>Para fazer uma lanterna como acessório, abra Personagem → Modelar acessório. Ative Emitir luz, escolha Direcional · refletor e defina Direção segue a peça. Gire essa parte até o cone amarelo apontar para o destino. Também é possível emitir partículas no acessório. A lanterna é equipamento.</p>
 <p>Para criar partículas, adicione Vazio ou selecione uma peça → Componentes do objeto → Emitir partículas. Escolha Faíscas, Fumaça ou Brilho e aplique a predefinição. Ajuste cor, emissão, duração, tamanho, velocidade vertical, dispersão, aceleração e altura. Use Ligar partículas e Desligar partículas em eventos para controlar a emissão.</p>
+</section>
+<section id="graph"><h2>Miau Graph · Programação por blocos</h2>
+<p>Abra <strong>Graph</strong> entre Preview e Scripts para ver a lógica visual da cena. Em <strong>Adicionar em</strong>, escolha Cena inteira, Jogador, uma peça 3D ou um desenho do Cenário 2D. O botão Graph na linha do objeto seleciona esse destino e destaca seus blocos. Toda a cena compartilha a mesma área de trabalho.</p>
+<h3>Crie uma mensagem de boas-vindas</h3>
+<ol>
+<li>Escolha <strong>Cena inteira</strong>. Clique com o botão direito no fundo ou use <strong>＋ Bloco</strong>. Busque <strong>Ao iniciar a cena</strong>. O bloco vermelho inicia a sequência.</li>
+<li>Adicione <strong>Aguardar (delay)</strong> e digite 1,5 em Segundos. Adicione <strong>Mostrar mensagem</strong>. Clique no texto do bloco azul, edite Mensagem e feche a janela.</li>
+<li>Arraste o círculo da direita do gatilho ao círculo esquerdo de Aguardar. Ligue a saída de Aguardar à entrada de Mostrar mensagem. Clique em <strong>Testar jogo</strong> e aguarde um segundo e meio. Use <strong>Voltar ao editor</strong> para continuar.</li>
+</ol>
+<p>O menu de blocos depende do destino escolhido. Por exemplo, escolha uma porta para encontrar Abrir esta porta. Em <strong>Se / Senão</strong>, escolha Variável ou Item, informe o nome e compare o valor ou a quantidade com um número. A saída Sim segue o caminho azul. A saída Não segue o vermelho. Para definir o valor antes do teste use Definir variável.</p>
+<p>Use <strong>⋯</strong> para configurar o evento que representa o bloco. Os gatilhos iniciam sequências. Ações, condições e atrasos usam Somente por chamada. Cada saída liga a um único destino. Para executar várias ações no mesmo bloco, abra sua configuração e use Adicionar ação. O Graph compartilha IDs, condições e o limite de 24 eventos por destino com Eventos. Os eventos tradicionais ficam na janela Eventos. Use Executar Evento quando este terminar para chamá-los por ID.</p>
+<p>Arraste o fundo para navegar e use a rodinha para aproximar. Enquadrar mostra todos os blocos. Arraste o cabeçalho para mover e use Shift para selecionar vários. Ctrl+D duplica, Delete exclui e Ctrl+Z e Ctrl+Y desfazem e refazem. Clique com o botão direito no círculo de saída para desconectar. Use Salvar para guardar a cena e suas conexões no projeto.</p>
+<h3>Demo sem scripts</h3>
+<p>Abra <a href="/?exemplo=graph">Núcleo Zero</a> e clique em Testar jogo. Pressione E no portão sem energia para ver a saída Não. Pressione G para ligar o gerador. Use E novamente e aguarde 0,75 segundo. Atravesse com W e pressione E perto do núcleo para vencer. No Graph, altere o tempo de Destravar e teste outra vez.</p>
 </section>
 <section id="encadear"><h2>Encadear eventos e chamar por ID</h2>
 <p>Cada evento tem um ID numérico fixo na cena. No topo do cartão, ao lado do ID, edite o nome sugerido, como Evento 1. O nome precisa ser único entre a cena, o jogador, as peças e os desenhos. Maiúsculas e minúsculas não diferenciam nomes. Renomear mantém as ligações.</p>

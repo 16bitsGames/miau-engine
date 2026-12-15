@@ -29,7 +29,7 @@ export function createEncounters({
     }
     return flow;
   }
-  if(effect)effect.complete=rule=>eventFlow().complete(rule);
+  if(effect)effect.complete=(rule,pass)=>eventFlow().complete(rule,undefined,pass);
 
   function reset() {
     for (const actor of actors.values()) actor.release();

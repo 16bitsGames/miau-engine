@@ -45,11 +45,13 @@ export function ensureEventIds(scene){
 export function createEventFlow(entries,execute,notify){
   const byId=new Map(entries.map(entry=>[entry.rule.eventId,entry]));
   let now=0,pending=[],path=[];
-  function complete(rule,context){
+  function complete(rule,context,pass=true){
     if(!rule.eventId)return;
     notify(eventName(rule),context);
     const visited=[...path,rule.eventId];
-    for(const action of rule.actions){
+    const destination=pass?rule.graph?.next:rule.graph?.no;
+    const links=destination ? [...rule.actions,{action:'chainEvent',eventId:destination,delay:rule.graph.delay??0}] : rule.actions;
+    for(const action of links){
       if(action.action!=='chainEvent'||visited.includes(action.eventId)||!byId.has(action.eventId))continue;
       if(pending.length<4096)pending.push({at:now+action.delay,id:action.eventId,context,visited});
     }

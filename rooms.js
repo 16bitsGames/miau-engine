@@ -1,3 +1,5 @@
+import {createEventFlow,ensureEventIds} from './public/event-flow.js';
+import {tryActions} from './public/zone-events.js';
 import { vectorClipsForObject } from './public/vector-animation.js';
 import { vectorEventSources } from './public/vector-collision.js';
 import {dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed} from './public/dialogue.js';
@@ -502,16 +504,36 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     };
     return {channelTargets,setEnabled};
   }
+  function setupRoomFlow(room){
+    const entries=[...room.sceneRules,...room.playerRules].map(rule=>({rule}));
+    for(const [owner,rules] of room.rules)for(const rule of rules)entries.push({owner,rule});
+    const broadcast=action=>{
+      let applied=false;
+      for(const peer of room.peers.values())if(peer.effect(action))applied=true;
+      return applied;
+    };
+    room.flow=createEventFlow(entries,({owner,rule},context)=>{
+      const peer=context?.peer;
+      if(peer && (peer.epoch!==context.epoch||!room.peers.has(context.socket)))return false;
+      if(peer && 100*peer.health/peer.maxHealth>(rule.maxHealth??100))return false;
+      const object=room.objects.get(owner);
+      const setDoor=object?.behavior==='door'?open=>changeSharedDoor(room,object,open,room.sources.get(owner)):undefined;
+      return tryActions(rule,{...roomActions(room),setDoor,variables:room.variables,items:peer?.progress.items,effect:peer?.effect??broadcast});
+    },(name,context)=>{
+      room.scripts?.event(name);
+      if(room.scripts)(context?.peer.effect??broadcast)({action:'eventComplete',name});
+    });
+    room.flow.tick(performance.now()/1000);
+    broadcast.complete=rule=>room.flow.complete(rule);
+    room.broadcast=broadcast;
+  }
   function updateRoomEvents(room,clock) {
+    room.flow.tick(clock);
     const {channelTargets,setEnabled} = roomActions(room);
     if (room.startedAt===undefined && [...room.peers.values()].some(peer=>peer.state)) room.startedAt = clock;
     if (room.startedAt!==undefined && room.sceneRules.length) {
       runSceneEvents({rules:room.sceneRules,clock:clock-room.startedAt,states:room.sceneState,
-        variables:room.variables,channelTargets,setEnabled,effect:action=>{
-          let applied = false;
-          for (const peer of room.peers.values()) if (peer.effect(action)) applied = true;
-          return applied;
-        }});
+        variables:room.variables,channelTargets,setEnabled,effect:room.broadcast});
     }
     if (!room.zones.length) return;
     const actors = new Map(room.pursuit.snapshot().map(actor=>[actor.id,actor]));
@@ -555,7 +577,9 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     const world=sceneId==='initial' ? project : {...project.scenes.find(scene=>scene.id===sceneId),assetDefinitions:project.assetDefinitions};
     let room = rooms.get(key);
     if (!room) {
+      ensureEventIds(world);
       room = buildRoom(world);
+      setupRoomFlow(room);
       room.scripts=roomScripts(room,world,changeRoomProperty);
       room.projectKey=projectKey;
       room.sceneId=sceneId;
@@ -564,11 +588,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       const actions = roomActions(room);
       room.pathArrival=(object,pathPoint)=>runPlayerEvent({
         event:'pathArrival',pathPoint,rules:room.rules.get(object.id) ?? [],health:100,variables:room.variables,...actions,
-        effect:action=>{
-          let applied=false;
-          for(const peer of room.peers.values())if(peer.state && peer.effect(action))applied=true;
-          return applied;
-        }
+        effect:room.broadcast
       });
       room.paths=setupRoomPaths(room,room.pathArrival);
       room.vehicles=setupRoomVehicles(room,world.terrain,(event,object,peer)=>runPlayerEvent({
@@ -756,6 +776,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
+    peer.effect.complete=rule=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch});
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
     room.dirty = true;

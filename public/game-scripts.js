@@ -51,7 +51,7 @@ function loadEditor(){
         declare const Scene:{find(name:string):LabObject;player:LabObject;load(name:string):void};
         interface RemotePlayer {id:string;position:number[]}
         declare const Network:{isServer:boolean;isClient:boolean;sender:RemotePlayer;localPlayer:RemotePlayer;players:RemotePlayer[];server(method:string,...args:any[]):void;all(method:string,...args:any[]):void;others(method:string,...args:any[]):void;send(player:RemotePlayer|string,method:string,...args:any[]):void};
-        declare const Events:{emit(signal:string):void};
+        declare const Events:{run(id:number):void;emit(signal:string):void};
         declare const Time:{time:number;deltaTime:number};
         declare const Input:{getKey(key:string):boolean;getKeyDown(key:string):boolean;getKeyUp(key:string):boolean};
         declare const UI:{message(text:string):void;addScore(amount:number):void};
@@ -65,7 +65,7 @@ function loadEditor(){
   };
   document.head.append(loader);
 }
-export function setupScripts({read,save,targets,selected,apply,signal,effect,rpc}){
+export function setupScripts({read,save,targets,selected,apply,signal,runEvent,effect,rpc}){
   const dialog=$('script-dialog'),plain=$('script-plain'),list=$('script-list'),name=$('script-name');
   const object=$('script-target'),enabled=$('script-attach'),fields=$('script-fields'),status=$('script-status');
   let draft,index,target,dirty,version=0;
@@ -204,6 +204,7 @@ export function setupScripts({read,save,targets,selected,apply,signal,effect,rpc
           if(warning&&!warned.has(b)){warned.add(b);log('warn','Scripts',warning)}
         }
         if(type==='effect')effect(a,b);
+        if(type==='runEvent'&&Number.isSafeInteger(a)&&!multiplayer)runEvent(a);
         if(type==='signal'&&typeof a==='string'&&a.length<=60)signal(a);
       }
     };

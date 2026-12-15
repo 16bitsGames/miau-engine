@@ -573,3 +573,9 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 }
 
 .editor-theme>header .logo{width:29px;height:29px}
+
+.event-card h3:has(input){display:flex;align-items:center;gap:12px;white-space:nowrap;color:var(--muted)}
+.event-card h3 input{font-weight:650}
+.event-card h3 input:invalid{outline:2px solid #ff8778}
+.event-action label:has([aria-label="Evento de destino"]){flex:3;min-width:160px}
+.event-card>small[role="alert"]{color:#ffb4a8}

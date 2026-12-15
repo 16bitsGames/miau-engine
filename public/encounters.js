@@ -1,4 +1,5 @@
-import { runZoneEvents, runSceneEvents, runPlayerEvent, runMovementEvents } from './zone-events.js';
+import {createEventFlow} from './event-flow.js';
+import { tryActions, runZoneEvents, runSceneEvents, runPlayerEvent, runMovementEvents } from './zone-events.js';
 import {defaultVision} from './vision.js';
 import {createPatrol,advancePatrol,returnToPatrol,patrolMemory} from './patrol.js';
 import { advancePursuit } from './pursuit.js';
@@ -6,13 +7,29 @@ import { advancePursuit } from './pursuit.js';
 export const isEncounterMarker = object=>object.behavior==='trigger' || object.behavior==='monster-spawn';
 
 export function createEncounters({
-  player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
+  eventObjects,doorFor,complete,player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
   activateChaser,solidBounds,openDoors,playerFeet
 }) {
   const zoneState = new Map(), sceneState = new Map(), variables = new Map();
   const actors = new Map(),pendingAlerts=new Set();
   const movementState={event:undefined,next:new Map()};
-  let clock = 0;
+  let clock = 0,flow;
+  function eventFlow(){
+    if(!flow){
+      const entries=[...sceneRules(),...playerRules()].map(rule=>({rule}));
+      for(const owner of eventObjects?.()??[])for(const rule of rulesFor(owner))entries.push({owner,rule});
+      flow=createEventFlow(entries,({rule,owner})=>{
+        if(playerHealth()>(rule.maxHealth??100))return false;
+        const source=owner??(playerRules().includes(rule)?'Jogador':null);
+        const index=(owner?rulesFor(owner):source?playerRules():sceneRules()).findIndex(r=>r.eventId===rule.eventId);
+        return tryActions(rule,{variables,channelTargets,setEnabled,setDoor:doorFor?.(owner),effect,items:items(),
+          report:result=>diagnose?.(source,index,result)});
+      },name=>complete?.(name));
+      flow.tick(clock);
+    }
+    return flow;
+  }
+  if(effect)effect.complete=rule=>eventFlow().complete(rule);
 
   function reset() {
     for (const actor of actors.values()) actor.release();
@@ -21,13 +38,14 @@ export function createEncounters({
     zoneState.clear();
     sceneState.clear();
     variables.clear();
-    clock = 0;
+    clock = 0;flow=undefined;
     movementState.event=undefined;
     movementState.next.clear();
   }
 
   function update(dt,elapsed=dt,movement) {
     clock += elapsed;
+    flow?.tick(clock);
     runSceneEvents({rules:sceneRules(),states:sceneState,variables,clock,channelTargets,setEnabled,effect,diagnose});
     runZoneEvents({zones:triggerZones(),position:player.position,health:playerHealth(),
       states:zoneState,variables,clock,rulesFor,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items:items()});
@@ -110,5 +128,5 @@ export function createEncounters({
       actor.repath=0;
     }
   }
-  return {update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
+  return {runEvent:id=>eventFlow().run(id),update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
 }

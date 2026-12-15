@@ -20,7 +20,7 @@ export function zoneRules(object,defaults) {
   if (object.eventRules) return object.eventRules;
   if (object.behavior!=='trigger') return [];
   const {event,chance,interval,action,channel,execution} = {...defaults,...object.encounter};
-  return [{event,chance,interval,actions:[{action:action==='disable' ? 'disable' : 'enable',channel,execution}]}];
+  return [{...object.triggerEvent,event,chance,interval,actions:[{action:action==='disable' ? 'disable' : 'enable',channel,execution}]}];
 }
 
 const isVariableAction = action=>action.action==='setVariable' || action.action==='addVariable';
@@ -61,7 +61,7 @@ const isDoorAction = action=>action.action==='openDoor' || action.action==='clos
 
 const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['callScript','changeScene','changeProperty','alertPursuer','showMessage','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
-function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
+export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
   const item = rule.itemCondition;
   if (item && (items?.get(item.item) ?? 0)<item.amount) {
     report?.('Item necessário no inventário');
@@ -72,7 +72,7 @@ function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,rep
     report?.('Condição de variável não atendida');
     return false;
   }
-  if (!rule.actions.some(action=>isVariableAction(action) || (isDoorAction(action) && setDoor) ||
+  if (!rule.actions.some(action=>action.action==='chainEvent' || isVariableAction(action) || (isDoorAction(action) && setDoor) ||
       (isEffect(action) && effect) || channelTargets(action.channel,action.action!=='disable').length)) {
     report?.('Sem ações aplicáveis ou alvos disponíveis');
     return false;
@@ -80,6 +80,7 @@ function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,rep
   if (Math.random()*100>=rule.chance) { report?.('Sorteio não passou'); return true; }
   let applied = false;
   for (const action of rule.actions) {
+    if(action.action==='chainEvent'){applied=true;continue}
     if (isEffect(action)) { applied = (effect?.(action)!==false && Boolean(effect)) || applied; continue; }
     if (isDoorAction(action)) {
       if (setDoor) { setDoor(action.action==='openDoor'); applied = true; }
@@ -101,13 +102,14 @@ function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,rep
       setEnabled(targets[Math.floor(Math.random()*targets.length)],enabled);
     }
   }
+  if(applied)effect?.complete?.(rule);
   report?.(applied ? 'Executado' : 'Sem ações aplicáveis ou alvos disponíveis');
   return applied;
 }
 
 export function runSceneEvents({rules,clock,states,variables,channelTargets,setEnabled,effect,diagnose}) {
   for (const [index,rule] of rules.entries()) {
-    if(rule.event==='scriptSignal')continue;
+    if(rule.event==='scriptSignal'||rule.event==='manual')continue;
     const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
     if (clock<next) continue;
     states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);

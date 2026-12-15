@@ -1,3 +1,4 @@
+import {uniqueEvents} from './public/event-flow.js';
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
@@ -124,8 +125,13 @@ const weaponCopy = z.object({
   base:baseWeaponId,name:z.string().trim().min(1).max(60),
   capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000),damage:z.number().int().min(0).max(10000).optional()
 });
+const eventIdentity={
+  eventId:z.number().int().positive().optional(),
+  eventName:z.string().trim().min(1).max(60).optional()
+};
 const eventRule = z.object({
-  event:z.enum(['enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
+  ...eventIdentity,
+  event:z.enum(['manual','enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
   chance:z.number().min(0).max(100),
   interval:z.number().min(.01).max(180),
   distance:z.number().min(.3).max(20).optional(),
@@ -146,6 +152,7 @@ const eventRule = z.object({
     z.object({action:z.literal('showMessage'),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
+    z.object({action:z.literal('chainEvent'),eventId:z.number().int().positive(),delay:z.number().nonnegative()}),
     z.object({action:z.literal('callScript'),target:z.union([z.literal('player'),z.uuid()]),method:z.string().regex(/^[a-zA-Z_]\w{0,39}$/)}),
     z.object({action:z.literal('changeProperty'),target:z.uuid(),property:z.string().max(80),
       value:z.union([z.number(),z.boolean(),z.string().max(160)])})
@@ -181,6 +188,7 @@ const dialogue=z.object({
     replies.every(reply=>reply.next===null || lineIds.has(reply.next));
 },'O diálogo contém falas ou respostas inválidas.');
 const placement = z.object({
+  triggerEvent:z.object(eventIdentity).optional(),
   dialogue:dialogue.optional(),
   eventRules:z.array(eventRule).max(24).optional(),
   encounter:encounter.optional(),
@@ -222,9 +230,10 @@ const placement = z.object({
   ...object,scaleY:object.scaleY ?? object.scale,scaleZ:object.scaleZ ?? object.scale,
   components:features || components ? {...features,...components} : undefined
 }));
-const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['start','timer','scriptSignal']),signal:z.string().max(60).optional()});
+const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['manual','start','timer','scriptSignal']),signal:z.string().max(60).optional()});
 const gameCategory = z.enum(Object.keys(gameCategories));
 const sceneSchema = z.object({
+  eventSequence:z.number().int().nonnegative().optional(),
   vector:createVectorSceneSchema(eventRule).optional(),
   terrain:z.object({heights:z.array(z.number().min(-8).max(12)).length(terrainGrid**2),color:z.string().regex(/^#[a-f0-9]{6}$/i),
     materials:z.array(z.union([z.number().int().min(0).max(terrainPaintPalette.length-1),partColor])).length(terrainPaintGrid**2).optional()}).nullable().optional(),
@@ -248,8 +257,9 @@ const sceneSchema = z.object({
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),
       angle:z.number().min(10).max(140),startsOn:z.boolean()}).optional(),
     friendlyFire:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
-  playerRules:z.array(eventRule.extend({event:z.enum(['jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
+  playerRules:z.array(eventRule.extend({event:z.enum(['manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
 })
+  .refine(uniqueEvents,'IDs e nomes de eventos devem ser únicos na cena.')
   .refine(({objects})=>objects.filter(object=>object.components?.light).length<=12,'Use até 12 luzes locais por cena.')
   .refine(({objects})=>new Set(objects.map(o=>o.id)).size===objects.length,'IDs de objetos repetidos.')
   .refine(({objects})=>objects.every(o=>{

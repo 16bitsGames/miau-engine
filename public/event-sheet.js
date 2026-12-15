@@ -1,3 +1,4 @@
+import {eventName,nameKey} from './event-flow.js';
 import { characterAnimations } from './character-animations.js';
 import {defaultVision} from './vision.js';
 import {availableObjectProperties,currentPropertyValue,objectProperty} from './object-properties.js';
@@ -35,7 +36,11 @@ const vectorTiming = [
 const timing = [['Zona', [['enter','Ao entrar'],['exit','Ao sair'],['while','Enquanto estiver na zona']]]];
 const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
+for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,timing])
+  groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
+
 const actionGroups = [
+  ['Eventos',[['chainEvent','Executar Evento quando este terminar']]],
   ['Cenas', [['changeScene','Trocar de cena']]],
   ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
   ['Variáveis e pontos', [['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
@@ -179,7 +184,7 @@ function renderEventPicker(field,entry,value,change,groups) {
   return picker;
 }
 
-export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objectives,uploadedSounds,isCharacter,modelClips,hasFlashlight,hasObjectLight,sceneTargets,propertySource}) {
+export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,saveRules,objectives,uploadedSounds,isCharacter,modelClips,hasFlashlight,hasObjectLight,sceneTargets,propertySource}) {
   const dialog = document.getElementById('events-dialog');
   const selector = document.getElementById('event-zone');
   const list = document.getElementById('event-cards');
@@ -198,6 +203,8 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
   }
 
   function render() {
+    identifyEvents();
+    const allRules=[undefined,...sources()].flatMap(owner=>rulesFor(owner).map(rule=>({rule,owner})));
     const weaponOptions = weaponEntries().map(([id,{name}])=>[id,name]);
     const zone = currentZone();
     empty.hidden = true;
@@ -242,14 +249,42 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
       const card = document.createElement('section');
       card.className = 'event-card';
       const heading = document.createElement('h3');
-      heading.textContent = 'Evento '+(index+1);
+      heading.textContent = 'ID '+rule.eventId;
+      const name=document.createElement('input');
+      name.maxLength=60;
+      name.setAttribute('aria-label','Nome do evento');
+      name.value=eventName(rule);
+      const validate=()=>{
+        const duplicate=allRules.some(({rule:other})=>other.eventId!==rule.eventId&&nameKey(eventName(other))===nameKey(name.value));
+        name.setCustomValidity(!name.value.trim()?'Informe um nome.':duplicate?'Já existe um evento com esse nome na cena.':'');
+      };
+      const warning=document.createElement('small');
+      warning.setAttribute('role','alert');
+      warning.hidden=true;
+      name.oninput=()=>{
+        validate();
+        warning.textContent=name.validationMessage;
+        warning.hidden=name.validity.valid;
+      };
+      name.onchange=()=>{
+        validate();
+        if(!name.validity.valid){
+          warning.textContent=name.validationMessage+' O nome anterior foi mantido.';
+          warning.hidden=false;
+          name.value=eventName(rule);name.setCustomValidity('');return;
+        }
+        patchRule(index,current=>({...current,eventName:name.value.trim()}),true);
+      };
+      heading.append(name);
+      const destinationsForRule=allRules.filter(entry=>entry.rule.eventId!==rule.eventId)
+        .map(({rule:target,owner})=>[target.eventId,eventName(target)+' · ID '+target.eventId+' · '+(owner?sourceName(owner):'Cena inteira')]);
       const conditions = document.createElement('div');
       conditions.className = 'event-conditions';
       const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : zone.vectorId ? vectorTiming : objectTiming) : sceneTiming;
       conditions.append(
         renderEventPicker('Quando','gatilho',rule.event,value=>{
           patchRule(index,current=>({...current,event:value,...(value==='keyPressed' ? {inputKey:current.inputKey ?? 'q'} : {}),
-            ...(movementEvents.includes(value) && !movementEvents.includes(current.event) ? {interval:1} : {}),actions:['interact','keyPressed'].includes(value) ? current.actions
+            ...(movementEvents.includes(value) && !movementEvents.includes(current.event) ? {interval:1} : {}),actions:['interact','keyPressed','manual'].includes(value) ? current.actions
             : current.actions.map(action=>usesDoor(action.action) ? {action:'enable',channel:'principal',execution:'all'} : action)}),true);
           list.children[index]?.querySelector('.event-timing summary')?.focus();
         },groups),
@@ -345,12 +380,16 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
           ...current,actions:current.actions.filter((_,i)=>i!==actionIndex)
         }),true));
         remove.disabled = rule.actions.length===1;
-        const canUseDoor = zone?.behavior==='door' && ['interact','keyPressed'].includes(rule.event);
+        const canUseDoor = zone?.behavior==='door' && ['interact','keyPressed','manual'].includes(rule.event);
         const groups = actionGroups.map(([category,options])=>[category,options.filter(([key])=>
           usesDoor(key) ? canUseDoor : availableActions[key]!==false || key===action.action
         )]);
         row.append(renderEventPicker('Ação','ação',action.action,value=>{
           patchAction(index,actionIndex,current=>{
+            if(value==='chainEvent'){
+              if(!destinationsForRule.length){alert('Crie outro evento na cena para poder selecioná-lo.');return current}
+              return {action:value,eventId:destinationsForRule[0][0],delay:0};
+            }
             const effect=effectSwitches[value];
             if(effect){
               if(effect.component==='flashlight')return {action:value};
@@ -394,6 +433,13 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
             if(!objects.some(object=>object.id===action.target))targets.unshift([action.target,'Objeto indisponível']);
             row.append(renderField('Objeto alvo',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),targets));
           }
+        } else if(action.action==='chainEvent'){
+          const choices=[...destinationsForRule];
+          if(!choices.some(([id])=>id===action.eventId))choices.unshift([action.eventId,'Evento indisponível · ID '+action.eventId]);
+          row.append(
+            renderField('Evento de destino',action.eventId,id=>patchAction(index,actionIndex,current=>({...current,eventId:Number(id)})),choices),
+            renderField('Atraso (s)',action.delay,delay=>patchAction(index,actionIndex,current=>({...current,delay})),{type:'number',min:0,max:Number.MAX_SAFE_INTEGER,step:'any'})
+          );
         } else if(action.action==='changeScene'){
           const destination=destinations.find(scene=>scene.id===action.scene);
           const choices=destinations.map(({id,name})=>[id,name]);
@@ -510,12 +556,14 @@ export function setupEventSheet({sources,sourceName,rulesFor,saveRules,objective
       }),true));
       addAction.disabled = rule.actions.length>=12;
       footer.append(addAction,button('Remover evento',()=>{
+        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
+        if(ref){alert('Remova primeiro a ligação em '+eventName(ref)+'.');return}
         const current = currentZone();
         saveRules(current,rulesFor(current).filter((_,i)=>i!==index));
         render();
       }));
       footer.lastElementChild.classList.add('danger');
-      card.append(heading,conditionSection,rows,footer);
+      card.append(heading,warning,conditionSection,rows,footer);
       list.append(card);
     }
   }

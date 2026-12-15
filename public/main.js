@@ -1,3 +1,4 @@
+import {ensureEventIds,eventName,eventEntries} from './event-flow.js';
 import { vectorClipsForObject } from './vector-animation.js';
 import { setupEditorSplitters } from './editor-splitters.js';
 import { vectorColliderEntries, vectorEventSources } from './vector-collision.js';
@@ -225,6 +226,10 @@ const autosaveDelay = 5000;
 const catalog = new Map();
 const meshes = new Map();
 const objects = [];
+let eventSequence=0;
+function identifyEvents(){
+  eventSequence=ensureEventIds({eventSequence,sceneRules,playerRules,objects,vector:vectorLayout});
+}
 let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
 let vectorLayout, cachedVectorLayout;
 const runtimeOriginalObjects = new Map(), runtimeRoomProperties = new Map();
@@ -1070,6 +1075,7 @@ function sceneSnapshot(includeTitle=false) {
   };
 }
 function recordEdit(before) {
+  identifyEvents();
   const after = sceneSnapshot(before.title!==undefined);
   if (before.scripts===after.scripts && before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
   undoHistory.push({before,after});
@@ -1106,7 +1112,7 @@ function clearScene() {
 }
 function currentSceneData(authored=false){
   const drawing = authored ? runtimeOriginalVector ?? vectorLayout : vectorLayout;
-  return {...(sceneScripts.length?{scripts:sceneScripts}:{}),objects:authored ? objects.map(object=>runtimeOriginalObjects.get(object.id) ?? object) : objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(drawing ? {vector:drawing} : {})};
+  return {eventSequence,...(sceneScripts.length?{scripts:sceneScripts}:{}),objects:authored ? objects.map(object=>runtimeOriginalObjects.get(object.id) ?? object) : objects,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,...(terrain ? {terrain} : {}),...(drawing ? {vector:drawing} : {})};
 }
 function storeActiveScene(){
   const entry=projectScenes.get(activeSceneId);
@@ -1117,6 +1123,7 @@ function loadSceneData(content,selectedIds=[]){
   const data=normalizeWeaponScene(structuredClone(content));
   clearScene();
   select(null);
+  eventSequence=ensureEventIds(data);
   sceneScripts=data.scripts??[];
   sceneRules=data.sceneRules ?? [];
   playerRules=data.playerRules ?? [];
@@ -1727,6 +1734,7 @@ $('add-objective').onsubmit = event=>{
 
 const soundLibrary = setupSoundLibrary(api);
 const openEventSheet = setupEventSheet({
+  identifyEvents,
   sceneTargets,
   propertySource:object=>object.vectorId ? vectorLayout?.elements.find(item=>item.id===object.vectorId) : object,
   hasFlashlight,hasObjectLight,
@@ -2628,6 +2636,7 @@ function restoreRuntimeProperties() {
   }
 }
 function presentEventEffect(action) {
+  if(action.action==='eventComplete'){scriptHost.event('*','OnEventComplete',action.name);return true}
   if(action.action==='callScript'){scriptHost.event(action.target,action.method);return true}
   if (action.action==='changeProperty') return changeRuntimeProperty(action);
   if (action.action==='playerPunch') { playerPunchTime = performance.now(); return true; }
@@ -2742,7 +2751,8 @@ function recordEventResult(source,index,result) {
   const location = typeof source==='string' ? source
     : source ? pieceName(source) : 'Cena';
   const item = document.createElement('li');
-  item.textContent = location+' · Evento '+(index+1)+' · '+result;
+  const rule=(typeof source==='string'?playerRules:source?rulesForZone(source):sceneRules)[index];
+  item.textContent = location+' · '+(rule?.eventId?eventName(rule)+' (ID '+rule.eventId+')':'Evento '+(index+1))+' · '+result;
   const list = $('event-log');
   list.prepend(item);
   if (list.children.length>12) list.lastElementChild.remove();
@@ -3452,6 +3462,9 @@ function activateChaser(object) {
   };
 }
 const encounters = createEncounters({
+  eventObjects:sceneEventObjects,
+  doorFor:object=>object?.behavior==='door'?open=>changeDoor(meshes.get(object.id),open):undefined,
+  complete:name=>scriptHost.event('*','OnEventComplete',name),
   player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
   triggerZones:()=>shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
   isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
@@ -3892,6 +3905,15 @@ function copyEventRules(original,ids) {
     (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty','callScript'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
   )}));
 }
+function relinkCopiedEvents(copies){
+  const entries=eventEntries({objects:copies});
+  const oldIds=entries.map(({rule})=>rule.eventId);
+  for(const {rule} of entries){delete rule.eventId;delete rule.eventName}
+  identifyEvents();
+  const ids=new Map(entries.map(({rule},i)=>[oldIds[i],rule.eventId]));
+  for(const {rule} of entries)if(rule.actions)rule.actions=rule.actions.map(action=>
+    action.action==='chainEvent'&&ids.has(action.eventId)?{...action,eventId:ids.get(action.eventId)}:action);
+}
 function insertKit(kit) {
   const entries = kit.objects;
   const error = entries.some(object=>!catalog.has(object.assetId)) ? 'Este conjunto contém peças indisponíveis.'
@@ -3910,10 +3932,11 @@ function insertKit(kit) {
   offset.clamp(positionMin.clone().sub(originBounds.min),positionMax.clone().sub(originBounds.max));
   editScene(()=>{
     const copies = entries.map(original=>{
-      const copy = {...original,id:ids.get(original.id),groupId,groupName:groupId ? kit.name : undefined,
+      const copy = {...original,triggerEvent:original.triggerEvent?{...original.triggerEvent}:undefined,id:ids.get(original.id),groupId,groupName:groupId ? kit.name : undefined,
         x:original.x+offset.x,y:original.y+offset.y,z:original.z+offset.z,eventRules:copyEventRules(original,ids)};
       return add(copy.assetId,copy.x,copy.z,copy.y,copy);
     });
+    relinkCopiedEvents(copies);
     setSelection(copies);
   });
   kitDialog.close();
@@ -3935,7 +3958,7 @@ function duplicateSelected() {
     ...s.bindings.filter(b=>copiedIds.has(b.target)).map(b=>({...b,target:copiedIds.get(b.target)}))]}));
   const copies = selection.map(original=>{
     const x = T.MathUtils.clamp(original.x+offset,positionMin.x,positionMax.x);
-    const copy = {...original,id:copiedIds.get(original.id),x};
+    const copy = {...original,triggerEvent:original.triggerEvent?{...original.triggerEvent}:undefined,id:copiedIds.get(original.id),x};
     if (original.eventRules) copy.eventRules = copyEventRules(original,copiedIds);
     if (original.groupId) {
       if (!copiedGroups.has(original.groupId)) {
@@ -3945,6 +3968,7 @@ function duplicateSelected() {
     }
     return add(original.assetId,x,original.z,original.y,copy);
   });
+  relinkCopiedEvents(copies);
   setSelection(copies);
   status(copies.length===1 ? 'Peça duplicada.' : copies.length+' peças duplicadas.');
 }
@@ -4885,6 +4909,7 @@ const scriptHost=setupScripts({
   selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
   targets:()=>[{id:'player',name:'Jogador'},...objects.map(o=>({id:o.id,name:pieceName(o)+' · X '+o.x+' / Z '+o.z})),
     ...(vectorLayout?.elements??[]).filter(o=>o.layer==='world').map(o=>({id:o.id,name:'2D · '+o.name}))],
+  runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value){
     if(!playing||(roomId&&!['message','sound'].includes(kind)))return;

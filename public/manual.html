@@ -38,6 +38,7 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#jogador">Propriedades do jogador e câmera</a></li>
 <li><a href="#preview">Preview e navegação livre</a></li>
 <li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
+<li><a href="#encadear">Encadear eventos e chamar por ID</a></li>
 <li><a href="#regras">Configurar gatilhos e ações</a></li>
 <li><a href="#animar">Animar modelos 3D e desenhos 2D</a></li>
 <li><a href="#codigo">Scripts de objetos e propriedades</a></li>
@@ -275,6 +276,20 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Para fazer uma lanterna como acessório, abra Personagem → Modelar acessório. Ative Emitir luz, escolha Direcional · refletor e defina Direção segue a peça. Gire essa parte até o cone amarelo apontar para o destino. Também é possível emitir partículas no acessório. A lanterna é equipamento.</p>
 <p>Para criar partículas, adicione Vazio ou selecione uma peça → Componentes do objeto → Emitir partículas. Escolha Faíscas, Fumaça ou Brilho e aplique a predefinição. Ajuste cor, emissão, duração, tamanho, velocidade vertical, dispersão, aceleração e altura. Use Ligar partículas e Desligar partículas em eventos para controlar a emissão.</p>
 </section>
+<section id="encadear"><h2>Encadear eventos e chamar por ID</h2>
+<p>Cada evento tem um ID numérico fixo na cena. No topo do cartão, ao lado do ID, edite o nome sugerido, como Evento 1. O nome precisa ser único entre a cena, o jogador, as peças e os desenhos. Maiúsculas e minúsculas não diferenciam nomes. Renomear mantém as ligações.</p>
+<p>Para executar um evento depois de outro, crie primeiro o destino. Dê a ele o nome Acender e escolha Quando → Somente por chamada para que espere. Configure a ação desejada, por exemplo Mostrar mensagem. No evento de origem, use Adicionar ação → Eventos → Executar Evento quando este terminar. Em Evento de destino selecione Acender. Em Atraso (s), o delay entre eventos, use 0,5 para meio segundo ou 0 para a próxima atualização.</p>
+<p>O atraso começa após o processamento das ações do evento de origem. A reprodução de sons e animações pode continuar em paralelo. Cada ligação tem seu próprio atraso. A chamada direta ignora o gatilho do destino, mas respeita condições, itens e chance. Um sorteio que falha não emite conclusão. Um evento não volta a executar na mesma cadeia. Ao reiniciar ou trocar de cena, as chamadas pendentes da partida anterior são descartadas.</p>
+<p>Para executar um evento por script, use <code>Events.run(3)</code>, substituindo 3 pelo ID da cena atual. Para ouvir a conclusão em um script ativo, declare <code>OnEventComplete(nome_evento)</code> com O maiúsculo. O parâmetro contém o nome atual do evento. Em multiplayer, faça chamadas no servidor em scripts com static rpc ou static sync.</p>
+<pre>export default class Exemplo extends Component {
+  start() {
+    if (Network.isServer) Events.run(3);
+  }
+  OnEventComplete(nome_evento) {
+    console.log("Terminou", nome_evento);
+  }
+}</pre>
+</section>
 <section id="regras"><h2>Configurar gatilhos e ações</h2>
 <p>Para criar um evento, clique em Eventos na linha da peça ou do Jogador → Adicionar evento. Pesquise em Quando pelo gatilho e em Ação pelo que acontecerá. Se faltar uma opção, confira Onde executar. Para uma regra global selecione Cena inteira. Uma zona só é necessária para delimitar uma região.</p>
 <p>Para repetir a cada meio segundo, em Cena inteira escolha A cada intervalo e informe 0,5 em Intervalo (s). O campo aceita de 0,01 a 180 segundos, inclusive frações. Também aparece em condições contínuas como Enquanto toca o objeto, Enquanto estiver na zona e Está correndo. Ao pular dispara no início e Está pulando acompanha o estado.</p>
@@ -308,6 +323,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 <!-- referencia gerada -->
 <section id="quando-cena"><h2>Gatilhos de eventos · Cena inteira</h2>
 <p><strong>Cena e tempo</strong> · Ao iniciar a cena · A cada intervalo · Ao receber sinal de script</p>
+<p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="quando-jogador"><h2>Gatilhos de eventos · Jogador</h2>
 <p><strong>Teclado</strong> · Ao pressionar uma tecla</p>
@@ -315,6 +331,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p><strong>Movimento</strong> · Ao pular · Está andando · Está pulando · Está correndo</p>
 <p><strong>Vida e combate</strong> · Ao tomar dano · Ao receber um golpe · Ao morrer · Ao disparar</p>
 <p><strong>Inventário</strong> · Ao coletar um item · Ao equipar um item · Ao desequipar um item · Ao usar um item · Ao largar um item · Ao entregar um item</p>
+<p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="quando-objeto"><h2>Gatilhos de eventos · Objeto 3D</h2>
 <p><strong>Visão</strong> · Ao ver o jogador</p>
@@ -325,16 +342,20 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p><strong>Veículos e corrida</strong> · Ao entrar no veículo · Ao sair do veículo · Ao passar pelo ponto de corrida</p>
 <p><strong>Percurso</strong> · Ao chegar a um ponto do percurso</p>
 <p><strong>Inventário</strong> · Quando este item for coletado · Ao receber uma entrega</p>
+<p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="quando-desenho"><h2>Gatilhos de eventos · Objeto 2D</h2>
 <p><strong>Contato e proximidade</strong> · Ao tocar o objeto · Ao parar de tocar · Enquanto toca o objeto · Quando o jogador estiver perto</p>
 <p><strong>Interação</strong> · Ao pressionar E perto do objeto · Ao pressionar uma tecla perto do objeto</p>
+<p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="quando-zona"><h2>Gatilhos de eventos · Zona de gatilho</h2>
 <p><strong>Zona</strong> · Ao entrar · Ao sair · Enquanto estiver na zona</p>
+<p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="acoes"><h2>Ações de eventos por categoria</h2>
 <p>Abra Ação e pesquise pelo nome. A lista depende do objeto, dos componentes e dos destinos disponíveis.</p>
+<p><strong>Eventos</strong> · Executar Evento quando este terminar</p>
 <p><strong>Cenas</strong> · Trocar de cena</p>
 <p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
 <p><strong>Variáveis e pontos</strong> · Definir variável · Somar à variável · Somar pontos</p>

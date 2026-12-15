@@ -10,7 +10,7 @@ export function roomScripts(room,world,change){
   if(!first?.length)return;
   const bindings=new Map();
   first.forEach((s,index)=>s.bindings.forEach(({target})=>bindings.set(index+':'+target,target)));
-  const state=new Map();
+  const state=new Map(),events=[];
   let runner,busy=false,failed=false,watchdog,last=0,queue=[];
   function stop(){
     clearTimeout(watchdog);
@@ -28,6 +28,7 @@ export function roomScripts(room,world,change){
     for(const cmd of commands){
       if(!Array.isArray(cmd))continue;
       const [type,key,field,value,from,...args]=cmd;
+      if(type==='runEvent'&&Number.isSafeInteger(key))room.flow.run(key);
       if(type==='set'&&room.objects.has(key)&&typeof field==='string'&&scalar.safeParse(value).success){
         change(room,{target:key,property:room.objects.get(key).vectorId?'2d.'+field:field,value});
       }
@@ -64,6 +65,7 @@ export function roomScripts(room,world,change){
       if(++peer.rpcWindow.count>16)return;
       queue.push([key,method,peer.id,...args]);
     },
+    event(name){if(events.length<128)events.push(['*','OnEventComplete',name])},
     tick(now){
       if(busy||failed||now-last<.05)return;
       const players=[...room.peers.values()].filter(p=>p.state&&p.canAct()).map(p=>({id:p.id,position:p.state.position,health:p.health}));
@@ -84,7 +86,7 @@ export function roomScripts(room,world,change){
       }
       busy=true;
       watchdog=setTimeout(()=>fail('Tempo excedido'),first?5000:1200);
-      runner.postMessage({mode:'server',dt:last?Math.min(now-last,.1):0,players,objects,keys:[],events:[],scripts:first,calls:queue});
+      runner.postMessage({mode:'server',dt:last?Math.min(now-last,.1):0,players,objects,keys:[],events:events.splice(0),scripts:first,calls:queue});
       queue=[];last=now;first=undefined;
     }
   };

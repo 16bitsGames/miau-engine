@@ -1,6 +1,13 @@
 import {chromium} from 'playwright-core';
 import assert from 'node:assert/strict';
 import {unzipSync} from 'three/addons/libs/fflate.module.js';
+import {runSceneEvents} from './public/zone-events.js';
+const calls=[],states=new Map();
+const rules=['start','update','timer'].map(event=>({event,interval:1,chance:100,actions:[],graph:{}}));
+for(const clock of [0,0.01,0.01,0.03,1.2]){
+  runSceneEvents({rules,states,clock,effect:{complete:r=>calls.push(r.event)}});
+}
+assert.deepEqual(calls,['start','update','update','update','timer']);
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1470,height:890}});
 p.setDefaultTimeout(8000);
@@ -39,9 +46,12 @@ try{
   await add('Ao iniciar a cena');
   await add('Mostrar mensagem');
   assert.equal(await nodes.count(),2);
-  await nodes.last().locator('.node-details').click();
-  await p.locator('#event-cards .event-card:visible').getByLabel('Mensagem',{exact:true}).fill('Graph funcionando');
-  await p.click('#close-events');
+  const messageInput=nodes.getByLabel('Mensagem do jogo');
+  await messageInput.fill('Graph funcionando');
+  await messageInput.press('Enter');
+  await p.selectOption('#graph-existing',{index:1});
+  assert.equal(await nodes.first().evaluate(n=>n.classList.contains('chosen')),true);
+  await p.click('#graph-fit');
   await drag(nodes.last().locator('.node-bar'),{x:625,y:205,width:200,height:32});
   await drag(nodes.first().locator('.next'),await nodes.last().locator('.in').boundingBox());
   assert.equal(await p.locator('#graph-lines path').count(),1);
@@ -55,6 +65,7 @@ try{
   const scene=await exportScene();
   assert.equal(scene.sceneRules[0].graph.next,scene.sceneRules[1].eventId);
   assert.equal(scene.sceneRules[1].actions[0].text,'Graph funcionando');
+  scene.sceneRules.push({eventId:90,event:'manual',eventName:'Aviso local',chance:100,interval:1,actions:[{action:'showMessage',text:'Evento selecionado'}]});
   const draft=crypto.randomUUID();
   await p.evaluate(({draft,scene})=>localStorage.setItem('mundo-lab.project.'+draft,JSON.stringify({...scene,id:draft})),{draft,scene});
   await p.goto(base+'?rascunho='+draft);
@@ -62,7 +73,90 @@ try{
   assert.equal(await p.locator('#graph-lines path').count(),1);
   await test();
   await p.locator('#event-message').filter({hasText:'Graph funcionando'}).waitFor();
+  await p.click('#play');
+  await p.selectOption('#graph-existing','90');
+  assert.equal(await nodes.count(),3);
+  assert.equal(await nodes.locator('input').last().inputValue(),'Evento selecionado');
+  await p.selectOption('#graph-existing','90');
+  assert.equal(await nodes.count(),3);
+  await add('Executar Evento');
+  await nodes.getByLabel('Evento de destino').selectOption('90');
+  assert.equal(await nodes.getByLabel('Evento de destino').inputValue(),'90');
+  await add('Obter vida do jogador');
+  await p.click('#graph-fit');
+  await drag(p.locator('.value-out'),await nodes.first().locator('.next').boundingBox());
+  await drag(p.locator('.value-out'),await nodes.nth(1).locator('.value-in').boundingBox());
+  assert.equal(await nodes.nth(1).getByLabel('Mensagem do jogo').inputValue(),'Vida do jogador');
+  await test();
+  await p.locator('#event-message').filter({hasText:'100'}).waitFor();
   console.log('OK: criar, editar, arrastar, conectar, desfazer, refazer, executar e exportar');
+  await p.goto(base+'?novo=1');
+  await p.click('#open-graph');
+  await add('Start');
+  await add('console.log');
+  const logInput=nodes.getByLabel('Mensagem do log');
+  await logInput.fill('Registro de teste');
+  await logInput.press('Enter');
+  assert.equal(await logInput.inputValue(),'Registro de teste');
+  await drag(nodes.first().locator('.next'),await nodes.last().locator('.in').boundingBox());
+  await test();
+  await p.locator('#script-output .log').filter({hasText:'Registro de teste'}).waitFor();
+  assert.equal(await p.locator('#event-message').filter({hasText:'Registro de teste'}).count(),0);
+  await p.click('#play');
+  const logged=await exportScene();
+  assert.equal(logged.sceneRules[1].actions[0].text,'Registro de teste');
+  console.log('OK: Start ligado ao log do Console, sem mensagem no jogo');
+  await p.goto(base+'?novo=1');
+  await p.click('#open-graph');
+  await p.selectOption('#graph-owner',{index:1});
+  for(const name of ['Start','Update','Ao pressionar uma tecla']){
+    await p.click('#graph-event');
+    await p.locator('#graph-menu button').filter({hasText:name}).first().click();
+  }
+  const key=nodes.locator('select[aria-label="Tecla"]');
+  assert.equal(await key.inputValue(),'g');
+  await key.selectOption(' ');
+  await p.selectOption('#graph-owner','scene');
+  await p.click('#graph-add');
+  const shortcut=p.locator('#graph-menu button').filter({hasText:'Ao pressionar uma tecla'});
+  assert.equal(await shortcut.count(),1);
+  assert.ok(await shortcut.evaluate(el=>el.getBoundingClientRect().bottom<=el.parentElement.getBoundingClientRect().bottom));
+  await shortcut.click();
+  const quick=await exportScene();
+  assert.equal(quick.playerRules[1].inputKey,'g');
+  assert.deepEqual(quick.sceneRules.map(r=>r.event),['start','update']);
+  assert.equal(quick.playerRules[0].inputKey,' ');
+  console.log('OK: menu de eventos, Start, Update e tecla editável');
+  await p.goto(base+'?novo=1');
+  await p.click('#open-graph');
+  const place=async(name,x,y)=>{
+    await add(name);
+    const board=await p.locator('#graph-board').boundingBox();
+    await drag(nodes.last().locator('.node-bar'),{x:board.x+x,y:board.y+y,width:0,height:0});
+  };
+  await place('Update',150,55);
+  await place('Obter vida do jogador',150,218);
+  await place('console.log',490,95);
+  await place('Causar dano ao jogador',490,395);
+  await place('Ao pressionar uma tecla',150,395);
+  const link=async(i,out,j,input)=>drag(nodes.nth(i).locator('.'+out),await nodes.nth(j).locator('.'+input).boundingBox());
+  await link(0,'next',2,'in');
+  await link(1,'value-out',2,'value-in');
+  await link(4,'next',3,'in');
+  assert.equal(await p.locator('#graph-lines .data').count(),1);
+  await p.locator('.value-in').click({button:'right'});
+  assert.equal(await logInput.inputValue(),'Evento executado');
+  await p.click('#graph-undo');
+  assert.equal(await logInput.inputValue(),'Vida do jogador');
+  await test();
+  const loggedHealth=n=>p.locator('#script-output .log').filter({hasText:new RegExp('Eventos +'+n+'$')}).first().waitFor();
+  await loggedHealth(100);
+  await p.keyboard.press('g');
+  await loggedHealth(75);
+  await p.click('#play');
+  const connected=await exportScene();
+  assert.equal(connected.sceneRules[2].graph.input,connected.sceneRules[1].eventId);
+  console.log('OK: Update, vida 100 → 75, desconectar, desfazer e exportar');
   await p.goto(base+'?exemplo=graph');
   await p.waitForSelector('.graph-node.test');
   assert.equal(await nodes.count(),10);
@@ -84,6 +178,31 @@ try{
   assert.ok(!demo.scripts?.length);
   const rules=[...(demo.sceneRules??[]),...demo.playerRules,...demo.objects.flatMap(o=>o.eventRules??[])];
   assert.ok(rules.length===10&&rules.every(r=>r.graph));
+  rules.find(r=>r.eventId===10).graph.next=11;
+  const block=(eventId,x,actions,graph)=>({eventId,event:'manual',chance:100,interval:1,actions,graph:{x,y:520,...graph}});
+  demo.sceneRules=[
+    block(11,560,[{action:'consoleLog',text:'fallback'}],{input:17,next:18}),
+    block(17,280,[],{data:'health',y:690}),
+    block(18,840,[],{delay:1,next:13}),
+    block(13,1120,[{action:'showMessage',text:'Missão Concluída'}],{})
+  ];
+  const victory=crypto.randomUUID();
+  await p.evaluate(({victory,demo})=>localStorage.setItem('mundo-lab.project.'+victory,JSON.stringify({...demo,id:victory})),{victory,demo});
+  await p.goto(base+'?rascunho='+victory);
+  await test();
+  await p.keyboard.press('g');
+  await message('Energia ligada');
+  await p.keyboard.press('e');
+  await message('Atravesse');
+  await p.keyboard.down('w');
+  await p.waitForFunction(()=>document.querySelector('#interaction').textContent.includes('Núcleo'));
+  await p.keyboard.up('w');
+  await p.keyboard.press('e');
+  await p.locator('#score').filter({hasText:'Objetivo alcançado'}).waitFor();
+  await loggedHealth(100);
+  await message('Missão Concluída');
+  assert.equal(await p.locator('#script-output .log').count(),1);
+  console.log('OK: vitória → log da vida → aguardar 1 s → mensagem');
   assert.deepEqual(errors,[]);
   console.log('OK: Núcleo Zero, duas rotas, vitória e 10 nós sem script');
 }finally{await b.close()}

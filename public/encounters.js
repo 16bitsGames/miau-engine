@@ -43,9 +43,13 @@ export function createEncounters({
     movementState.next.clear();
   }
 
-  function update(dt,elapsed=dt,movement) {
+  function advancePending(elapsed) {
     clock += elapsed;
     flow?.tick(clock);
+  }
+
+  function update(dt,elapsed=dt,movement) {
+    advancePending(elapsed);
     runSceneEvents({rules:sceneRules(),states:sceneState,variables,clock,channelTargets,setEnabled,effect,diagnose});
     runZoneEvents({zones:triggerZones(),position:player.position,health:playerHealth(),
       states:zoneState,variables,clock,rulesFor,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items:items()});
@@ -128,5 +132,5 @@ export function createEncounters({
       actor.repath=0;
     }
   }
-  return {runEvent:id=>eventFlow().run(id),update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
+  return {advancePending,runEvent:id=>eventFlow().run(id),update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
 }

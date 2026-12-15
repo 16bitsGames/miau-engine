@@ -15,7 +15,7 @@ const playerTiming = [
   ['Inventário', [['inventoryCollect','Ao coletar um item'],['inventoryEquip','Ao equipar um item'],['inventoryUnequip','Ao desequipar um item'],
     ['inventoryUse','Ao usar um item'],['inventoryDrop','Ao largar um item'],['inventoryDeliver','Ao entregar um item']]]
 ];
-const sceneTiming = [['Cena e tempo', [['start','Ao iniciar a cena'],['timer','A cada intervalo'],['scriptSignal','Ao receber sinal de script']]]];
+const sceneTiming = [['Cena e tempo', [['start','Start · Ao iniciar a cena'],['update','Update · A cada quadro'],['timer','A cada intervalo'],['scriptSignal','Ao receber sinal de script']]]];
 const objectTiming = [
   ['Visão', [['seePlayer','Ao ver o jogador']]],
   ['Teclado', [['keyPressed','Ao pressionar uma tecla perto do objeto']]],
@@ -47,6 +47,7 @@ const actionGroups = [
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
     ['flashlightOn','Ligar lanterna'],['flashlightOff','Desligar lanterna']]],
+  ['Depuração (Debug)', [['consoleLog','Log no console (console.log)']]],
   ['Mensagens e sons', [['showMessage','Mostrar mensagem'],['playSound','Tocar som']]],
   ['Jogador e combate', [['healPlayer','Curar jogador'],['damagePlayer','Causar dano ao jogador'],
     ['teleportPlayer','Teletransportar jogador'],['equipWeapon','Equipar arma'],['unequipWeapon','Desequipar arma'],
@@ -252,6 +253,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         return propertyAction(target,target.vectorId ? '2d.x' : 'x');
       }
       if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
+      if (value==='consoleLog') return {action:value,text:'Evento executado'};
       if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
       if (value==='playSound') return {action:value,sound:'chime'};
       if (value==='healPlayer' || value==='damagePlayer') return {action:value,amount:25};
@@ -473,7 +475,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             renderField('Variável',action.name,value=>patchAction(index,actionIndex,current=>({...current,name:value})),variableInput),
             renderField('Valor da ação',action.value,value=>patchAction(index,actionIndex,current=>({...current,value})),variableNumber)
           );
-        } else if (action.action==='showMessage') {
+        } else if (action.action==='showMessage'||action.action==='consoleLog') {
           row.append(renderField('Mensagem',action.text,text=>patchAction(index,actionIndex,current=>({...current,text})),{type:'text',maxLength:160}));
         } else if (action.action==='playSound') {
           const options = [...presetSounds,...uploadedSounds().map(({id,name})=>[id,name])];
@@ -564,7 +566,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       }),true));
       addAction.disabled = rule.actions.length>=12;
       footer.append(addAction,button('Remover evento',()=>{
-        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>[r.graph?.next,r.graph?.no].includes(rule.eventId)||r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
+        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>[r.graph?.next,r.graph?.no,r.graph?.input].includes(rule.eventId)||r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
         if(ref){alert('Remova primeiro a ligação em '+eventName(ref)+'.');return}
         const current = currentZone();
         if(focusId)dialog.close();
@@ -604,4 +606,4 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
   }
   return Object.assign(open,{prepare});
 }
-export {playerTiming,sceneTiming,objectTiming,vectorTiming,timing,actionGroups};
+export {eventKeys,playerTiming,sceneTiming,objectTiming,vectorTiming,timing,actionGroups};

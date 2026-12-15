@@ -314,7 +314,9 @@ if(document.documentElement.dataset.gameLoading){
 <section id="graph-editor" aria-label="Miau Graph" hidden>
   <div class="graph-bar">
     <label>Adicionar em <select id="graph-owner"></select></label>
-    <button id="graph-add" class="primary">＋ Bloco</button>
+    <button id="graph-event" class="primary" title="Start, Update, teclado e outros gatilhos">＋ Evento</button>
+    <select id="graph-existing" aria-label="Selecionar evento" title="Localizar ou trazer um evento existente para o Graph"></select>
+    <button id="graph-add">＋ Bloco</button>
     <button id="graph-fit">Enquadrar</button>
     <button id="graph-undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer">↶</button>
     <button id="graph-redo" title="Refazer (Ctrl+Y)" aria-label="Refazer">↷</button>
@@ -322,7 +324,7 @@ if(document.documentElement.dataset.gameLoading){
   </div>
   <div id="graph-board" tabindex="0">
     <div id="graph-plane"><svg id="graph-lines" width="1" height="1"></svg><div id="graph-nodes"></div></div>
-    <div id="graph-empty"><strong>Monte sua primeira sequência</strong><p>Adicione um gatilho, depois uma ação. Arraste da saída à direita até a entrada à esquerda.</p><button class="primary">＋ Adicionar bloco</button></div>
+    <div id="graph-empty"><strong>Monte sua primeira sequência</strong><p>Adicione um gatilho, depois uma ação. Arraste da saída à direita até a entrada à esquerda.</p><button class="primary">＋ Adicionar evento</button></div>
   </div>
   <div class="graph-status"><span id="graph-info" role="status"></span><button id="graph-zoom" title="Voltar ao zoom original">100%</button></div>
   <div id="graph-menu" hidden><input type="search" placeholder="Buscar bloco…" aria-label="Buscar bloco"><div></div></div>

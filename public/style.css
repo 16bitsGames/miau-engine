@@ -602,6 +602,7 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 #graph-editor .node-bar button{padding:1px 5px;color:white;background:#0003;border:0;font-size:17px}
 .node-meta{font-size:12px;color:#bec7d6;margin-bottom:9px}
 .node-meta,.node-details{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#graph-editor input.node-details{cursor:text;border:1px solid #7894b3}
 #graph-editor .node-details{width:100%;text-align:left;background:#1c2027;color:#d8eaff}
 #graph-editor .graph-port{position:absolute;top:47px;border-radius:50%;width:18px;height:18px;padding:0;border:3px solid #b9ddff;background:#1b212b;cursor:crosshair;z-index:1}
 #graph-editor .graph-port.in{left:-10px}
@@ -641,3 +642,12 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
   .object-entry:not(.player-entry):has(.graph-shortcut):not(:has(.object-rename)) .row{grid-column:1/-1}
   .object-entry:not(.player-entry):has(.graph-shortcut) button{padding-block:4px}
 }
+#graph-editor .data{--node:#67e3ae;--tone:#166b54}
+#graph-lines .data{stroke:#67e3ae}
+#graph-editor .graph-port:is(.value-in,.value-out){top:auto;bottom:18px;border-color:#67e3ae}
+#graph-editor .graph-port.value-in{left:-10px;right:auto}
+#graph-editor .graph-port.value-in.linked{background:#67e3ae}
+#graph-editor .node-details:disabled{color:#91f7cc;opacity:1;cursor:default;border-color:#367c66}
+.node-value{text-align:right;color:#91f7cc;padding:6px}
+#graph-existing{width:clamp(155px,18vw,260px)}
+#graph-editor select.node-details{cursor:pointer}

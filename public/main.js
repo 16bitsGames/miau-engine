@@ -52,7 +52,7 @@ import {defaultVision,seesPlayer} from './vision.js';
 import { createEncounters, isEncounterMarker } from './encounters.js';
 import { setupSoundLibrary } from './sound-library.js';
 import {applyObjectProperty,objectProperty,validPropertyValue} from './object-properties.js';
-import {setupScripts} from './game-scripts.js';
+import {setupScripts,log as editorLog} from './game-scripts.js';
 import { setupEventSheet } from './event-sheet.js';
 import { connectRoom } from './multiplayer.js';
 import { insideTrigger, activationSpec, zoneRules, matchingDeliveryRule } from './zone-events.js';
@@ -2656,6 +2656,15 @@ function restoreRuntimeProperties() {
   }
 }
 function presentEventEffect(action) {
+  if(action.dataFrom && (action.action==='consoleLog'||action.action==='showMessage')){
+    const data=sceneRules.find(r=>r.eventId===action.dataFrom)?.graph?.data;
+    const value=data==='health'?health:data==='maxHealth'?playerSettings.health:data==='points'?playerProgress.points:action.text;
+    action={...action,text:String(value)};
+  }
+  if(action.action==='consoleLog'){
+    if($('script-output'))editorLog('log','Eventos',action.text);
+    return true;
+  }
   if(action.action==='eventComplete'){scriptHost.event('*','OnEventComplete',action.name);return true}
   if(action.action==='callScript'){scriptHost.event(action.target,action.method);return true}
   if (action.action==='changeProperty') return changeRuntimeProperty(action);
@@ -3799,7 +3808,12 @@ function simulate(dt,elapsed=dt) {
     }
     return;
   }
-  if (won) { if(roomCar)driveRoomVehicle(dt);return followAvatar(dt); }
+  if (won) {
+    // Finish queued sequences without restarting simulation or firing new triggers.
+    if(!roomId)encounters.advancePending(elapsed);
+    if(roomCar)driveRoomVehicle(dt);
+    return followAvatar(dt);
+  }
   syncSoloRace();
   const p = avatar.position;
   const drivingNow=roomId ? driveRoomVehicle(dt) : driveVehicle(dt);

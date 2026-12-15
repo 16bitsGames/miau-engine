@@ -7,7 +7,7 @@ const template=name=>`export default class ${name} extends Component {
   update(dt) {
   }
 }`;
-function log(level,name,message){
+export function log(level,name,message){
   const list=$('script-output');
   const line=document.createElement('div');
   line.className=level;

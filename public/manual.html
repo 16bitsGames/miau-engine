@@ -279,10 +279,19 @@ docker compose --env-file .env.deploy ps</code></pre>
 </section>
 <section id="graph"><h2>Miau Graph · Programação por blocos</h2>
 <p>Abra <strong>Graph</strong> entre Preview e Scripts para ver a lógica visual da cena. Em <strong>Adicionar em</strong>, escolha Cena inteira, Jogador, uma peça 3D ou um desenho do Cenário 2D. O botão Graph na linha do objeto seleciona esse destino e destaca seus blocos. Toda a cena compartilha a mesma área de trabalho.</p>
+<p>Use <strong>Selecionar evento</strong> para centralizar um bloco ou trazer para o Graph um evento criado na janela Eventos. Para chamá-lo em uma sequência, adicione <strong>Executar Evento quando este terminar</strong> e escolha o destino na lista do bloco.</p>
+<h3>Quando executar os blocos</h3>
+<p>Clique em <strong>＋ Evento</strong> mesmo com uma peça selecionada. Escolha <strong>Start</strong> para iniciar uma sequência uma vez ao abrir a cena ou <strong>Update</strong> para repeti-la a cada quadro de simulação. Em salas multiplayer, vale o ritmo de atualização do servidor. Para repetir a cada meio segundo, use <strong>A cada intervalo</strong> com 0,5 s.</p>
+<p>Para criar um interruptor com a tecla G, escolha <strong>Jogador · Teclado</strong> → <strong>Ao pressionar uma tecla</strong>. Altere a tecla no próprio bloco. Use ⋯ para dar ao evento o nome Gerador. Para exigir proximidade, escolha a peça em Adicionar em e procure o evento de tecla perto do objeto. Crie a ação em <strong>＋ Bloco</strong> e arraste da saída direita do evento até a entrada esquerda da ação.</p>
+<h3>Conexões de dados no Graph</h3>
+<p>Adicione <strong>Update</strong> em ＋ Evento. Em ＋ Bloco, crie <strong>Log no console</strong> e <strong>Obter vida do jogador</strong>. Ligue a saída azul de Update à entrada azul do Log. Arraste a saída verde da vida para a entrada verde ao lado do campo de mensagem. Ao testar, o Console registra a vida atual a cada quadro.</p>
+<p>Os fios azuis controlam quando executar. Os verdes fornecem o valor no momento da execução. Em Dados · Jogador também há vida máxima e pontos. Uma saída verde pode alimentar vários logs. Clique com o botão direito na entrada verde para voltar ao texto anterior.</p>
+<h3>Depure uma sequência</h3>
+<p>Em <strong>＋ Bloco</strong>, procure <strong>Log no console (console.log)</strong> em Depuração. Digite no campo do bloco, pressione Enter ou clique fora para confirmar e conecte a entrada ao evento. Ao testar, abra o Console na parte inferior do editor. Cada execução registra a hora e a mensagem na origem Eventos. Com Update, o registro se repete a cada quadro.</p>
 <h3>Crie uma mensagem de boas-vindas</h3>
 <ol>
 <li>Escolha <strong>Cena inteira</strong>. Clique com o botão direito no fundo ou use <strong>＋ Bloco</strong>. Busque <strong>Ao iniciar a cena</strong>. O bloco vermelho inicia a sequência.</li>
-<li>Adicione <strong>Aguardar (delay)</strong> e digite 1,5 em Segundos. Adicione <strong>Mostrar mensagem</strong>. Clique no texto do bloco azul, edite Mensagem e feche a janela.</li>
+<li>Adicione <strong>Aguardar (delay)</strong> e digite 1,5 em Segundos. Adicione <strong>Mostrar mensagem</strong>. Digite no campo do bloco azul e pressione Enter. Também é possível conectar a entrada verde a um valor.</li>
 <li>Arraste o círculo da direita do gatilho ao círculo esquerdo de Aguardar. Ligue a saída de Aguardar à entrada de Mostrar mensagem. Clique em <strong>Testar jogo</strong> e aguarde um segundo e meio. Use <strong>Voltar ao editor</strong> para continuar.</li>
 </ol>
 <p>O menu de blocos depende do destino escolhido. Por exemplo, escolha uma porta para encontrar Abrir esta porta. Em <strong>Se / Senão</strong>, escolha Variável ou Item, informe o nome e compare o valor ou a quantidade com um número. A saída Sim segue o caminho azul. A saída Não segue o vermelho. Para definir o valor antes do teste use Definir variável.</p>
@@ -347,7 +356,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 </section>
 <!-- referencia gerada -->
 <section id="quando-cena"><h2>Gatilhos de eventos · Cena inteira</h2>
-<p><strong>Cena e tempo</strong> · Ao iniciar a cena · A cada intervalo · Ao receber sinal de script</p>
+<p><strong>Cena e tempo</strong> · Start · Ao iniciar a cena · Update · A cada quadro · A cada intervalo · Ao receber sinal de script</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
 </section>
 <section id="quando-jogador"><h2>Gatilhos de eventos · Jogador</h2>
@@ -385,6 +394,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
 <p><strong>Variáveis e pontos</strong> · Definir variável · Somar à variável · Somar pontos</p>
 <p><strong>Iluminação e partículas</strong> · Ligar luz · Desligar luz · Ligar partículas · Desligar partículas · Ligar lanterna · Desligar lanterna</p>
+<p><strong>Depuração (Debug)</strong> · Log no console (console.log)</p>
 <p><strong>Mensagens e sons</strong> · Mostrar mensagem · Tocar som</p>
 <p><strong>Jogador e combate</strong> · Curar jogador · Causar dano ao jogador · Teletransportar jogador · Equipar arma · Desequipar arma · Soco no jogador</p>
 <p><strong>Personagens</strong> · Reproduzir animação de personagem · Alertar perseguidor</p>

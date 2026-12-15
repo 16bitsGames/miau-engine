@@ -132,6 +132,8 @@ const eventIdentity={
 const eventRule = z.object({
   ...eventIdentity,
   graph:z.object({
+    data:z.enum(['health','maxHealth','points']).optional(),
+    input:z.number().int().positive().optional(),
     x:z.number().finite(),y:z.number().finite(),
     next:z.number().int().positive().optional(),no:z.number().int().positive().optional(),
     delay:z.number().nonnegative().optional(),
@@ -155,7 +157,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['enable','disable']),channel:z.string().trim().min(1).max(40),execution:z.enum(['one','all'])}),
     z.object({action:z.enum(['setVariable','addVariable']),name:variableName,value:variableValue}),
     z.object({action:z.enum(['openDoor','closeDoor'])}),
-    z.object({action:z.literal('showMessage'),text:z.string().trim().min(1).max(160)}),
+    z.object({action:z.enum(['showMessage','consoleLog']),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
     z.object({action:z.literal('chainEvent'),eventId:z.number().int().positive(),delay:z.number().nonnegative()}),
@@ -236,7 +238,7 @@ const placement = z.object({
   ...object,scaleY:object.scaleY ?? object.scale,scaleZ:object.scaleZ ?? object.scale,
   components:features || components ? {...features,...components} : undefined
 }));
-const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['manual','start','timer','scriptSignal']),signal:z.string().max(60).optional()});
+const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['manual','start','update','timer','scriptSignal']),signal:z.string().max(60).optional()});
 const gameCategory = z.enum(Object.keys(gameCategories));
 const sceneSchema = z.object({
   eventSequence:z.number().int().nonnegative().optional(),

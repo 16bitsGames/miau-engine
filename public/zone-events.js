@@ -59,7 +59,7 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
 
 const isDoorAction = action=>action.action==='openDoor' || action.action==='closeDoor';
 
-const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['callScript','changeScene','changeProperty','alertPursuer','showMessage','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
+const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['callScript','changeScene','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
 export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
   const item = rule.itemCondition;
@@ -83,7 +83,12 @@ export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,eff
   const pass=!test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);
   for (const action of rule.actions) {
     if(action.action==='chainEvent'){applied=true;continue}
-    if (isEffect(action)) { applied = (effect?.(action)!==false && Boolean(effect)) || applied; continue; }
+    if (isEffect(action)) {
+      const value=(action.action==='consoleLog'||action.action==='showMessage') && rule.graph?.input && action===rule.actions[0]
+        ? {...action,dataFrom:rule.graph.input} : action;
+      applied = (effect?.(value)!==false && Boolean(effect)) || applied;
+      continue;
+    }
     if (isDoorAction(action)) {
       if (setDoor) { setDoor(action.action==='openDoor'); applied = true; }
       continue;
@@ -112,9 +117,14 @@ export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,eff
 export function runSceneEvents({rules,clock,states,variables,channelTargets,setEnabled,effect,diagnose}) {
   for (const [index,rule] of rules.entries()) {
     if(rule.event==='scriptSignal'||rule.event==='manual')continue;
-    const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
-    if (clock<next) continue;
-    states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);
+    if(rule.event==='update'){
+      if(clock<=0 || states.get(index)===clock)continue;
+      states.set(index,clock);
+    }else{
+      const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
+      if (clock<next) continue;
+      states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);
+    }
     tryActions(rule,{variables,channelTargets,setEnabled,effect,report:diagnose && (result=>diagnose(null,index,result))});
   }
 }

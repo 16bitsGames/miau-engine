@@ -28,6 +28,9 @@ async function runtimeFiles(root) {
   const paths = (await readdir(publicRoot)).filter(name=>name.endsWith('.js'));
   paths.push('style.css','miau.svg');
   const files = await Promise.all(paths.map(async name=>[name,await readFile(join(publicRoot,name))]));
+  for(const lang of await readdir(join(publicRoot,'i18n'))){
+    if(lang.endsWith('.json'))files.push(['i18n/'+lang,await readFile(join(publicRoot,'i18n',lang))]);
+  }
   const html = await readFile(join(publicRoot,'index.html'),'utf8');
   const homeStart = html.indexOf('<main id="start-screen"');
   const editorStart = html.indexOf('<main>',homeStart);
@@ -39,7 +42,7 @@ async function runtimeFiles(root) {
     .replace('<link rel="stylesheet" href="/home.css">','')
     .replaceAll('"/miau.svg"','"./miau.svg"')
     .replaceAll('"/vendor/three/','"./vendor/three/');
-  files.push(['index.html',strToU8(page+'<script type="module" src="./main.js"></script>\n</body></html>\n')]);
+  files.push(['index.html',strToU8(page+'<script type="module">import {initLanguages} from "./i18n.js";await initLanguages();await import("./main.js")</script>\n</body></html>\n')]);
   const vendor = join(root,'node_modules','three');
   for (const name of vendorFiles) files.push(['vendor/three/'+name,await readFile(join(vendor,name))]);
   return Object.fromEntries(files);

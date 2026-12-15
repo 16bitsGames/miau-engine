@@ -68,6 +68,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="report-game" type="button" hidden>Denunciar jogo</button>
     </div>
     <div class="toolbar-utilities">
+      <select data-language translate="no" aria-label="Language / Idioma" style="max-width:100%"></select>
       <button id="open-account" type="button">Entrar</button>
       <button id="open-moderation" type="button" hidden>Moderação</button>
     </div>
@@ -568,6 +569,7 @@ if(document.documentElement.dataset.gameLoading){
 <button id="open-game-exit" type="button" aria-label="Opções do jogo" aria-haspopup="dialog" aria-controls="game-exit-menu" hidden><span aria-hidden="true">⋯</span></button>
 <dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
   <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
+  <select data-language translate="no" aria-label="Language / Idioma"></select>
   <button id="restart-gamepad" type="button" hidden>Reiniciar jogo</button>
   <button id="leave-test-gamepad" type="button" hidden>Voltar ao editor</button>
   <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>
@@ -575,6 +577,7 @@ if(document.documentElement.dataset.gameLoading){
 <dialog id="main-menu" aria-labelledby="main-menu-heading">
   <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
   <nav aria-label="Opções do menu">
+    <select data-language translate="no" aria-label="Language / Idioma"></select>
     <a class="dialog-link" href="/?novo=1">Novo Projeto</a>
     <a class="dialog-link" href="/?novo=2d">Novo Projeto 2D</a>
     <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
@@ -911,6 +914,8 @@ if(document.documentElement.dataset.gameLoading){
     </section>
 </template>
 <script type="module">
+import {initLanguages} from "./i18n.js";
+await initLanguages();
 document.getElementById('open-main-menu').onclick = () => document.getElementById('main-menu').showModal();
 const query = new URLSearchParams(location.search);
 const home = !['jogo','projeto','editar','rascunho','contaProjeto','colaboracao','exemplo','novo'].some(key=>query.has(key));

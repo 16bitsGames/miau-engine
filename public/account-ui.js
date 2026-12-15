@@ -6,6 +6,7 @@ export function setupAccountUI({api,current,onLogin,onLogout,onOpen}) {
 
   function render() {
     const user = current();
+    $('open-account').translate=!user;
     $('open-account').textContent = user?.name ?? 'Entrar';
     $('account-current').hidden = !user;
     form.hidden = Boolean(user);

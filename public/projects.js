@@ -46,7 +46,7 @@ function projectCard(title,search,label) {
   const type = document.createElement('small');
   type.textContent = label;
   const heading = document.createElement('h3');
-  heading.textContent = title;
+  heading.translate=false;heading.textContent = title;
   details.append(type,heading);
   link.append(preview,details);
   row.append(link);

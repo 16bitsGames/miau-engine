@@ -1,3 +1,4 @@
+import {translateRoot} from './i18n.js';
 export function setupBit(context){
   const host=document.createElement('div');
   host.id='bit-assistant';
@@ -17,6 +18,7 @@ export function setupBit(context){
       <form><textarea rows="2" maxlength="1200" aria-label="Pergunta para o Miau" placeholder="Como posso ajudar?"></textarea><button id="send" aria-label="Enviar pergunta" disabled>➤</button></form>
       <footer>Não envie dados privados. <a href="/manual.html" target="_blank" rel="noopener">Manual ↗</a></footer>
     </section>`;
+  translateRoot(root);
   const q=s=>root.querySelector(s),cat=q('#cat'),mascot=q('#mascot'),panel=q('section'),input=q('textarea'),messages=q('#messages');
   const menu=document.getElementById('main-menu'),restore=document.createElement('button');
   restore.textContent='Miau · Ajuda';
@@ -72,7 +74,7 @@ export function setupBit(context){
   host.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')openChat(false)});
   host.addEventListener('keyup',e=>e.stopPropagation());
   function message(text,kind='bit'){
-    const div=document.createElement('div');div.className=kind;
+    const div=document.createElement('div');div.className=kind;if(kind==='user')div.translate=false;
     for(const part of text.split(/(\x60\x60\x60[\s\S]*?\x60\x60\x60|\*\*[^*]+\*\*|\x60[^\x60]+\x60)/g)){
       if(part.startsWith('```')){
         const code=document.createElement('pre');code.textContent=part.slice(3,-3).replace(/^\w*\n/,'');div.append(code);
@@ -87,7 +89,7 @@ export function setupBit(context){
     message('Oi! Sou o Miau. O que você quer criar hoje?');
     const list=document.createElement('div');list.className='chips';
     for(const text of ['Como crio um evento?','Como adiciono um script ao jogador?']){
-      const b=document.createElement('button');b.textContent=text;b.onclick=()=>{input.value=text;ask()};list.append(b);
+      const b=document.createElement('button');b.textContent=text;b.onclick=()=>{input.value=b.textContent;ask()};list.append(b);
     }
     messages.append(list);
   }
@@ -103,7 +105,7 @@ export function setupBit(context){
     const pending=message('Miau está pensando…','thinking');
     try{
       const res=await fetch('/api/bit',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question,history,context:context().slice(0,320)}),signal:AbortSignal.timeout(30000)});
+        body:JSON.stringify({question,history,language:document.documentElement.lang,context:context().slice(0,320)}),signal:AbortSignal.timeout(30000)});
       const data=await res.json();pending.remove();
       if(!res.ok){message(data.error||'Não consegui responder agora.','error');return}
       const div=message(data.answer);

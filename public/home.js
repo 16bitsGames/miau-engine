@@ -1,3 +1,4 @@
+import {t as translate} from './i18n.js';
 import { setupProjectDialogs } from './projects.js';
 import { fillCategorySelect, gameCategories } from './game-categories.js';
 import { setupAccountUI } from './account-ui.js';
@@ -201,13 +202,19 @@ async function loadGameCards({grid,status,params,limit,signal,emptyMessage='Aind
     category.className = 'start-genre';
     category.textContent = gameCategories[world.category] ?? 'Outros';
     const title = document.createElement('h3');
-    title.textContent = world.title;
+    title.translate=false;title.textContent = world.title;
     const creator = document.createElement('p');
-    creator.textContent = 'Por '+world.creator;
+    const by=document.createElement('span'),author=document.createElement('span');
+    by.textContent='Por';author.translate=false;author.textContent=world.creator;
+    creator.append(by,' ',author);
     const action = document.createElement('span');
     action.textContent = 'Jogar ↗';
     const plays = document.createElement('p');
-    plays.textContent = Number(world.plays).toLocaleString('pt-BR') + (Number(world.plays)===1 ? ' partida' : ' partidas');
+    const playCount=document.createElement('span'),playLabel=document.createElement('span');
+    playCount.dataset.count=String(Number(world.plays));
+    playCount.textContent=Number(world.plays).toLocaleString(document.documentElement.lang);
+    playLabel.textContent=Number(world.plays)===1?'partida':'partidas';
+    plays.append(playCount,' ',playLabel);
     copy.append(category,title,creator,plays,action);
     link.append(preview,copy);
     card.append(link);
@@ -260,4 +267,20 @@ async function renderPublishedPreviews(cards,signal) {
   } finally {
     stage?.dispose();
   }
+}
+
+window.addEventListener('miau-language',()=>{for(const el of document.querySelectorAll('#start-screen [data-count]'))el.textContent=Number(el.dataset.count).toLocaleString(document.documentElement.lang)});
+
+const diagram=document.querySelector('img[src="/examples/home-graph.svg"]');
+if(diagram){
+  const source=diagram.src;
+  const svg=fetch(source).then(response=>response.text());
+  async function localizeDiagram(){
+    const doc=new DOMParser().parseFromString(await svg,'image/svg+xml');
+    for(const label of doc.querySelectorAll('text'))label.textContent=translate(label.textContent);
+    doc.querySelector('title').textContent=diagram.alt;
+    diagram.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(doc));
+  }
+  window.addEventListener('miau-language',localizeDiagram);
+  localizeDiagram().catch(()=>{diagram.src=source});
 }

@@ -1,3 +1,4 @@
+import {t as translate} from './i18n.js';
 import {eventName,nameKey} from './event-flow.js';
 import { characterAnimations } from './character-animations.js';
 import {defaultVision} from './vision.js';
@@ -135,7 +136,7 @@ function renderEventPicker(field,entry,value,change,groups) {
     results.replaceChildren();
     for (const [category,options] of groups) {
       const matches = options.filter(([,name])=>{
-        const text = searchText(category+' '+name);
+        const text = searchText([category,name,translate(category),translate(name)].join(' '));
         return terms.every(term=>text.includes(term));
       });
       if (!matches.length) continue;

@@ -10,6 +10,7 @@ for(const clock of [0,0.01,0.01,0.03,1.2]){
 assert.deepEqual(calls,['start','update','update','update','timer']);
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 const p=await b.newPage({viewport:{width:1470,height:890}});
+await p.addInitScript(()=>localStorage.setItem('miau-engine.language','pt-BR'));
 p.setDefaultTimeout(8000);
 const errors=[];
 p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
@@ -38,6 +39,7 @@ const exportScene=async()=>{
   const zip=await response;
   if(!zip.ok())throw Error((await zip.text()).slice(0,500));
   const files=unzipSync(await zip.body());
+  assert.ok(files['i18n/en.json']&&files['i18n/ja.json']);
   return JSON.parse(new TextDecoder().decode(files['game.json'])).scene;
 };
 try{
@@ -189,6 +191,7 @@ try{
   const victory=crypto.randomUUID();
   await p.evaluate(({victory,demo})=>localStorage.setItem('mundo-lab.project.'+victory,JSON.stringify({...demo,id:victory})),{victory,demo});
   await p.goto(base+'?rascunho='+victory);
+  await p.waitForSelector('#open-graph:enabled');
   await test();
   await p.keyboard.press('g');
   await message('Energia ligada');

@@ -1,3 +1,4 @@
+import {t as translate} from './i18n.js';
 import {setupGraph} from './graph.js';
 import {ensureEventIds,eventName,eventEntries} from './event-flow.js';
 import { vectorClipsForObject } from './vector-animation.js';
@@ -388,7 +389,7 @@ function renderCatalog() {
   custom.replaceChildren();
   archived.replaceChildren();
   for (const item of catalog.values()) {
-    if (item.legacy || !item.name.toLocaleLowerCase('pt-BR').includes(query)) continue;
+    if (item.legacy || ![item.name,translate(item.name)].some(n=>n.toLocaleLowerCase().includes(query))) continue;
     const customItem=['ia','imported'].includes(item.source);
     if(item.archived){
       if(customItem && item.canArchive){
@@ -406,6 +407,7 @@ function renderCatalog() {
     swatch.className = 'swatch';
     swatch.style.background = item.color ?? item.parts[0].color;
     const name = document.createElement('span');
+    if(['ia','imported'].includes(item.source)||item.prefab==='character')name.translate=false;
     name.textContent = item.name;
     button.append(swatch,name);
     button.setAttribute('aria-pressed',String(selectedAssetId===item.id));
@@ -443,7 +445,7 @@ function renderCatalog() {
     }else (item.prefab==='character' ? characters : categories.get(categoryFor(item)).items).append(button);
   }
   for (const [id,weapon] of weaponEntries()) {
-    if (!weapon.name.toLocaleLowerCase('pt-BR').includes(query)) continue;
+    if (![weapon.name,translate(weapon.name)].some(n=>n.toLocaleLowerCase().includes(query))) continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'row';
@@ -823,6 +825,7 @@ function objectRow(object,name,groupMembers=null) {
   const button = document.createElement('button');
   button.className = 'row'+(active?' selected':'');
   button.setAttribute('aria-pressed',String(active));
+  if(groupMembers||object.name||['ia','imported'].includes(catalog.get(object.assetId)?.source))button.translate=false;
   button.textContent = name;
   button.onclick = event=>{
     if (vectorEditor.isActive()) vectorEditor.show3D();
@@ -908,7 +911,7 @@ function renderSceneObjects() {
       name.type='button';
       name.className='row'+(drawing.id===selectedId ? ' selected' : '');
       name.setAttribute('aria-pressed',String(drawing.id===selectedId));
-      name.textContent=drawing.name;
+      name.translate=false;name.textContent=drawing.name;
       name.onclick=()=>vectorEditor.selectDrawing(drawing.id);
       row.append(name);
       if (drawing.layer==='world') {
@@ -3071,12 +3074,12 @@ function renderPlayerProgress() {
   inventoryUI.render();
   if (hud.inventory!==false && items.length) labels.push('Inventário '+items.map(([item,count])=>item+' ×'+count).join(', '));
   panel.hidden = !playing || !labels.length;
-  const text = labels.join(' · ');
+  const text = translate(labels.join(' · '));
   if (panel.textContent!==text) panel.textContent = text;
   const objective = $('current-objective');
   const current = objectives[playerProgress.stage];
   objective.hidden = !playing || hud.objectives===false || playerProgress.objectivesActive===false || !current || won;
-  const description = current ? 'Etapa '+(playerProgress.stage+1)+'/'+objectives.length+' · '+current.title : '';
+  const description = current ? translate('Etapa')+' '+(playerProgress.stage+1)+'/'+objectives.length+' · '+current.title : '';
   if (objective.textContent!==description) objective.textContent = description;
 }
 function score() {
@@ -5205,7 +5208,10 @@ async function initialize() {
       for (const item of items) applyCatalogItem(item);
       normalizeWeaponScene(world);
       $('title').value = world.title;
+      document.querySelector('title').translate=false;
       document.title = world.title;
+      $('open-game-exit').hidden=false;
+      $('open-game-exit').onclick=()=>openGameOptions();
       loadProjectScenes(world);
       enterPlay();
       revealGame=true;

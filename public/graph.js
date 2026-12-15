@@ -1,3 +1,4 @@
+import {t as translate} from './i18n.js';
 import {eventKeys,actionGroups,playerTiming,sceneTiming,objectTiming,vectorTiming,timing} from './event-sheet.js';
 import {eventName,nameKey} from './event-flow.js';
 
@@ -331,7 +332,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     function filter(){
       results.replaceChildren();let last;
       for(const [group,label,kind,make,target] of options){
-        if(!normalize(group+' '+label).includes(normalize(search.value.trim())))continue;
+        if(!normalize([group,label,translate(group),translate(label)].join(' ')).includes(normalize(search.value.trim())))continue;
         if(last!==group)results.append(element('strong','',group));
         last=group;
         const item=button(label,label,()=>add(make,kind==='data'?undefined:kind==='trigger'?target:owner));item.className=kind;results.append(item);

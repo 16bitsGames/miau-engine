@@ -81,6 +81,11 @@
 .home-feature-art img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .55s ease}
 .home-feature:hover img,.home-feature:focus-within img{transform:scale(1.07)}
 .home-feature>div:last-child{display:flex;flex-direction:column;align-items:start;flex:1;padding:18px 20px}
+.home-miau-art{position:relative}
+.home-miau-art span{position:absolute;inset:3% auto auto 25%;height:88%;aspect-ratio:1;background:url("/bit.png") left top/200% 200% no-repeat;transition:transform .55s ease}
+@media(prefers-reduced-motion:no-preference){
+  .home-feature:hover .home-miau-art span{transform:scale(1.07);background-position:left bottom}
+}
 .home-feature h3{margin:0;font-size:1.2rem}
 .home-feature p{margin:8px 0 16px;color:#d0c7df;line-height:1.5}
 .home-feature button{margin-top:auto;padding:7px 12px;border-color:#68577c;color:#decdf2;font-size:.88rem;opacity:1}

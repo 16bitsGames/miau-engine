@@ -758,3 +758,52 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 .object-life span{display:block;transform-origin:left;height:100%;background:linear-gradient(90deg,#ec3b69,#ff926d);transition:transform .12s}
 
 .combat-flash{position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 7vw #fa3659}
+
+/* Touch controls live inside the game viewport, including exported games. */
+#touch-controls{
+  --pad:clamp(46px,13vmin,68px);
+  --edge:max(15px,env(safe-area-inset-bottom));
+  --left:max(18px,env(safe-area-inset-left));
+  --right:max(18px,env(safe-area-inset-right));
+  position:absolute;inset:0;z-index:4;pointer-events:none;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;-webkit-touch-callout:none
+}
+#touch-controls button,#touch-controls .touch-stick{
+  position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;padding:0;
+  display:grid;place-items:center;background:#101c37a8;border:1.5px solid #ffffff91;
+  color:white;box-shadow:inset 0 1px 5px #ffffff24,0 2px 7px #0003;width:var(--pad);height:var(--pad)
+}
+#touch-controls button.held,#touch-controls button[aria-pressed=true]{background:#1978beeb;border-color:white;transform:scale(.95)}
+#touch-controls svg{width:55%;height:55%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#touch-controls .touch-stick{
+  width:calc(var(--pad)*2.38);height:calc(var(--pad)*2.38);left:var(--left);bottom:var(--edge);
+  background:radial-gradient(circle,#14223a55 48%,#ffffff55 49%,#14223a77 51%)
+}
+.touch-stick span{width:43%;height:43%;background:#e2f2ffcc;box-shadow:0 3px 10px #0005;border:2px solid white;border-radius:50%}
+#touch-controls [data-control=run]{left:calc(var(--left) + var(--pad)*1.9);bottom:calc(var(--edge) + var(--pad)*2.03)}
+#touch-controls [data-control=jump]{right:var(--right);bottom:var(--edge);width:calc(var(--pad)*1.24);height:calc(var(--pad)*1.24);background:#17497dc9}
+#touch-controls [data-control=attack]{right:var(--right);bottom:calc(var(--edge) + var(--pad)*1.45)}
+#touch-controls [data-control=interact]{right:calc(var(--right) + var(--pad)*1.25);bottom:calc(var(--edge) + var(--pad)*1.18)}
+#touch-controls [data-control=crouch]{right:calc(var(--right) + var(--pad)*1.53);bottom:var(--edge)}
+.touch-shortcuts{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;max-width:32%;display:flex;overflow-x:auto;gap:6px;pointer-events:auto;scrollbar-width:none}
+#touch-controls .touch-shortcuts button{position:relative;flex:none;width:44px;height:44px;touch-action:pan-x;font-weight:700}
+@media(max-width:560px){.touch-shortcuts{bottom:126px;max-width:40%}}
+.touch-tools{position:absolute;right:var(--right);top:max(62px,env(safe-area-inset-top));display:flex;gap:7px}
+#touch-controls .touch-tools button{position:relative;width:44px;height:44px}
+#viewport.touch-playing .legacy-restart,
+#viewport.touch-playing :is(#hint,#mode,#flashlight-hud,#open-inventory,#event-diagnostics){display:none}
+#viewport.touch-playing :is(#interaction,#vehicle-hud,#swim-hud){
+  bottom:12px;left:50%;transform:translateX(-50%);max-width:38%;font-size:12px;pointer-events:none
+}
+#viewport.touch-playing #health{top:12px}
+#viewport.touch-playing #current-objective{top:52px;max-width:55%;font-size:12px;padding:5px 8px}
+#viewport.touch-playing #player-progress{top:110px;max-width:35%;max-height:44px;font-size:11px}
+#viewport.touch-playing #score{max-width:48%;font-size:12px}
+#viewport.touch-playing #event-message{top:31%;font-size:13px}
+#viewport.touch-playing #race-hud{top:60px}
+#viewport.touch-playing #race-ready{top:102px}
+@media(max-width:560px){
+  #viewport.touch-playing :is(#interaction,#vehicle-hud,#swim-hud){bottom:175px;max-width:80%;width:max-content}
+  #viewport.touch-playing #current-objective{top:111px;max-width:90%}
+  #viewport.touch-playing #player-progress{top:166px}
+}

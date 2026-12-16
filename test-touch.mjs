@@ -1,0 +1,85 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try{
+  const base='http://localhost:7777/?exemplo=';
+  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
+  const errors=[];
+  p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
+  p.setDefaultTimeout(9000);
+  await p.route('**/main.js*',async route=>{
+    const res=await route.fetch();
+    await route.fulfill({response:res,body:await res.text()+`
+      window.motion=()=>({pos:avatar.position.toArray(),yaw:playCameraYaw,first:isFirstPerson(),jumping,
+        input:movementInput(),run:gamepadFrame?.held.run,attack:playerPunchTime,driving:!!driving});`});
+  });
+  const game=async name=>{
+    await p.goto(base+name+'&jogar=1');
+    await p.waitForSelector('.touch-stick');
+  };
+  const ctl=name=>p.locator('[data-control="'+name+'"]');
+  const read=()=>p.evaluate(()=>window.motion());
+  const session=await p.context().newCDPSession(p);
+  const send=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const center=async locator=>{
+    const r=await locator.boundingBox();
+    return {x:r.x+r.width/2,y:r.y+r.height/2};
+  };
+  await game('plataforma');
+  const before=await read();
+  const stick={id:1,...await center(p.locator('.touch-stick'))};
+  const right={...stick,x:stick.x+45};
+  const look={id:2,x:510,y:190},swipe={...look,x:600};
+  const jump={id:3,...await center(ctl('jump'))};
+  await send('touchStart',stick);
+  await send('touchMove',right);
+  await send('touchStart',right,look);
+  await send('touchMove',right,swipe);
+  await send('touchStart',right,swipe,jump);
+  await p.waitForTimeout(200);
+  const moving=await read();
+  console.log(before,moving);
+  assert.ok(moving.input.x>.9 && moving.jumping && moving.yaw!==before.yaw);
+  assert.notDeepEqual(moving.pos,before.pos);
+  await send('touchCancel');
+  await p.waitForTimeout(150);
+  assert.equal((await read()).input.x,0);
+  await ctl('run').tap();
+  await p.waitForFunction(()=>window.motion().run);
+  await ctl('attack').tap();
+  await p.waitForFunction(()=>window.motion().attack>0);
+  await game('estacao');
+  await ctl('camera').tap();
+  await p.waitForFunction(()=>window.motion().first);
+  await send('touchStart',look);
+  await send('touchMove',swipe);
+  await send('touchEnd');
+  await p.waitForFunction(()=>window.motion().yaw!==0);
+  await ctl('inventory').tap();
+  await p.waitForSelector('#inventory-dialog[open]');
+  await game('corrida');
+  await ctl('interact').tap();
+  await p.waitForFunction(()=>window.motion().driving);
+  await ctl('attack').waitFor({state:'hidden'});
+  await ctl('interact').tap();
+  await p.waitForFunction(()=>!window.motion().driving);
+  await game('graph');
+  await p.locator('.touch-shortcuts button',{hasText:'G'}).tap();
+  await game('farol-2d');
+  assert.ok(await ctl('camera').isHidden());
+  await p.goto(base+'lumina&jogar=1');
+  const button=text=>p.locator('svg [role="button"]').filter({hasText:text}).first();
+  await button('Novo jogo').waitFor();
+  assert.ok(await p.locator('#touch-controls').isHidden());
+  await button('Novo jogo').tap();
+  await button('Começar').tap();
+  await ctl('interact').tap();
+  await p.waitForSelector('#dialogue-replies button');
+  await p.waitForSelector('#touch-controls',{state:'hidden'});
+  const desktop=await browser.newPage();
+  await desktop.goto(base+'plataforma&jogar=1');
+  await desktop.waitForSelector('body.playing');
+  assert.ok(await desktop.locator('#touch-controls').isHidden());
+  assert.deepEqual(errors,[]);
+  console.log('Touch OK');
+}finally{await browser.close()}

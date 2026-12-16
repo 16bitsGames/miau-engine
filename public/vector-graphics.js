@@ -148,6 +148,7 @@ export function createVectorVisual(item,onAction) {
   if(defs)root.append(defs);
   const restart=type==='button' && item.action==='restart';
   const interactive=item.eventRules?.some(rule=>rule.event==='uiClick');
+  if(restart&&!interactive)root.classList.add('legacy-restart');
   if(onAction&&(interactive||restart)){
     root.classList.add('vector-game-button');
     root.setAttribute('role','button');

@@ -12,6 +12,7 @@ import { tweenBounds, vectorColliderEntries, vectorEventSources } from './vector
 import { vectorWorldOriginX, vectorWorldOriginY, vectorWorldScale } from './vector-graphics.js';
 import { setupVectorEditor } from './vector-editor.js';
 import { setupVectorStage } from './vector-stage.js';
+import {createTouchInput} from './touch-input.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
@@ -2093,6 +2094,7 @@ const ray = new T.Raycaster();
 const plane = new T.Plane(new T.Vector3(0,1,0));
 const intersection = new T.Vector3();
 const canvas = renderer.domElement;
+const touchInput=createTouchInput($('viewport'),canvas);
 const pointer = new T.Vector2();
 const catalogDragType = 'application/x-mundo-lab-asset';
 let selectionPress, objectDrag;
@@ -2485,6 +2487,7 @@ document.addEventListener('pointerlockchange',()=>{
   }
 });
 canvas.addEventListener('click',event=>{
+  if (event.pointerType==='touch' || event.sourceCapabilities?.firesTouchEvents) return;
   if (!playing || !isFirstPerson() || event.button!==0 || document.querySelector('dialog[open]')) return;
   requestMouseLock();
   if (!weaponById(playerProgress.weapon)?.automatic) usePlayerAttack();
@@ -3230,6 +3233,8 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  touchInput.reset();
+  touchInput.setShortcuts(playerRules);
   vectorStage.reset();
   const transition=keepCheckpoint && checkpoint ? undefined : sceneEntry;
   pendingScene=undefined;
@@ -3641,14 +3646,14 @@ function updateDoorHint() {
   const hint = $('interaction');
   const drop=playing && !won && deathTime===null && !driving && !roomCar ? nearbyInventoryDrop() : null;
   hint.hidden=!mesh && !drop;
-  const interactLabel = gamepadFrame ? 'X · ' : 'E · ';
+  const interactLabel = touchInput.visible ? '' : gamepadFrame ? 'X · ' : 'E · ';
   if(drop){hint.textContent=interactLabel+'Recolher '+drop.item;return;}
   if (!mesh) return;
   const object = mesh.userData.object;
   const key = contextualInteractionKey(mesh);
   if (key!==undefined) {
     hint.hidden=Boolean(mesh.userData.doorOpen);
-    hint.textContent=(gamepadFrame ? interactLabel : (key===' ' ? 'Espaço' : key.toUpperCase())+' · ')+(object.behavior==='door' ? 'Usar porta' : 'Interagir com '+pieceName(object));
+    hint.textContent=(touchInput.visible || gamepadFrame ? interactLabel : (key===' ' ? 'Espaço' : key.toUpperCase())+' · ')+(object.behavior==='door' ? 'Usar porta' : 'Interagir com '+pieceName(object));
     return;
   }
   const seat=objectSeats(object)[availableSeat(object)];
@@ -5197,7 +5202,7 @@ function openGameOptions(fromController=false) {
   releaseMouseLock();
   stopCameraDrag();
   keys.clear();
-  $('restart-gamepad').hidden = !fromController;
+  $('restart-gamepad').hidden = !fromController && !touchInput.visible;
   $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
   $('leave-game').hidden = (!shared && !playExample) || html5Game;
   gameOptions.showModal();
@@ -5212,7 +5217,11 @@ $('leave-test-gamepad').onclick = ()=>{
 };
 
 function updateGamepad(dt,dialog) {
-  const frame = gamepad.sample(playing && !document.hidden && document.hasFocus());
+  const active=playing && !document.hidden && document.hasFocus();
+  const pad=gamepad.sample(active);
+  const touchActive=active && !dialog && usesPlayer() && touchInput.available;
+  const frame=touchInput.sample(touchActive,Boolean(driving || roomCar),
+    hud.inventory!==false,touchActive && hasFlashlight(),playerSettings.camera==='both' && !isPlatformCamera()) ?? pad;
   gamepadFrame = dialog ? null : frame;
   if (!frame) return;
   const {held,justPressed,lookX,lookY} = frame;
@@ -5231,11 +5240,14 @@ function updateGamepad(dt,dialog) {
       zoomPlayCamera(isFirstPerson() ? defaultCameraDistance/minCameraDistance : 0);
     }
     if (lookX || lookY) {
-      playCameraYaw -= lookX*2.75*dt;
-      if (isFirstPerson()) firstPersonPitch = T.MathUtils.clamp(firstPersonPitch+lookY*2.25*dt,-1.35,1.35);
-      else playCameraPitch = T.MathUtils.clamp(playCameraPitch+lookY*1.8*dt,.15,1.23);
+      playCameraYaw -= lookX*(frame.touch ? .007 : 2.75*dt);
+      if (isFirstPerson()) firstPersonPitch = T.MathUtils.clamp(firstPersonPitch+lookY*(frame.touch ? .006 : 2.25*dt),-1.35,1.35);
+      else playCameraPitch = T.MathUtils.clamp(playCameraPitch+lookY*(frame.touch ? .006 : 1.8*dt),.15,1.23);
       followAvatar(0);
     }
+  }
+  if(frame.touch){
+    for(const key of Object.keys(justPressed))if(key.startsWith('key:'))fireInputRule(key.slice(4));
   }
   if (justPressed.jump) { fireInputRule(' '); requestPlayerJump(); }
   if (justPressed.interact) {
@@ -5372,12 +5384,22 @@ const scriptHost=setupScripts({
 });
 const scriptMouseButtons=['mouse0','mouse1','mouse2'];
 canvas.addEventListener('pointerdown',event=>{
-  if(playing&&scriptMouseButtons[event.button])scriptKeys.add(scriptMouseButtons[event.button]);
+  if(playing&&event.pointerType!=='touch'&&scriptMouseButtons[event.button])scriptKeys.add(scriptMouseButtons[event.button]);
 });
 window.addEventListener('pointerup',event=>scriptKeys.delete(scriptMouseButtons[event.button]));
 window.addEventListener('pointercancel',()=>scriptKeys.clear());
 function scriptInputKeys(){
   const input=new Set(scriptKeys);
+  if(gamepadFrame?.touch){
+    const {x,y,held,justPressed}=gamepadFrame;
+    if(x<-.25)input.add('a');
+    if(x>.25)input.add('d');
+    if(y<-.25)input.add('w');
+    if(y>.25)input.add('s');
+    for(const [action,key] of Object.entries({jump:' ',run:'shift',crouch:'c',attack:'f',interact:'e',inventory:'i',up:'l'})){
+      if(held[action]||justPressed[action])input.add(key);
+    }
+  }
   for(const [button,held] of Object.entries(gamepadFrame?.held??{})){
     if(held)input.add('pad.'+button.toLowerCase());
   }

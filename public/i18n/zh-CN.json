@@ -2170,5 +2170,6 @@
  "No Catálogo personalizado, clique em Editar ao lado de um modelo. Salvar alterações atualiza o mesmo item nas cenas que o usam. Salvar como novo item cria uma cópia independente. Use Excluir para retirar um item da lista e Itens removidos → Restaurar para trazê-lo de volta. As cenas que já têm o objeto continuam carregando normalmente.": "在自定义目录中点击编辑。保存更改会更新所有相关场景，也可另存为副本。删除和恢复项目不会影响现有场景。",
  "Para animar um modelo do catálogo, abra Catálogo personalizado → Editar → Animar. Crie uma animação, dê um nome e escolha a duração. Selecione o modelo inteiro ou uma parte. Em Tempo (s) zero use Gravar quadro. Avance na linha do tempo, mova, gire ou escale e grave outro quadro. Confira em Reproduzir. Repetir mantém o ciclo. Salve o modelo ou use Salvar como novo item para preservar o original.": "打开编辑 → 动画。设置名称和时长，记录部件或整个模型的初始姿势。向前移动时间，调整姿势并再次记录。预览后保存。",
  "Clique na malha para selecionar.": "点击网格进行选择。",
- "Não foi possível extrudar esta face.": "无法挤出此面。"
+ "Não foi possível extrudar esta face.": "无法挤出此面。",
+ "Combine formas, ajuste vértices e arestas, extrude faces e pinte cada detalhe. Salve o modelo no catálogo para usar em seus jogos.": "组合形状，调整顶点和边，挤出面，为每个细节上色。将模型保存到目录中，供你的游戏使用。"
 }

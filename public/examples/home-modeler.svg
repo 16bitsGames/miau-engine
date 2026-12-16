@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400">
+<defs>
+ <radialGradient id="bg"><stop stop-color="#553792"/><stop offset="1" stop-color="#191531"/></radialGradient>
+ <pattern id="grid" width="80" height="40" patternUnits="userSpaceOnUse"><path d="M0 20 40 0 80 20 40 40Z" fill="none" stroke="#9776ff" opacity=".2"/></pattern>
+ <g id="half" stroke-linejoin="round">
+  <path fill="#ff9a32" d="M0 98 83 114 174 46 155 187 183 250 84 319 0 352Z"/>
+  <path fill="#ffca58" d="M0 98 83 114 0 205Z"/>
+  <path fill="#ff6d23" d="M83 114 155 187 0 205Z"/>
+  <path fill="#ab3260" d="M103 123 157 78 141 163Z"/>
+  <path fill="#ec4739" d="M155 187 183 250 113 235Z"/>
+  <path fill="#ffbe4a" d="M155 187 113 235 0 205Z"/>
+  <path fill="#fff2cb" d="M0 268 113 235 84 319 0 352Z"/>
+  <path fill="#ffcc90" d="M113 235 183 250 84 319Z"/>
+  <path fill="#fff9dc" d="M0 268 84 319 0 307Z"/>
+  <path fill="#25173b" d="M39 212 117 192 98 232 58 231Z"/>
+  <path fill="#5fffee" d="M63 211 97 202 88 222 71 223Z"/>
+  <path fill="#25173b" d="M0 260 24 267 0 284Z"/>
+ </g>
+ <circle id="v" r="5" fill="#c4ffff" stroke="#28e9ff" stroke-width="2"/>
+</defs>
+<path fill="url(#bg)" d="M0 0H900V400H0Z"/>
+<path fill="url(#grid)" d="M0 0H900V400H0Z"/>
+<ellipse cx="450" cy="362" rx="139" ry="11" fill="#100a26" opacity=".55"/>
+<use href="#half" transform="translate(450 0)" stroke="#ff9344" stroke-width=".6"/>
+<g transform="translate(450 0) scale(-1 1)">
+ <use href="#half" opacity=".17"/>
+ <g fill="none" stroke="#59efff" stroke-width="2">
+  <path d="M0 98 83 114 174 46 155 187 183 250 84 319 0 352Z M174 46 141 163 155 187 83 114 0 205 155 187 113 235 183 250 M0 205 113 235 84 319 0 268 113 235 M0 307 84 319 M83 114 141 163"/>
+  <path d="M39 212 117 192 98 232 58 231Z M0 260 24 267 0 284"/>
+ </g>
+ <path d="M155 187 183 250 113 235Z" stroke="#ffe168" fill="#ffa52a" fill-opacity=".7" stroke-width="3"/>
+ <use href="#v" x="0" y="98"/>
+ <use href="#v" x="83" y="114"/>
+ <use href="#v" x="174" y="46"/>
+ <use href="#v" x="155" y="187"/>
+ <use href="#v" x="183" y="250"/>
+ <use href="#v" x="84" y="319"/>
+ <use href="#v" x="0" y="352"/>
+ <use href="#v" x="141" y="163"/>
+ <use href="#v" x="0" y="205"/>
+ <use href="#v" x="113" y="235"/>
+ <use href="#v" x="0" y="268"/>
+ <use href="#v" x="0" y="307"/>
+</g>
+<path d="M300 222 230 222M300 222V141M300 222 254 268" fill="none" stroke="#fff" stroke-width="4"/>
+<path fill="#ff547b" d="M208 222 234 210V234Z"/><path fill="#61ffc8" d="M300 118 288 145H312Z"/><path fill="#67adff" d="M238 284 249 257 265 273Z"/>
+<path d="M300 222 314 276 324 260 341 279 352 269 335 251 353 246Z" fill="white" stroke="#201633" stroke-width="4" stroke-linejoin="round"/>
+<g transform="translate(712 78)" stroke="#a48dcb" stroke-width="2">
+ <rect width="66" height="244" rx="21" fill="#241d42"/>
+ <rect x="15" y="16" width="36" height="36" rx="10" fill="#ff8429" stroke="white"/>
+ <rect x="15" y="60" width="36" height="36" rx="10" fill="#ffe167" stroke="none"/>
+ <rect x="15" y="104" width="36" height="36" rx="10" fill="#fff4ce" stroke="none"/>
+ <rect x="15" y="148" width="36" height="36" rx="10" fill="#4af5ea" stroke="none"/>
+ <rect x="15" y="192" width="36" height="36" rx="10" fill="#8752ff" stroke="none"/>
+ <path d="M24 33 31 40 43 27" stroke="white" stroke-width="4" fill="none"/>
+</g>
+</svg>

@@ -439,6 +439,19 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   const playerPosition = new T.Vector3();
   const playerBounds = new T.Box3(), movingBounds = new T.Box3(), shift = new T.Vector3();
   const transformFields = new Set(['x','y','z','rotation','rotationX','rotationZ','scale','scaleY','scaleZ']);
+  function roomPropertyObject(room,id){
+    const object=room.objects.get(id),pose=room.pursuit.pose(id);
+    return pose ? {...object,...pose} : object;
+  }
+  function retainPursuitPose(room,object){
+    if(object.behavior==='monster-spawn')return;
+    const pose=room.pursuit.pose(object.id);
+    if(!pose)return;
+    // Publish the final transform before the actor disappears from snapshots.
+    for(const [property,value] of Object.entries(pose)){
+      if(object[property]!==value)changeRoomProperty(room,{action:'changeProperty',target:object.id,property,value});
+    }
+  }
   function changeRoomProperty(room,action) {
     const {target,property,value} = action;
     const field=objectProperty(property),object=room.objects.get(target);
@@ -460,7 +473,9 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (room.disabled.has(target)===value) roomActions(room).setEnabled(object,value);
       return true;
     }
-    if (room.propertyChanges.get(key)?.value===value) return true;
+    if (room.propertyChanges.get(key)?.value===value && (!transformFields.has(property) ||
+        roomPropertyObject(room,target)[property]===value)) return true;
+    if(property==='component.pursue' && !value)retainPursuitPose(room,object);
     const source=room.sources.get(target);
     if (field.vector) {
       const index=room.vector.elements.findIndex(item=>item.id===target && item.layer==='world');
@@ -508,14 +523,17 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
   function roomPropertyNumber(room,action){
     const item=room.vector?.elements.find(entry=>entry.id===action.target);
-    return propertyNumber(item??room.objects.get(action.target),room.disabled,action,Boolean(item));
+    return propertyNumber(item??roomPropertyObject(room,action.target),room.disabled,action,Boolean(item));
   }
   function roomActions(room) {
     const channelTargets = (channel,enabled)=>[...room.objects.values()].filter(object=>
       activationSpec(object)?.channel===channel && room.disabled.has(object.id)===enabled && !room.collected.has(object.id) && !room.consumed.has(object.id));
     const setEnabled = (object,enabled)=>{
       if (enabled) room.disabled.delete(object.id);
-      else room.disabled.add(object.id);
+      else {
+        retainPursuitPose(room,object);
+        room.disabled.add(object.id);
+      }
       room.revision++;
       room.dirty = true;
     };
@@ -682,7 +700,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       effect(action) {
         if(action.action==='readProperty'){
           const item=room.vector?.elements.find(entry=>entry.id===action.target);
-          return readPropertyVariable(item??room.objects.get(action.target),room.disabled,room.variables,action,Boolean(item));
+          return readPropertyVariable(item??roomPropertyObject(room,action.target),room.disabled,room.variables,action,Boolean(item));
         }
         if (action.action==='changeProperty') return changeRoomProperty(room,action);
         if(action.action==='alertPursuer')return peer.canAct() && room.pursuit.alert(action.target,peer.id);

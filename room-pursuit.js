@@ -77,6 +77,12 @@ export function setupRoomPursuit(room,world) {
   }
   return {
     canSee,
+    pose(id){
+      const actor=actors.get(id);
+      if(!actor)return;
+      const {x,y,z}=actor.position;
+      return {x,y,z,rotation:T.MathUtils.radToDeg(actor.yaw)};
+    },
     refresh(object,property){
       if (object.vectorId) {
         vectorSolids=vectorColliderEntries(room.vector);
@@ -127,7 +133,7 @@ export function setupRoomPursuit(room,world) {
         let actor = actors.get(object.id);
         if (!actor) {
           actor = {
-            position:new T.Vector3(object.x,object.y,object.z),floor:object.y,patrol:createPatrol(object),moving:false,running:false,
+            object,position:new T.Vector3(object.x,object.y,object.z),floor:object.y,patrol:createPatrol(object),moving:false,running:false,
             speed:object.components?.pursue?.speed ?? object.features?.pursue?.speed ?? 4.3,
             yaw:T.MathUtils.degToRad(object.rotation),targetId:pendingAlerts.get(object.id),stride:0,path:[],index:0,repath:0,
             idle(){

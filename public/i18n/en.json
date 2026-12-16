@@ -1,4 +1,6 @@
 {
+ "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "Select a character or an object with Chase Player. In Properties, choose Character appearance to apply a catalog look and its colors. The name, components, events, Graph and scripts stay intact. Press Ctrl+Z to undo.",
+ "Visual do personagem": "Character appearance",
  "Miau Engine": "Miau Engine",
  "Carregando...": "Loading…",
  "Tentar novamente": "Try again",

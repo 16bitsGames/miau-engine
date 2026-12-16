@@ -1,4 +1,6 @@
 {
+ "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "Sélectionnez un personnage ou un objet qui poursuit le joueur. Dans Propriétés, utilisez Apparence du personnage pour appliquer le modèle et les couleurs du catalogue. Le nom, les composants, les événements, le Graph et les scripts sont conservés. Ctrl+Z annule le changement.",
+ "Visual do personagem": "Apparence du personnage",
  "Miau Engine": "Miau Engine",
  "Carregando...": "Chargement…",
  "Tentar novamente": "Essaie encore",

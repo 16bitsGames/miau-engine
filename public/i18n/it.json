@@ -1,4 +1,6 @@
 {
+ "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "Seleziona un personaggio o un oggetto che insegue il giocatore. In Proprietà, usa Aspetto del personaggio per applicare il modello e i colori del catalogo. Nome, componenti, eventi, Graph e script restano invariati. Premi Ctrl+Z per annullare.",
+ "Visual do personagem": "Aspetto del personaggio",
  "Miau Engine": "Miau Engine",
  "Carregando...": "Caricamento…",
  "Tentar novamente": "Prova ancora",

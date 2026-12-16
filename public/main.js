@@ -569,6 +569,7 @@ async function refreshCatalog() {
   let updated=false;
   for(const item of items)if(applyCatalogItem(item))updated=true;
   renderCatalog();
+  showSceneLook();
   if(updated)renderSceneObjects();
 }
 const weaponCopySource = $('weapon-copy-source');
@@ -774,6 +775,17 @@ function add(assetId, x, z, y=0, data) {
     if (hideUntilTriggered && !object.activation) object.activation = {channel:channel ?? 'principal'};
     object.components = {...object.components,pursue:component};
   }
+  const mesh=mountObjectMesh(object,item);
+  objects.push(object);
+  syncMesh(object);
+  if (!data && x === undefined) {
+    placeNewObject(object,mesh);
+    syncMesh(object);
+    select(object);
+  }
+  return object;
+}
+function mountObjectMesh(object,item){
   const mesh = item.prefab==='character' ? makeCharacterPiece(item.appearance) : sceneItem(item);
   if (item.prefab==='empty') {
     const marker=mesh.children[0].material;
@@ -818,14 +830,7 @@ function add(assetId, x, z, y=0, data) {
     syncMesh(object);
   }).catch(()=>{ if (meshes.get(object.id)===mesh) status('Falha ao carregar '+item.name+'.'); });
   scene.add(mesh);
-  objects.push(object);
-  syncMesh(object);
-  if (!data && x === undefined) {
-    placeNewObject(object,mesh);
-    syncMesh(object);
-    select(object);
-  }
-  return object;
+  return mesh;
 }
 function updateSelectionBounds() {
   bounds.makeEmpty();
@@ -1053,6 +1058,39 @@ function commonGroup(items){
   return Boolean(id && items.every(object=>object.groupId===id)
     && objects.every(object=>object.groupId!==id || items.includes(object)));
 }
+const sceneLook=$('scene-look');
+function showSceneLook(){
+  const object=selection.length===1 ? selection[0] : null;
+  const current=catalog.get(object?.assetId);
+  const available=current && !isEncounterMarker(object) && object.behavior!=='door' &&
+    (current.prefab==='character' || object.components?.pursue);
+  $('scene-look-field').hidden=!available;
+  if(!available)return;
+  const choices=[...catalog.values()].filter(item=>item.prefab==='character' && !item.archived);
+  if(!choices.includes(current))choices.unshift(current);
+  sceneLook.replaceChildren(...choices.map(item=>{
+    const option=new Option(item.name,item.id);
+    if(item.source!=='base')option.translate=false;
+    return option;
+  }));
+  sceneLook.value=current.id;
+}
+sceneLook.onchange=()=>{
+  const object=selection[0],item=catalog.get(sceneLook.value);
+  if(playing || selection.length!==1 || $('scene-look-field').hidden ||
+      item?.prefab!=='character' || item.archived || object.assetId===item.id)return;
+  editScene(()=>{
+    transform.detach();
+    disposeItem(meshes.get(object.id));
+    // Keep the same object and ID so groups, Graph links and script bindings survive.
+    object.name??=pieceName(object);
+    object.assetId=item.id;
+    delete object.color;
+    mountObjectMesh(object,item);
+    syncMesh(object);
+    setSelection([object]);
+  });
+};
 function showObjectColor(object) {
   const item = catalog.get(object.assetId);
   const legacy = object.behavior==='monster-spawn';
@@ -1098,6 +1136,7 @@ function setSelection(items) {
   $('remove').textContent = count>1 ? 'Excluir '+count+' peças' : 'Excluir objeto';
   const marker = count===1 && isEncounterMarker(items[0]) ? items[0] : null;
   $('behavior-field').hidden = Boolean(marker);
+  showSceneLook();
   $('edit-scene-character').hidden = count!==1 || catalog.get(items[0].assetId)?.prefab!=='character';
   $('encounter-settings').hidden = !marker;
   showObjectComponents(count===1 && !marker ? items[0] : null);
@@ -3761,6 +3800,15 @@ function activateChaser(object) {
       view.position.y = y;
       view.position.z = z;
       view.rotation.y = yaw;
+      // Graph reads the runtime object. Keep its pose in step with the mesh, while
+      // retaining the authored transform for restart, editor and project export.
+      if (!legacy && !roomId) {
+        if (!runtimeOriginalObjects.has(object.id)) runtimeOriginalObjects.set(object.id,{...object});
+        object.x=x;
+        object.y=y;
+        object.z=z;
+        object.rotation=T.MathUtils.radToDeg(yaw);
+      }
       if (character) poseAvatar(character,{...(moving ? locomotionPose(stride,running) : {}),lift:standingHalfHeight});
       hitbox?.setFromObject(view);
     },
@@ -4595,6 +4643,7 @@ $('save-catalog-character').onclick = async ()=>{
     const item = await api('catalog/characters',{name,appearance:avatarFormValues()});
     catalog.set(item.id,item);
     renderCatalog();
+    showSceneLook();
     message.textContent = 'Salvo no Catálogo de personagens.';
   } catch(error) { message.textContent = error.message; }
   finally { button.disabled = false; }

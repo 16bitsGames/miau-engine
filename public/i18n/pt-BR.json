@@ -1,4 +1,6 @@
 {
+ "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.",
+ "Visual do personagem": "Visual do personagem",
  "Miau Engine": "Miau Engine",
  "Carregando...": "Carregando...",
  "Tentar novamente": "Tentar novamente",

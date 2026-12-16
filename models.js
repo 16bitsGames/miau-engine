@@ -8,7 +8,7 @@ import { accountFor,sameOrigin } from './accounts.js';
 const maxModelBytes = 4*1024*1024;
 const accountQuota = 20*1024*1024;
 
-function inspectModel(text) {
+export function inspectModel(text) {
   let faces=0, groups=0;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();

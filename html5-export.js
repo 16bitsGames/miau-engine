@@ -16,7 +16,7 @@ export function httpError(status,message) {
   return Object.assign(new Error(message),{status});
 }
 
-function collectResources(value,sounds,weapons) {
+export function collectResources(value,sounds,weapons) {
   if (!value || typeof value!=='object') return;
   if (value.action==='playSound' && uuid.test(value.sound)) sounds.add(value.sound.toLowerCase());
   if (uuid.test(value.weapon)) weapons.add(value.weapon);
@@ -48,7 +48,7 @@ async function runtimeFiles(root) {
   return Object.fromEntries(files);
 }
 
-export async function buildGameFiles({root,db,starter,scene}) {
+export async function projectResources({db,starter,scene}) {
   const objectIds = new Set([scene,...(scene.scenes ?? [])].flatMap(level=>level.objects.map(object=>object.assetId)));
   const base = starter.filter(item=>objectIds.delete(item.id));
   const {rows:custom} = await db.query("SELECT id,item FROM catalog WHERE id=ANY($1::text[]) AND item->>'source' IS DISTINCT FROM 'weapon'",[[...objectIds]]);
@@ -69,13 +69,18 @@ export async function buildGameFiles({root,db,starter,scene}) {
   if (Number(media.models)!==modelIds.length || Number(media.sounds)!==soundIds.size)
     throw httpError(400,'Há modelos ou sons indisponíveis. Confira os recursos usados no projeto.');
   if (Number(media.bytes)>maxMediaBytes) throw httpError(413,'O projeto ultrapassa 64 MB em modelos e sons.');
-  const [files,{rows:models},{rows:sounds}] = await Promise.all([
-    runtimeFiles(root),
+  const [{rows:models},{rows:sounds}] = await Promise.all([
     db.query('SELECT id,data FROM uploaded_models WHERE id=ANY($1::text[])',[modelIds]),
-    db.query('SELECT id,data FROM uploaded_sounds WHERE id=ANY($1::uuid[])',[[...soundIds]])
+    db.query('SELECT id,name,data FROM uploaded_sounds WHERE id=ANY($1::uuid[])',[[...soundIds]])
   ]);
+  return {base,custom:custom.map(row=>row.item),weapons:weaponCopies.map(row=>row.item),models,sounds};
+}
+
+export async function buildGameFiles({root,db,starter,scene}) {
+  const {base,custom,weapons,models,sounds}=await projectResources({db,starter,scene});
+  const files=await runtimeFiles(root);
   if ([scene,...(scene.scenes??[])].some(s=>s.scripts?.length)) files['game-worker.js']=await scriptBundle();
-  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom.map(({item})=>item),...weaponCopies.map(({item})=>item)]}));
+  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom,...weapons]}));
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
   for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];
   files['LEIA-ME.txt'] = strToU8(

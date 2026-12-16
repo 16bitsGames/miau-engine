@@ -654,3 +654,10 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 header select[data-language]{width:105px;min-width:0;padding:6px;border:1px solid #646871;border-radius:5px;background:#292c34;color:#fff;font:inherit;font-size:13px}
 .editor-theme>header select[data-language]{width:86px}
 @media(max-width:1500px){.editor-theme>header{flex-wrap:wrap}.editor-theme>header #title{min-width:85px}}
+#tween-settings,#tween-fade,#tween-axes{display:grid;gap:7px;min-width:0}
+#tween-settings{padding:8px;border:1px solid var(--line);border-radius:5px}
+#tween-axes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#tween-axes small{grid-column:1/-1}
+#tween-settings :is(input[type=number],select){width:100%;min-width:0}
+body.playing #export-project{display:none}
+#project-transfer .dialog-link{display:block;text-align:center}

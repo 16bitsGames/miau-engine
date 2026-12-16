@@ -71,7 +71,10 @@ function environment(){
       const key=name[0].toLowerCase()+name.slice(1);
       if(!Object.hasOwn(this.components??{},key))return null;
       return new Proxy({},{
-        get:(_,field)=>obj.components[key]?.[field],
+        get:(_,field)=>{
+          if(key==='tween'&&(field==='play'||field==='stop'))return ()=>send('effect',field+'Tween',obj.id);
+          return obj.components[key]?.[field];
+        },
         set:(_,field,value)=>{
           send('set',obj.id,field==='enabled'?key+'.enabled':'components.'+key+'.'+field,value);
           return true;

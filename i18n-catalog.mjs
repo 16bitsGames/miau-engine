@@ -20,7 +20,7 @@ for(const name of ['index','manual'])markup(html(read('public/'+name+'.html')),n
 markup(html(read('public/bit.js').split('root.innerHTML=`')[1].split('`;')[0]),false);
 for(const phrase of ['Interagir','Tecla E','Tem energia?','Sem energia','partida','partidas','Buscar ação…','Buscar gatilho…','Buscar ação por nome ou categoria','Buscar gatilho por nome ou categoria','Obter vida do jogador','Obter vida máxima do jogador','Obter pontos do jogador','Explorar jogos · Miau Engine','Aprender · Miau Engine','Obter vida','Salvar','Vida','Eventos','Gatilhos','Dados','Ações','Ação','Teclado','Pressione','Cor','Evento','Cena','Jogador','Mensagem','A cada quadro','Ilha dos cristais','Novo projeto','Jogos','Projetos','Exemplos','Fechar','Criar conta','Jogar','Idioma'])add(phrase);
 const files=fs.readdirSync('public').filter(f=>f.endsWith('.js')&&!['i18n.js','game-worker.js'].includes(f)).map(f=>'public/'+f);
-for(const file of [...files,'catalog.js','accounts.js','server.js','bit-assistant.js','html5-export.js','desktop-export.js','moderation.js','draft-sharing.js']){
+for(const file of [...files,'catalog.js','project-files.js','accounts.js','server.js','bit-assistant.js','html5-export.js','desktop-export.js','moderation.js','draft-sharing.js']){
   const ast=parse(read(file),{ecmaVersion:'latest',sourceType:'module'});
   function visit(x){
     if(!x||typeof x!=='object')return;

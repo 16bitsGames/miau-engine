@@ -4,6 +4,7 @@ import { characterAnimations } from './character-animations.js';
 import {defaultVision} from './vision.js';
 import {availableObjectProperties,currentPropertyValue,objectProperty} from './object-properties.js';
 import {effectSwitches} from './effect-switches.js';
+const targetedEffects={...effectSwitches,playTween:{component:'tween'},stopTween:{component:'tween'}};
 import { modelClipKey } from './model-animation.js';
 import { movementEvents } from './zone-events.js';
 import { weaponEntries } from './weapons.js';
@@ -41,6 +42,7 @@ for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,timing])
   groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
 
 const actionGroups = [
+  ['Tween',[['playTween','Reproduzir Tween'],['stopTween','Parar Tween']]],
   ['Eventos',[['chainEvent','Executar Evento quando este terminar']]],
   ['Cenas', [['changeScene','Trocar de cena']]],
   ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
@@ -219,6 +221,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const stages = objectives();
     const destinations=sceneTargets();
     const targetsByEffect={
+      tween:sources().filter(o=>o.components?.tween),
       light:sources().filter(hasObjectLight),
       particles:sources().filter(object=>object.components?.particles)
     };
@@ -234,7 +237,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       completeMission: Boolean(stages.length),
       changeScene:Boolean(destinations.length)
     };
-    for(const [key,{component}] of Object.entries(effectSwitches)){
+    for(const [key,{component}] of Object.entries(targetedEffects)){
       availableActions[key]=component==='flashlight' ? hasFlashlight() : Boolean(targetsByEffect[component].length);
     }
     function makeAction(value,current={},destinationsForRule=[]){
@@ -242,7 +245,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         if(!destinationsForRule.length){alert('Crie outro evento na cena para poder selecioná-lo.');return current}
         return {action:value,eventId:destinationsForRule[0][0],delay:0};
       }
-      const effect=effectSwitches[value];
+      const effect=targetedEffects[value];
       if(effect){
         if(effect.component==='flashlight')return {action:value};
         const targets=targetsByEffect[effect.component];
@@ -436,7 +439,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
           patchAction(index,actionIndex,current=>makeAction(value,current,destinationsForRule),true);
           list.children[index]?.querySelectorAll('.event-actions .event-timing summary')[actionIndex]?.focus();
         },groups));
-        const effect=effectSwitches[action.action];
+        const effect=targetedEffects[action.action];
         if(effect){
           const objects=targetsByEffect[effect.component];
           if(objects){

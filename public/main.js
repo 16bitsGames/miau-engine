@@ -1,3 +1,4 @@
+import {createTweens,tweenDefaults,axes as tweenAxes} from './tween.js';
 import {t as translate} from './i18n.js';
 import {setupGraph} from './graph.js';
 import {ensureEventIds,eventName,eventEntries} from './event-flow.js';
@@ -235,6 +236,7 @@ function identifyEvents(){
 let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
 let vectorLayout, cachedVectorLayout;
 const runtimeOriginalObjects = new Map(), runtimeRoomProperties = new Map();
+const tweens=createTweens(meshes,runtimeOriginalObjects,syncMesh);
 let runtimeOriginalVector;
 let vectorSolids=[], vectorMeshes=new Map();
 
@@ -1104,6 +1106,7 @@ function editScene(edit,includeTitle=false) {
   recordEdit(before);
 }
 function clearScene() {
+  tweens.clear();
   runtimeOriginalObjects.clear();
   runtimeRoomProperties.clear();
   runtimeOriginalVector=undefined;
@@ -1264,6 +1267,7 @@ function isChaseTarget(object) {
   return Boolean(object.components?.pursue) || object.behavior==='monster-spawn';
 }
 function setObjectEnabled(object,enabled) {
+  if(enabled&&disabledObjectIds.has(object.id)&&object.components?.tween?.autoPlay)tweens.play(object.id);
   if (enabled) disabledObjectIds.delete(object.id);
   else disabledObjectIds.add(object.id);
   if (!object.vectorId && !isEncounterMarker(object)) meshes.get(object.id).visible = enabled;
@@ -1333,6 +1337,18 @@ function showObjectComponents(object) {
   $('point-light-angle-field').hidden=!spotlight;
   $('spotlight-direction').hidden=!spotlight;
   for (const [field,fallback] of Object.entries(defaultPointLight)) $('point-light-'+field).value = light?.[field] ?? fallback;
+  const tween=object?.components?.tween;
+  $('tween-enabled').checked=Boolean(tween);
+  $('tween-settings').hidden=!tween;
+  if(tween){
+    for(const key of ['type','delay','duration','x','y','z','alpha'])$('tween-'+key).value=tween[key];
+    $('tween-axes').hidden=tween.type==='fade';
+    $('tween-fade').hidden=tween.type!=='fade';
+    $('tween-tint').checked=Boolean(tween.color);
+    $('tween-color').hidden=!tween.color;
+    $('tween-color').value=tween.color??'#ffffff';
+    $('tween-autoplay').checked=tween.autoPlay;
+  }
   const emitter=object?.components?.particles;
   $('particles-enabled').checked=Boolean(emitter);
   $('particle-settings').hidden=!emitter;
@@ -1478,6 +1494,22 @@ for (const [id,component,initial] of [
     }
     setObjectComponent(object,component,event.target.checked ? {...initial} : null);
   });
+}
+$('tween-enabled').onchange=e=>editScene(()=>{
+  const [object]=selection;
+  if(selection.length===1)setObjectComponent(object,'tween',e.target.checked?tweenDefaults(object):null);
+});
+$('tween-type').onchange=e=>editScene(()=>{
+  const [object]=selection,old=object.components.tween;
+  const next=tweenDefaults(object,e.target.value);
+  setObjectComponent(object,'tween',{...next,delay:old.delay,duration:old.duration,autoPlay:old.autoPlay});
+});
+for(const key of ['delay','duration','x','y','z','alpha','autoplay','color','tint']){
+  $('tween-'+key).onchange=({target})=>{
+    const value=target.type==='number'?target.valueAsNumber:target.type==='checkbox'?target.checked:target.value;
+    if(!target.checkValidity()||Number.isNaN(value)){showObjectComponents(selection[0]);return}
+    editScene(()=>key==='tint'?updateComponentField('tween','color',value?'#ffffff':undefined):updateComponentField('tween',key==='autoplay'?'autoPlay':key,value));
+  };
 }
 function updateComponentField(component,field,value) {
   const [object] = selection;
@@ -2644,6 +2676,7 @@ function changeRuntimeProperty({target,property,value},fromRoom=false) {
   return true;
 }
 function restoreRuntimeProperties() {
+  tweens.clear();
   for (const [id,original] of runtimeOriginalObjects) {
     const object=meshes.get(id)?.userData.object;
     if (!object) continue;
@@ -2659,6 +2692,8 @@ function restoreRuntimeProperties() {
   }
 }
 function presentEventEffect(action) {
+  if(action.action==='playTween')return tweens.play(action.target);
+  if(action.action==='stopTween')return tweens.stop(action.target);
   if(action.dataFrom && (action.action==='consoleLog'||action.action==='showMessage')){
     const data=sceneRules.find(r=>r.eventId===action.dataFrom)?.graph?.data;
     const value=data==='health'?health:data==='maxHealth'?playerSettings.health:data==='points'?playerProgress.points:action.text;
@@ -2992,6 +3027,7 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   updateAvatarBox();
   touchContactBox.copy(avatarBox).expandByScalar(.015);
   scriptKeys.clear();
+  if(!keepCheckpoint)for(const object of objects)if(object.components?.tween?.autoPlay&&!disabledObjectIds.has(object.id))tweens.play(object.id);
   scriptHost.start(roomId);
   encounters.update(0);
   resetRace();
@@ -3790,6 +3826,7 @@ function updatePaths(dt){
   pathClock=next;
 }
 function simulate(dt,elapsed=dt) {
+  tweens.update(elapsed);
   updatePaths(dt);
   if (deathTime!==null) {
     if(swimming)resetSwimming();
@@ -3941,7 +3978,7 @@ $('save-kit').onsubmit = event=>{
 
 function copyEventRules(original,ids) {
   return original.eventRules?.map(rule=>({...rule,actions:rule.actions.map(action=>
-    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty','callScript'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
+    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty','callScript','playTween','stopTween'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
   )}));
 }
 function relinkCopiedEvents(copies){
@@ -4651,7 +4688,7 @@ async function saveProjectDraft(scene) {
 function updatePublicationLabel() {
   $('publish-here').textContent = publication?.version ? 'Atualizar publicação' : 'Publicar aqui';
 }
-setupProjectDialogs(api,()=>account);
+setupProjectDialogs(api,()=>account,shared||viewingDraft?null:sceneData);
 const updateModeration = setupModerationUI({api,world:shared,account:()=>account});
 const renderAccount = setupAccountUI({
   api,current:()=>account,
@@ -4956,7 +4993,12 @@ const scriptHost=setupScripts({
   runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value){
-    if(!playing||(roomId&&!['message','sound'].includes(kind)))return;
+    if(!playing)return;
+    if(kind==='playTween'||kind==='stopTween'){
+      if(typeof value==='string')presentEventEffect({action:kind,target:value});
+      return;
+    }
+    if(roomId&&!['message','sound'].includes(kind))return;
     if(kind==='message'&&typeof value==='string')presentEventEffect({action:'showMessage',text:value.slice(0,160)});
     if(kind==='sound'&&['chime','alert','pickup'].includes(value))presentEventEffect({action:'playSound',sound:value});
     if(kind==='score'&&Number.isSafeInteger(value)&&Math.abs(value)<=10000)presentEventEffect({action:'addScore',amount:value});

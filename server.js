@@ -1,3 +1,4 @@
+import {attachProjectFiles,importedWeapon} from './project-files.js';
 import {uniqueEvents,eventEntries} from './public/event-flow.js';
 import { createVectorSceneSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
@@ -120,7 +121,7 @@ const pursueComponent = z.object({
 const variableName = z.string().trim().min(1).max(40);
 const variableValue = z.number().int().min(-1000000).max(1000000);
 const baseWeaponId = z.enum(Object.keys(weapons));
-const weaponId = z.preprocess(canonicalWeaponId,z.string().refine(id=>Boolean(weaponById(id))));
+const weaponId = z.preprocess(canonicalWeaponId,z.string().refine(id=>Boolean(weaponById(id)||importedWeapon(id))));
 const weaponCopy = z.object({
   base:baseWeaponId,name:z.string().trim().min(1).max(60),
   capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000),damage:z.number().int().min(0).max(10000).optional()
@@ -168,7 +169,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['giveItem','removeItem']),item:variableName,amount:z.number().int().min(1).max(999)}),
     z.object({action:z.literal('addScore'),amount:variableValue}),
     z.object({action:z.literal('punchPlayer'),target:z.uuid(),amount:z.number().int().min(1).max(1000),range:z.number().min(.1).max(10)}),
-    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff']),target:z.uuid()}),
+    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff','playTween','stopTween']),target:z.uuid()}),
     z.object({action:z.enum(['flashlightOn','flashlightOff'])}),
     z.object({action:z.literal('changeScene'),scene:z.union([z.literal('initial'),z.uuid()]),arrival:z.uuid().optional(),
       keepHealth:z.boolean(),keepInventory:z.boolean(),keepScore:z.boolean()}),
@@ -203,6 +204,11 @@ const placement = z.object({
   activation:z.object({channel:z.string().trim().min(1).max(40),startsDisabled:z.boolean().optional()}).optional(),
   features:z.object({pursue:pursueComponent.optional()}).optional(),
   components:z.object({
+    tween:z.object({
+      type:z.enum(['fade','position','rotation','scale']),autoPlay:z.boolean(),
+      delay:z.number().nonnegative(),duration:z.number().nonnegative(),
+      x:z.number(),y:z.number(),z:z.number(),alpha:z.number().min(0).max(1),color:partColor.optional()
+    }).optional(),
     pursue:pursueComponent.optional(),
     checkpoint:z.object({}).optional(),
     seats:z.array(z.object({role:z.enum(['driver','passenger']),x:z.number().min(-8).max(8),
@@ -303,6 +309,7 @@ if (publicOrigin) {
     next();
   });
 }
+attachProjectFiles(app,{getDb:()=>db,starter,world,model,weaponCopy,appearanceSchema,characterItem,generatedItemData});
 const parseJson=express.json({limit:'128kb'});
 const parseProjectJson=express.json({limit:'2mb'});
 app.use((req,res,next)=>{
@@ -431,9 +438,7 @@ app.put('/api/catalog/:id',async (req,res)=>{
   if(!result.item)return res.status(409).json({error:'O item mudou em outra aba. Reabra o modelo para editar a versão atual.'});
   res.json({...result.item,archived:false,canArchive:true});
 });
-app.post('/api/catalog/characters',requirePublishingAccount,async (req,res)=>{
-  if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
-  const {name,appearance} = z.object({name:z.string().trim().min(1).max(60),appearance:appearanceSchema}).parse(req.body);
+function characterItem(name,appearance){
   const avatar = makeAvatar(appearance);
   poseAvatar(avatar,{lift:standingHalfHeight});
   const bounds = new Box3().setFromObject(avatar,true);
@@ -441,6 +446,12 @@ app.post('/api/catalog/characters',requirePublishingAccount,async (req,res)=>{
   disposeAvatar(avatar);
   const item = {id:randomUUID(),name,appearance,source:'character',prefab:'character',behavior:'decor',color:appearance.shirt,
     parts:[{shape:'box',color:appearance.shirt,x:center.x,y:center.y,z:center.z,w:size.x,h:size.y,d:size.z,rx:0,ry:0,rz:0}]};
+  return item;
+}
+app.post('/api/catalog/characters',requirePublishingAccount,async (req,res)=>{
+  if (!sameOrigin(req)) return res.status(403).json({error:'Origem inválida.'});
+  const {name,appearance} = z.object({name:z.string().trim().min(1).max(60),appearance:appearanceSchema}).parse(req.body);
+  const item=characterItem(name,appearance);
   await db.query('INSERT INTO catalog (id,item) VALUES ($1,$2)',[item.id,item]);
   res.status(201).json(item);
 });

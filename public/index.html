@@ -471,6 +471,26 @@ if(document.documentElement.dataset.gameLoading){
     <label>Intensidade da luz local<input id="point-light-intensity" type="number" min=".1" max="120" step=".1"></label>
     <label>Alcance da luz local<input id="point-light-range" type="number" min="1" max="30" step=".1"></label>
   </div>
+  <label class="feature-check"><input id="tween-enabled" type="checkbox"> Tween</label>
+  <div id="tween-settings" hidden>
+    <label>Tipo de Tween<select id="tween-type">
+      <option value="position">Posição</option><option value="scale">Escala</option>
+      <option value="rotation">Rotação (°)</option><option value="fade">Fade · opacidade e cor</option>
+    </select></label>
+    <div id="tween-axes"><small>Destino X, Y, Z</small>
+      <label>X<input id="tween-x" type="number" step="any"></label>
+      <label>Y<input id="tween-y" type="number" step="any"></label>
+      <label>Z<input id="tween-z" type="number" step="any"></label>
+    </div>
+    <div id="tween-fade">
+      <label>Opacidade final (0 a 1)<input id="tween-alpha" type="number" min="0" max="1" step="any"></label>
+      <label class="feature-check"><input type="checkbox" id="tween-tint"> Alterar cor</label>
+      <input type="color" id="tween-color" aria-label="Cor final">
+    </div>
+    <label>Atraso inicial (s)<input type="number" id="tween-delay" min="0" step="any"></label>
+    <label>Duração (s)<input type="number" id="tween-duration" min="0" step="any"></label>
+    <label class="feature-check"><input type="checkbox" id="tween-autoplay"> Executar ao iniciar</label>
+  </div>
   <label class="feature-check"><input id="particles-enabled" type="checkbox"> Emitir partículas</label>
   <div id="particle-settings" hidden>
     <label class="feature-check"><input id="particles-starts-off" type="checkbox"> Começar desligadas</label>
@@ -539,6 +559,7 @@ if(document.documentElement.dataset.gameLoading){
   <div class="projects-top">
     <div class="dialog-head"><h2 id="projects-heading">Meus projetos</h2><button id="close-projects" type="button" aria-label="Fechar projetos">×</button></div>
     <div class="projects-actions">
+      <button type="button" data-import-project>Importar projeto</button>
       <label class="projects-search">Buscar projetos<input id="project-search" type="search" placeholder="Pesquisar por nome…"></label>
       <a href="/?aprender=1" class="dialog-link">Ver exemplos</a>
       <a href="/?novo=1" class="dialog-link primary">+ Novo projeto</a>
@@ -574,11 +595,19 @@ if(document.documentElement.dataset.gameLoading){
   <button id="leave-test-gamepad" type="button" hidden>Voltar ao editor</button>
   <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>
 </dialog>
+<input id="project-file" type="file" accept=".json,application/json" hidden>
+<dialog id="project-transfer">
+  <div class="dialog-head"><h2 id="transfer-title"></h2><form method="dialog"><button aria-label="Fechar">×</button></form></div>
+  <p id="transfer-status" role="status"></p>
+  <a id="transfer-open" class="dialog-link primary" hidden>Abrir projeto importado</a>
+</dialog>
 <dialog id="main-menu" aria-labelledby="main-menu-heading">
   <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
   <nav aria-label="Opções do menu">
     <select data-language translate="no" aria-label="Language / Idioma"></select>
     <a class="dialog-link" href="/?novo=1">Novo Projeto</a>
+    <button type="button" data-import-project>Importar projeto</button>
+    <button type="button" id="export-project" hidden>Exportar projeto</button>
     <a class="dialog-link" href="/?novo=2d">Novo Projeto 2D</a>
     <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
     <a class="dialog-link" href="/">Fechar</a>

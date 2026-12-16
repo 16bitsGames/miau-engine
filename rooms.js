@@ -678,6 +678,14 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         }
         if(effect && !room.playerSettings.flashlight && !accessoryLights(peer.state?.appearance).some(light=>light.type==='spot'))return false;
         if (action.action==='punchPlayer') return startRoomPunch(room,peer,action);
+        if(action.action==='playTween'||action.action==='stopTween'){
+          if(!room.objects.get(action.target)?.components?.tween)return false;
+          const packet=JSON.stringify({type:'eventEffect',action});
+          for(const connection of room.peers.keys()){
+            if(connection.readyState===WebSocket.OPEN&&connection.bufferedAmount<65536)connection.send(packet);
+          }
+          return true;
+        }
         if (action.action==='animateCharacter' || action.action==='animateModel') {
           const id = action.target;
           if (room.disabled.has(id) || room.consumed.has(id) || room.collected.has(id)) return false;

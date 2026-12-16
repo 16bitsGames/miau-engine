@@ -38,6 +38,8 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#jogador">Propriedades do jogador e câmera</a></li>
 <li><a href="#preview">Preview e navegação livre</a></li>
 <li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
+<li><a href="#project-files">Exportar e importar projetos</a></li>
+<li><a href="#tween">Tween</a></li>
 <li><a href="#graph">Miau Graph · Programação por blocos</a></li>
 <li><a href="#encadear">Encadear eventos e chamar por ID</a></li>
 <li><a href="#regras">Configurar gatilhos e ações</a></li>
@@ -277,6 +279,22 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Para fazer uma lanterna como acessório, abra Personagem → Modelar acessório. Ative Emitir luz, escolha Direcional · refletor e defina Direção segue a peça. Gire essa parte até o cone amarelo apontar para o destino. Também é possível emitir partículas no acessório. A lanterna é equipamento.</p>
 <p>Para criar partículas, adicione Vazio ou selecione uma peça → Componentes do objeto → Emitir partículas. Escolha Faíscas, Fumaça ou Brilho e aplique a predefinição. Ajuste cor, emissão, duração, tamanho, velocidade vertical, dispersão, aceleração e altura. Use Ligar partículas e Desligar partículas em eventos para controlar a emissão.</p>
 </section>
+<section id="project-files"><h2>Exportar e importar projetos</h2>
+<p>No menu do editor, escolha Exportar projeto para baixar a versão atual em .miau.json. Em Meus projetos, cada cartão exporta a versão salva.</p>
+<p>Na outra instalação, entre na conta, escolha Importar projeto e abra o novo rascunho. O arquivo inclui cenas, scripts, eventos, Graph e recursos usados. O link publicado e os colaboradores ficam na instalação original.</p>
+</section>
+<section id="tween"><h2>Tween</h2>
+<p>Selecione uma peça 3D e marque Tween. Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.</p>
+<p>Defina o atraso e a duração em segundos. Marque Executar ao iniciar ou conecte um gatilho a Reproduzir Tween nos Eventos ou no Graph. Parar Tween mantém o valor atual. Reproduzir novamente reinicia o movimento da origem.</p>
+<pre><code>export default class Exemplo extends Component {
+  start() {
+    this.getComponent("Tween")?.play();
+  }
+  onInteract() {
+    this.getComponent("Tween")?.stop();
+  }
+}</code></pre>
+</section>
 <section id="graph"><h2>Miau Graph · Programação por blocos</h2>
 <p>Abra <strong>Graph</strong> entre Preview e Scripts para ver a lógica visual da cena. Em <strong>Adicionar em</strong>, escolha Cena inteira, Jogador, uma peça 3D ou um desenho do Cenário 2D. O botão Graph na linha do objeto seleciona esse destino e destaca seus blocos. Toda a cena compartilha a mesma área de trabalho.</p>
 <p>Use <strong>Selecionar evento</strong> para centralizar um bloco ou trazer para o Graph um evento criado na janela Eventos. Para chamá-lo em uma sequência, adicione <strong>Executar Evento quando este terminar</strong> e escolha o destino na lista do bloco.</p>
@@ -389,6 +407,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 </section>
 <section id="acoes"><h2>Ações de eventos por categoria</h2>
 <p>Abra Ação e pesquise pelo nome. A lista depende do objeto, dos componentes e dos destinos disponíveis.</p>
+<p><strong>Tween</strong> · Reproduzir Tween · Parar Tween</p>
 <p><strong>Eventos</strong> · Executar Evento quando este terminar</p>
 <p><strong>Cenas</strong> · Trocar de cena</p>
 <p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>

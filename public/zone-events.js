@@ -59,7 +59,7 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
 
 const isDoorAction = action=>action.action==='openDoor' || action.action==='closeDoor';
 
-const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['callScript','changeScene','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
+const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['playTween','stopTween','callScript','changeScene','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
 export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
   const item = rule.itemCondition;

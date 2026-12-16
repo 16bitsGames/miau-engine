@@ -6,7 +6,7 @@ import { accountFor,sameOrigin } from './accounts.js';
 const maxSoundBytes = 4*1024*1024;
 const accountQuota = 32*1024*1024;
 
-function isPcmWave(bytes) {
+export function isPcmWave(bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length<44 || bytes.toString('ascii',0,4)!=='RIFF' ||
       bytes.toString('ascii',8,12)!=='WAVE' || bytes.readUInt32LE(4)!==bytes.length-8) return false;
   let format, dataBytes;

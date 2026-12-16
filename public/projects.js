@@ -53,12 +53,73 @@ function projectCard(title,search,label) {
   return {row,preview};
 }
 
-export function setupProjectDialogs(api,currentAccount) {
+export function setupProjectDialogs(api,currentAccount,currentScene) {
   const $ = id=>document.getElementById(id);
   const projects = $('projects-dialog');
   const list = $('draft-list');
   const message = $('projects-message');
   const search = $('project-search');
+  const transfer=$('project-transfer'),fileInput=$('project-file'),open=$('transfer-open');
+  let busy=false;
+  function progress(title,text){
+    $('transfer-title').textContent=title;
+    $('transfer-status').textContent=text;
+    open.hidden=true;
+    if(!transfer.open)transfer.showModal();
+  }
+  async function download(load){
+    if(busy)return;
+    busy=true;
+    progress('Exportar projeto','Preparando arquivo…');
+    try{
+      const scene=await load();
+      const response=await fetch('/api/project-files/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(scene)});
+      if(!response.ok)throw Error((await response.json()).error);
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(await response.blob());
+      link.download=(scene.title.replace(/[\\/:*?"<>|]/g,'_').trim()||'Miau')+'.miau.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      transfer.close();
+    }catch(error){progress('Exportar projeto',error.message)}
+    finally{busy=false}
+  }
+  if(currentScene){
+    $('export-project').hidden=false;
+    $('export-project').onclick=()=>download(currentScene);
+  }
+  for(const button of document.querySelectorAll('[data-import-project]'))button.onclick=()=>{
+    if(busy)return;
+    if(!currentAccount()){
+      button.closest('dialog')?.close();
+      $('open-account').click();
+      return;
+    }
+    fileInput.click();
+  };
+  fileInput.onchange=async()=>{
+    const file=fileInput.files[0];fileInput.value='';
+    if(!file||busy)return;
+    busy=true;
+    try{
+      if(file.size>96*1024*1024)throw Error('Arquivo muito grande.');
+      const data=await file.text();
+      let archive;
+      try{archive=JSON.parse(data)}catch{}
+      if(archive?.format!=='miau-engine-project'||archive.version!==1||!archive.scene)
+        throw Error('Projeto inválido ou incompleto.');
+      if(!confirm('Criar um novo rascunho? Recursos personalizados serão copiados para o catálogo compartilhado. Importe apenas arquivos confiáveis.'))return;
+      progress('Importar projeto','Importando projeto…');
+      const response=await fetch('/api/project-files/import',{method:'POST',headers:{'Content-Type':'application/json'},body:data});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error);
+      progress('Importar projeto','Projeto importado como novo rascunho.');
+      open.href='/?contaProjeto='+result.id;
+      open.target=currentScene?'_blank':'_self';
+      open.rel='noopener';open.hidden=false;
+    }catch(error){progress('Importar projeto',error.message)}
+    finally{busy=false}
+  };
   let previewRun;
   let loading = false;
   let cards = [];
@@ -111,6 +172,13 @@ export function setupProjectDialogs(api,currentAccount) {
       for (const draft of local) {
         const card = projectCard(draft.title,{rascunho:draft.id},'Neste navegador');
         cards.push({...card,title:draft.title,load:()=>draft});
+      }
+      for(const card of cards){
+        const button=document.createElement('button');
+        button.type='button';button.className='project-collaborators';
+        button.textContent='Exportar projeto';
+        button.onclick=()=>download(card.load);
+        card.row.append(button);
       }
       list.append(...cards.map(card=>card.row));
       loading = false;

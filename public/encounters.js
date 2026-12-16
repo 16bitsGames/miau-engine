@@ -31,7 +31,8 @@ export function createEncounters({
     }
     return flow;
   }
-  if(effect)effect.number=(id,cache)=>eventFlow().number(id,(key,arg)=>key==='variable'?variables.get(arg)??0:playerNumber?.(key,arg),cache);
+  if(effect)effect.booleans=new Map();
+  if(effect)effect.number=(id,cache)=>eventFlow().number(id,(key,arg)=>key==='booleanVariable'?effect.booleans.get(arg):key==='variable'?variables.get(arg)??0:playerNumber?.(key,arg),cache);
   if(effect)effect.defer=(delay,callback)=>eventFlow().defer(delay,callback);
   if(effect)effect.complete=(rule,pass)=>eventFlow().complete(rule,undefined,pass);
 
@@ -42,6 +43,7 @@ export function createEncounters({
     zoneState.clear();
     sceneState.clear();
     variables.clear();
+    effect?.booleans?.clear();
     clock = 0;flow=undefined;
     movementState.event=undefined;
     movementState.next.clear();

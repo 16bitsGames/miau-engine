@@ -738,3 +738,9 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 .node-boolean{text-align:right}
 .node-condition{margin-bottom:6px;min-height:30px}
 .graph-node.test .node-test[hidden]{display:none}
+
+#graph-editor .logic-operand{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;margin:5px 0 0 5px;color:#e0c1ff}
+#graph-editor .logic-operand select{width:100%;padding:5px}
+#graph-editor .logic-operand select:disabled{opacity:1;border-color:#aa82db;color:#e0c1ff}
+
+#graph-editor .logic-operand.boolean-value{grid-template-columns:minmax(0,1fr) 100px;gap:4px;font-size:12px}

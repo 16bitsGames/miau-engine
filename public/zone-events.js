@@ -24,7 +24,8 @@ export function zoneRules(object,defaults) {
   return [{...object.triggerEvent,event,chance,interval,actions:[{action:action==='disable' ? 'disable' : 'enable',channel,execution}]}];
 }
 
-const isVariableAction = action=>action.action==='createVariable' || action.action==='setVariable' || action.action==='addVariable';
+const isBooleanAction=action=>action.action==='createBoolean'||action.action==='setBoolean';
+const isVariableAction = action=>isBooleanAction(action)||action.action==='createVariable' || action.action==='setVariable' || action.action==='addVariable';
 const compare = {eq:(a,b)=>a===b,gte:(a,b)=>a>=b,lte:(a,b)=>a<=b};
 
 export function runZoneEvents({zones,position,health,states,variables,isTouching,clock,rulesFor,channelTargets,setEnabled,effect,diagnose,items,distanceTo,canSee}) {
@@ -92,7 +93,19 @@ function executeActions(rule,{variables,channelTargets,setEnabled,setDoor,effect
   const test=rule.graph?.test;
   const predicate=rule.graph?.inputs?.predicate;
   const pass=test&&predicate ? effect?.number?.(predicate)===true : !test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);
-  for (const action of rule.actions) {
+  for (const [index,action] of rule.actions.entries()) {
+    if(isBooleanAction(action)){
+      const store=effect?.booleans;
+      if(!store)continue;
+      if(action.action==='setBoolean'||!store.has(action.name)){
+        const id=rule.graph?.inputs?.[index+'.value'];
+        const value=id?effect.number?.(id):action.value;
+        if(typeof value!=='boolean')continue;
+        store.set(action.name,value);
+      }
+      applied=true;
+      continue;
+    }
     if(action.action==='chainEvent'){applied=true;continue}
     if (isEffect(action)) {
       let value=action;

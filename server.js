@@ -135,7 +135,8 @@ const eventRule = z.object({
   ...eventIdentity,
   graph:z.object({
     custom:z.boolean().optional(),
-    data:z.enum(['health','maxHealth','points','random','variable','add','subtract','multiply','divide','eq','ne','gt','lt','gte','lte']).optional(),
+    data:z.enum(['health','maxHealth','points','random','variable','booleanVariable','add','subtract','multiply','divide','eq','ne','gt','lt','gte','lte','and','or','not']).optional(),
+    boolA:z.boolean().optional(),boolB:z.boolean().optional(),
     a:z.number().finite().optional(),b:z.number().finite().optional(),
     variable:variableName.optional(),
     min:z.number().finite().optional(),max:z.number().finite().optional(),
@@ -162,6 +163,7 @@ const eventRule = z.object({
   }).optional(),
   actions:z.array(z.union([
     z.object({action:z.enum(['enable','disable']),channel:z.string().trim().min(1).max(40),execution:z.enum(['one','all'])}),
+    z.object({action:z.enum(['createBoolean','setBoolean']),name:variableName,value:z.boolean()}),
     z.object({action:z.enum(['createVariable','setVariable','addVariable']),name:variableName,value:variableValue}),
     z.object({action:z.enum(['openDoor','closeDoor'])}),
     z.object({action:z.enum(['showMessage','consoleLog']),text:z.string().trim().min(1).max(160)}),

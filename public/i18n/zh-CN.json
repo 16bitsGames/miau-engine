@@ -2164,5 +2164,14 @@
  "Condição": "条件",
  "Conecte à condição de Se / Senão.": "连接到条件分支的条件输入。",
  "Comparações": "比较",
- "Conecte números aos pontos verdes e booleanos aos roxos.": "数字连接绿色端口，布尔值连接紫色端口。"
+ "Conecte números aos pontos verdes e booleanos aos roxos.": "数字连接绿色端口，布尔值连接紫色端口。",
+ "Falso": "假",
+ "Verdadeiro": "真",
+ "Lógica": "逻辑",
+ "Logic Lógica": "逻辑",
+ "Variáveis booleanas": "布尔变量",
+ "Criar variável booleana": "创建布尔变量",
+ "Gravar variável booleana": "设置布尔变量",
+ "Ler variável booleana": "读取布尔变量",
+ "Get Boolean": "获取布尔值"
 }

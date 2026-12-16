@@ -1,4 +1,4 @@
-import {arithmetic,comparisons,numberFields,setNumber} from './graph-numbers.js';
+import {arithmetic,comparisons,logic,numberFields,setNumber} from './graph-numbers.js';
 import {objectProperty,readableProperty} from './object-properties.js';
 import {t as translate} from './i18n.js';
 import {uiTiming,eventKeys,actionGroups,playerTiming,sceneTiming,objectTiming,vectorTiming,timing} from './event-sheet.js';
@@ -22,6 +22,7 @@ const button=(text,title,click)=>{
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const hint='Arraste o fundo para navegar · Rodinha para zoom · Botão direito para criar';
 const coords=(x,y)=>({x:Math.round(x),y:Math.round(y)});
+const booleanActions=['createBoolean','setBoolean'];
 const variableActions=['createVariable','setVariable','addVariable'];
 const dataLabels={variable:'Ler variável',random:'Sortear número',health:'Vida do jogador',maxHealth:'Vida máxima do jogador',points:'Pontos do jogador'};
 export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene,writeRules,replayEdit,selected,show3D,identifyEvents,copyIds}){
@@ -36,14 +37,24 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
   const source=()=>owners.find(o=>o?.id===ownerSelect.value);
   const variableList=element('datalist');
   variableList.id='graph-variable-names';
-  panel.append(variableList);
+  const booleanList=element('datalist');
+  booleanList.id='graph-boolean-names';
+  panel.append(variableList,booleanList);
+  function booleanNames(){
+    const names=new Set();
+    for(const owner of owners)for(const rule of rulesFor(owner)){
+      if(rule.graph?.data==='booleanVariable')names.add(rule.graph.variable);
+      for(const a of rule.actions)if(booleanActions.includes(a.action))names.add(a.name);
+    }
+    return [...names].filter(Boolean);
+  }
   function sceneNames(){
     const names=new Set();
     for(const owner of owners)for(const rule of rulesFor(owner)){
       for(const a of rule.actions)if(variableActions.includes(a.action)||a.action==='readProperty')names.add(a.name);
       names.add(rule.variableCondition?.name);
       if(rule.graph?.test?.source==='variable')names.add(rule.graph.test.name);
-      names.add(rule.graph?.variable);
+      if(rule.graph?.data==='variable')names.add(rule.graph.variable);
     }
     return [...names].filter(Boolean);
   }
@@ -191,7 +202,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       for(const input of views.get(rule.eventId).querySelectorAll('.value-in')){
         const id=input.dataset.field?rule.graph.inputs?.[input.dataset.field]:rule.graph.input;
         const out=views.get(id)?.querySelector('.value-out');
-        if(out)wire(endpoint(out),endpoint(input),input.dataset.field==='predicate'?'boolean':'data');
+        if(out)wire(endpoint(out),endpoint(input),input.classList.contains('boolean')?'boolean':'data');
       }
     }
     if(drag?.port)wire(endpoint(drag.port),drag.cursor,'draft');
@@ -200,9 +211,12 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     const g=r.graph,id=r.eventId,a=r.actions[0];
     const kind=g.custom?'trigger':g.data?'data':g.test?'test':g.delay!==undefined?'delay':r.event==='manual'?'action':'trigger';
     const textAction=kind==='action'&&['consoleLog','showMessage'].includes(a?.action);
-    const comparison=comparisons[g.data];
+    const gate=logic[g.data],comparison=comparisons[g.data];
+    const booleanRead=g.data==='booleanVariable';
+    const booleanOutput=Boolean(comparison||gate||booleanRead);
+    const booleanWrite=kind==='action'&&booleanActions.includes(a?.action);
     const op=arithmetic[g.data]??comparison;
-    const title=op?translate(op.label)+' · A '+op.symbol+' B':kind==='action'&&a?.customOnly?translate('Chamar Evento'):g.custom?translate('Evento personalizado'):g.data==='variable'?translate('Ler variável'):g.data==='random'?translate('Sortear número'):g.data?'Obter '+dataLabels[g.data].toLowerCase():kind==='trigger'?labels(triggers(owner)).get(r.event):kind==='action'?(a?.action==='setVariable'?translate('Gravar variável'):actions.get(a?.action)??'Chamada manual'):kind==='test'?'Se / Senão':'Aguardar';
+    const title=booleanRead?translate('Ler variável booleana'):gate?gate.label:op?translate(op.label)+' · A '+op.symbol+' B':kind==='action'&&a?.customOnly?translate('Chamar Evento'):g.custom?translate('Evento personalizado'):g.data==='variable'?translate('Ler variável'):g.data==='random'?translate('Sortear número'):g.data?'Obter '+dataLabels[g.data].toLowerCase():kind==='trigger'?labels(triggers(owner)).get(r.event):kind==='action'?(a?.action==='setVariable'?translate('Gravar variável'):actions.get(a?.action)??'Chamada manual'):kind==='test'?'Se / Senão':'Aguardar';
     const el=element('article','graph-node '+kind);
     el.dataset.id=id;el.style.left=g.x+'px';el.style.top=g.y+'px';
     const bar=element('div','node-bar');
@@ -228,12 +242,12 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       };
       return input;
     }
-    if(g.data==='variable'||(kind==='action'&&variableActions.includes(a?.action))){
-      const reading=g.data==='variable';
+    if(booleanRead||booleanWrite||g.data==='variable'||(kind==='action'&&variableActions.includes(a?.action))){
+      const reading=booleanRead||g.data==='variable';
       const input=element('input','node-details');
       input.type='text';input.maxLength=40;
       input.setAttribute('aria-label',translate('Variável'));
-      input.setAttribute('list',variableList.id);
+      input.setAttribute('list',booleanRead||booleanWrite?booleanList.id:variableList.id);
       input.value=reading?g.variable:a.name;
       input.onfocus=()=>input.select();
       input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
@@ -244,7 +258,8 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         else modify(current=>current.eventId===id?{...current,actions:[{...a,name},...current.actions.slice(1)]}:current);
       };
       el.append(input);
-      if(reading)el.append(element('div','node-value',translate('Número →')));
+      if(booleanRead)el.append(element('div','node-boolean',translate('Booleano →')));
+      else if(reading)el.append(element('div','node-value',translate('Número →')));
     }else if(g.custom){
       const input=element('input','node-details');
       input.value=eventName(r);input.maxLength=60;
@@ -260,11 +275,13 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       };
       el.append(input);
     }else if(g.data){
-      el.append(element('div',comparison?'node-boolean':'node-value',comparison?translate('Booleano →'):op?translate('Resultado →'):'Número →'));
+      el.append(element('div',booleanOutput?'node-boolean':'node-value',booleanOutput?translate('Booleano →'):op?translate('Resultado →'):'Número →'));
       if(g.data==='divide')el.title=translate('Divisão por zero retorna 0.');
     }else if(g.test){
-      const source=comparisons[pick(g.inputs?.predicate)?.rule.graph.data];
-      el.append(element('div','node-condition',source?translate(source.label)+' · A '+source.symbol+' B':translate('Condição')));
+      const predicateGraph=pick(g.inputs?.predicate)?.rule.graph;
+      const predicate=predicateGraph?.data;
+      const source=comparisons[predicate];
+      el.append(element('div','node-condition',predicate==='booleanVariable'?predicateGraph.variable:source?translate(source.label)+' · A '+source.symbol+' B':logic[predicate]?.label??translate('Condição')));
       const box=element('div','node-test'),t=g.test;
       box.hidden=Boolean(g.inputs?.predicate);
       box.append(field('Consultar','source',t.source,[['variable','Variável'],['item','Item']]),field('Nome','name',t.name),
@@ -391,9 +408,9 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     };
     if(g.data){
       const output=port('value-out','Saída de dados');
-      if(comparison){
+      if(booleanOutput){
         output.classList.add('boolean');
-        output.title=translate('Conecte à condição de Se / Senão.');
+        output.title=translate('Booleano →');
       }
     }
     else{
@@ -422,6 +439,44 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     if(g.test)existingNumbers.set('test',el.querySelector('.node-test input[type=number]'));
     if(kind==='action'&&a?.property?.startsWith('components.camera.'))existingNumbers.set('0.value',el.querySelector('input[type=number]'));
     const pins=textAction?[[el.querySelector('.value-in'),el.querySelector('input.node-details')]]:[];
+    const booleanPins=gate?[...gate.keys]:[];
+    r.actions.forEach((action,i)=>{if(booleanActions.includes(action.action))booleanPins.push(i+'.value')});
+    for(const key of booleanPins){
+      const index=Number(key.split('.')[0]);
+      const action=r.actions[index];
+      const letter=action?translate(action.action==='createBoolean'?'Valor inicial':'Valor'):key.toUpperCase();
+      const field='bool'+letter;
+      const row=element('label','logic-operand',letter);
+      if(action)row.classList.add('boolean-value');
+      const select=element('select');
+      select.setAttribute('aria-label',letter);
+      const origin=pick(g.inputs?.[key])?.rule.graph;
+      const source=origin?.data;
+      const linked=source==='booleanVariable'?origin.variable:logic[source]?.label??(comparisons[source]&&translate(comparisons[source].label));
+      if(linked){
+        select.add(new Option(linked));
+        select.disabled=true;
+      }else{
+        select.add(new Option(translate('Falso'),'false'));
+        select.add(new Option(translate('Verdadeiro'),'true'));
+        select.value=String(action?.value??g[field]??false);
+        select.onchange=()=>{
+          const value=select.value==='true';
+          if(action)modify(current=>current.eventId===id?setNumber(current,key,value):current);
+          else patch(id,{[field]:value});
+        };
+      }
+      row.append(select);el.append(row);
+      const pin=port('value-in',letter);
+      pin.dataset.field=key;
+      pin.classList.add('boolean');
+      pin.classList.toggle('linked',Boolean(linked));
+      pin.oncontextmenu=e=>{
+        e.preventDefault();e.stopPropagation();
+        const inputs={...g.inputs};delete inputs[key];patch(id,{inputs});
+      };
+      pins.push([pin,select]);
+    }
     const expanded=expandedInputs.has(id);
     const fields=numberFields(r);
     if(!g.data&&(owner||kind!=='trigger')){
@@ -489,6 +544,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     const list=eventList();
     for(const {rule,label} of list)existing.add(new Option(label+(rule.graph?'':' · Trazer ao Graph'),rule.eventId));
     existing.disabled=!list.length;
+    booleanList.replaceChildren(...booleanNames().map(name=>new Option(name,name)));
     variableList.replaceChildren(...sceneNames().map(name=>new Option(name,name)));
     views.clear();nodes.replaceChildren();
     for(const item of entries)renderNode(item);
@@ -526,6 +582,9 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         options.push([translate('Chamar evento personalizado'),eventName(rule),'action',()=>call(rule)]);
       }
       options.push(['Dados',translate('Sortear número'),'data',()=>({data:'random',min:0,max:1}),undefined,'Random Float Range Sorteio Aleatório']);
+      for(const [data,gate] of Object.entries(logic)){
+        options.push([translate('Lógica'),gate.label,'data',()=>({data}),undefined,'Logic Lógica']);
+      }
       for(const [data,op] of Object.entries(comparisons)){
         options.push([translate('Comparações'),translate(op.label)+' · A '+op.symbol+' B','data',
           ()=>({data,a:0,b:0}),undefined,[op.label,'Comparações',op.symbol].join(' ')]);
@@ -534,6 +593,16 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         options.push([translate('Matemática'),translate(op.label)+' · A '+op.symbol+' B','data',
           ()=>({data,a:0,b:op.initial}),undefined,[data,op.label,'Matemática'].join(' ')]);
       }
+      const flags=booleanNames();
+      let freshFlag='ativo',serial=2;
+      while(flags.includes(freshFlag))freshFlag='ativo'+serial++;
+      const flag=flags[0]??freshFlag;
+      const flagGroup=translate('Variáveis booleanas');
+      options.push(
+        [flagGroup,translate('Criar variável booleana'),'action',()=>({actions:[{action:'createBoolean',name:freshFlag,value:false}]})],
+        [flagGroup,translate('Ler variável booleana'),'data',()=>({data:'booleanVariable',variable:flag}),undefined,'Get Boolean'],
+        [flagGroup,translate('Gravar variável booleana'),'action',()=>({actions:[{action:'setBoolean',name:flag,value:true}]})]
+      );
       const names=sceneNames();
       let fresh='contador',suffix=2;
       while(names.includes(fresh))fresh='contador'+suffix++;
@@ -559,7 +628,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         }
       }
       for(const [group,items] of actionGroups)for(const [key,label] of items){
-        if(variableActions.includes(key))continue;
+        if(variableActions.includes(key)||booleanActions.includes(key))continue;
         if(availableActions[key]===false||(key==='chainEvent'&&!destinations.length)||(['openDoor','closeDoor'].includes(key)&&owner?.behavior!=='door'))continue;
         options.push(['Ações · '+group,label,'action',()=>({actions:[makeAction(key,{},destinations)]})]);
       }

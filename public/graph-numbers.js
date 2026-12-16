@@ -8,6 +8,12 @@ export const arithmetic={
   divide:{label:'Dividir',symbol:'÷',initial:1,calculate:(a,b)=>b===0?0:a/b}
 };
 
+export const logic={
+  and:{label:'AND',keys:['a','b'],calculate:(a,b)=>a&&b},
+  or:{label:'OR',keys:['a','b'],calculate:(a,b)=>a||b},
+  not:{label:'NOT',keys:['a'],calculate:a=>!a}
+};
+
 export const comparisons={
   eq:{label:'Igual',symbol:'=',calculate:(a,b)=>a===b},
   ne:{label:'Diferente',symbol:'≠',calculate:(a,b)=>a!==b},
@@ -99,7 +105,13 @@ export function sampleNumber(byId,id,player,cache=new Map()){
   if(!g?.data||cache.size>=256)return;
   cache.set(id,undefined);
   let value;
-  if(Object.hasOwn(arithmetic,g.data)||Object.hasOwn(comparisons,g.data)){
+  if(Object.hasOwn(logic,g.data)){
+    const op=logic[g.data];
+    const args=op.keys.map(key=>g.inputs?.[key]
+      ?sampleNumber(byId,g.inputs[key],player,cache)
+      :g['bool'+key.toUpperCase()]??false);
+    if(args.every(v=>typeof v==='boolean'))value=op.calculate(...args);
+  }else if(Object.hasOwn(arithmetic,g.data)||Object.hasOwn(comparisons,g.data)){
     const op=arithmetic[g.data]??comparisons[g.data];
     const a=sampleNumber(byId,g.inputs?.a,player,cache)??g.a??0;
     const b=sampleNumber(byId,g.inputs?.b,player,cache)??g.b??op.initial??0;
@@ -110,7 +122,8 @@ export function sampleNumber(byId,id,player,cache=new Map()){
     const b=sampleNumber(byId,g.inputs?.max,player,cache)??g.max??1;
     const t=Math.random();
     value=a===b?a:Math.min(a,b)*(1-t)+Math.max(a,b)*t;
-  }else if(g.data==='variable')value=player?.('variable',g.variable)??0;
+  }else if(g.data==='booleanVariable')value=player?.('booleanVariable',g.variable)===true;
+  else if(g.data==='variable')value=player?.('variable',g.variable)??0;
   else value=player?.(g.data);
   cache.set(id,value);
   return value;

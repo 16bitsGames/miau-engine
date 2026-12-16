@@ -48,6 +48,7 @@ const actionGroups = [
   ['Eventos',[['chainEvent','Executar Evento quando este terminar']]],
   ['Cenas', [['changeScene','Trocar de cena'],['quitGame','Fechar jogo']]],
   ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['readProperty','Ler propriedade'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
+  ['Variáveis booleanas',[['createBoolean','Criar variável booleana'],['setBoolean','Gravar variável booleana']]],
   ['Variáveis e pontos', [['createVariable','Criar variável'],['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
@@ -288,6 +289,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       if (value==='addScore') return {action:value,amount:1};
       if (value==='completeObjective') return {action:value,target:stages[0]?.id ?? current.target};
       if (usesDoor(value)) return {action:value};
+      if(value==='createBoolean'||value==='setBoolean')return {action:value,name:current.name??'ativo',value:current.value===true};
       if (usesVariable(value)) return {action:value,name:current.name ?? 'contador',value:current.value ?? 1};
       return {action:value,channel:current.channel ?? 'principal',execution:current.execution ?? 'all'};
     }
@@ -500,6 +502,11 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             wrapper.append(input,label);
             row.append(wrapper);
           }
+        } else if(action.action==='createBoolean'||action.action==='setBoolean'){
+          row.append(
+            renderField('Variável',action.name,name=>patchAction(index,actionIndex,current=>({...current,name})),variableInput),
+            renderField('Valor',String(action.value),value=>patchAction(index,actionIndex,current=>({...current,value:value==='true'})),[['false','Falso'],['true','Verdadeiro']])
+          );
         } else if (usesVariable(action.action)) {
           row.append(
             renderField('Variável',action.name,value=>patchAction(index,actionIndex,current=>({...current,name:value})),variableInput),

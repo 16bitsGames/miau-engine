@@ -2164,5 +2164,14 @@
  "Condição": "条件",
  "Conecte à condição de Se / Senão.": "条件分岐の条件入力に接続します。",
  "Comparações": "比較",
- "Conecte números aos pontos verdes e booleanos aos roxos.": "数値は緑、真偽値は紫の端子に接続してください。"
+ "Conecte números aos pontos verdes e booleanos aos roxos.": "数値は緑、真偽値は紫の端子に接続してください。",
+ "Falso": "偽",
+ "Verdadeiro": "真",
+ "Lógica": "論理",
+ "Logic Lógica": "論理",
+ "Variáveis booleanas": "真偽値変数",
+ "Criar variável booleana": "真偽値変数を作成",
+ "Gravar variável booleana": "真偽値変数を設定",
+ "Ler variável booleana": "真偽値変数を読み取る",
+ "Get Boolean": "真偽値を取得"
 }

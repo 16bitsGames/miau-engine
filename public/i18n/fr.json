@@ -2164,5 +2164,14 @@
  "Condição": "Condition",
  "Conecte à condição de Se / Senão.": "Reliez à la condition de Si / Sinon.",
  "Comparações": "Comparaisons",
- "Conecte números aos pontos verdes e booleanos aos roxos.": "Reliez les nombres aux points verts et les booléens aux points violets."
+ "Conecte números aos pontos verdes e booleanos aos roxos.": "Reliez les nombres aux points verts et les booléens aux points violets.",
+ "Falso": "Faux",
+ "Verdadeiro": "Vrai",
+ "Lógica": "Logique",
+ "Logic Lógica": "Logique",
+ "Variáveis booleanas": "Variables booléennes",
+ "Criar variável booleana": "Créer une variable booléenne",
+ "Gravar variável booleana": "Définir une variable booléenne",
+ "Ler variável booleana": "Lire une variable booléenne",
+ "Get Boolean": "Obtenir un booléen"
 }

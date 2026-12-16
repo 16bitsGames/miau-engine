@@ -2164,5 +2164,14 @@
  "Condição": "Bedingung",
  "Conecte à condição de Se / Senão.": "Mit der Bedingung von Wenn / Sonst verbinden.",
  "Comparações": "Vergleiche",
- "Conecte números aos pontos verdes e booleanos aos roxos.": "Zahlen mit grünen und Wahrheitswerte mit violetten Punkten verbinden."
+ "Conecte números aos pontos verdes e booleanos aos roxos.": "Zahlen mit grünen und Wahrheitswerte mit violetten Punkten verbinden.",
+ "Falso": "Falsch",
+ "Verdadeiro": "Wahr",
+ "Lógica": "Logik",
+ "Logic Lógica": "Logik",
+ "Variáveis booleanas": "Boolesche Variablen",
+ "Criar variável booleana": "Boolesche Variable erstellen",
+ "Gravar variável booleana": "Boolesche Variable setzen",
+ "Ler variável booleana": "Boolesche Variable lesen",
+ "Get Boolean": "Wahrheitswert abrufen"
 }

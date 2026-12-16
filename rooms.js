@@ -542,7 +542,9 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(room.scripts)(context?.peer.effect??broadcast)({action:'eventComplete',name});
     });
     room.flow.tick(performance.now()/1000);
+    broadcast.booleans=new Map();
     broadcast.number=(id,cache)=>room.flow.number(id,(key,action)=>{
+      if(key==='booleanVariable')return broadcast.booleans.get(action);
       if(key==='variable')return room.variables.get(action)??0;
       if(key==='property')return roomPropertyNumber(room,action);
       const peer=room.peers.values().next().value;
@@ -822,7 +824,8 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
-    peer.effect.number=(id,cache)=>room.flow.number(id,(key,action)=>key==='variable'?(room.variables.get(action)??0):key==='property'?roomPropertyNumber(room,action):key==='health'?peer.health:key==='maxHealth'?peer.maxHealth:peer.progress.points,cache);
+    peer.effect.booleans=room.broadcast.booleans;
+    peer.effect.number=(id,cache)=>room.flow.number(id,(key,action)=>key==='booleanVariable'?room.broadcast.booleans.get(action):key==='variable'?(room.variables.get(action)??0):key==='property'?roomPropertyNumber(room,action):key==='health'?peer.health:key==='maxHealth'?peer.maxHealth:peer.progress.points,cache);
     peer.effect.defer=(delay,callback)=>{
       const epoch=peer.epoch;
       return room.flow.defer(delay,()=>{

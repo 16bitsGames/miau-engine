@@ -89,7 +89,6 @@ export function search(question,context='',previous='',language='pt-BR'){
       if(d.id==='salvamento'&&/auto|salvar/.test(q))score+=4;
       if(d.id==='efeitos'&&/particula|lampada|refletor/.test(q))score+=4;
       if(d.id==='jogador'&&/duplo|velocidade|pulo/.test(q))score+=3;
-      if(d.id==='modelos-ia'&&!/catalogo|gerad|inteligencia|\bia\b/.test(normalize(question)))score-=6;
       if(d.id==='interface-vetorial'&&context.includes('Editor 2D'))score+=2;
       for(const term of contextTerms)if(!stop.has(term)&&d.tokens.has(term))score+=.2;
       for(const term of past)if(!stop.has(term)&&d.tokens.has(term))score+=.1;

@@ -8,11 +8,11 @@ export function modelCollisionBoxes(mesh,mode,boxes=[]) {
   boxes.length=count;
   for(let i=0;i<count;i++){
     boxes[i]??=new Box3();
-    if(separate)boxes[i].copy(unitBox).applyMatrix4(mesh.children[i].matrixWorld);
+    if(separate)boxes[i].copy(mesh.children[i].geometry?.boundingBox??unitBox).applyMatrix4(mesh.children[i].matrixWorld);
     else{
       boxes[i].makeEmpty();
       const part=new Box3();
-      for(const child of mesh.children)boxes[i].union(part.copy(unitBox).applyMatrix4(child.matrixWorld));
+      for(const child of mesh.children)boxes[i].union(part.copy(child.geometry?.boundingBox??unitBox).applyMatrix4(child.matrixWorld));
     }
   }
   return boxes;

@@ -1,3 +1,4 @@
+import {meshGeometry} from './editable-mesh.js';
 import * as T from 'three';
 
 function makeWingGeometry() {
@@ -49,7 +50,7 @@ export function applyObjectColor(mesh,color,character) {
 export function makeItem(parts) {
   const group = new T.Group();
   for (const p of parts) {
-    const mesh = new T.Mesh(geometries[p.shape],new T.MeshStandardMaterial({color:p.color,roughness:.65,flatShading:true}));
+    const mesh = new T.Mesh(p.mesh?meshGeometry(p.mesh,p.color):geometries[p.shape],new T.MeshStandardMaterial({vertexColors:!!p.mesh,side:p.mesh?T.DoubleSide:T.FrontSide,color:p.mesh?0xffffff:p.color,roughness:.65,flatShading:true}));
     mesh.position.set(p.x,p.y,p.z);
     mesh.scale.set(p.w,p.h,p.d);
     mesh.rotation.set(...[p.rx,p.ry,p.rz].map(T.MathUtils.degToRad));

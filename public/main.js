@@ -149,7 +149,10 @@ function disposeItem(group) {
   if (group.userData.characterModel) disposeAvatar(group.userData.characterModel);
   group.removeFromParent();
   group.userData.instanceMaterial?.dispose();
-  if (!group.userData.loadedModel) for (const child of group.children) child.material.dispose();
+  if (!group.userData.loadedModel) for (const child of group.children) {
+    if(child.geometry?.userData.editable)child.geometry.dispose();
+    child.material.dispose();
+  }
 }
 const {scene,camera,renderer,ambient,sun} = setup($('viewport'));
 const sceneCamera=createSceneCamera(scene);
@@ -422,7 +425,7 @@ function renderCatalog() {
   archived.replaceChildren();
   for (const item of catalog.values()) {
     if (item.legacy || ![item.name,translate(item.name)].some(n=>n.toLocaleLowerCase().includes(query))) continue;
-    const customItem=['ia','imported'].includes(item.source);
+    const customItem=['ia','model','imported'].includes(item.source);
     if(item.archived){
       if(customItem && item.canArchive){
         const row=document.createElement('div'), name=document.createElement('span');
@@ -439,7 +442,7 @@ function renderCatalog() {
     swatch.className = 'swatch';
     swatch.style.background = item.color ?? item.parts[0].color;
     const name = document.createElement('span');
-    if(['ia','imported'].includes(item.source)||item.prefab==='character')name.translate=false;
+    if(['ia','model','imported'].includes(item.source)||item.prefab==='character')name.translate=false;
     name.textContent = item.name;
     button.append(swatch,name);
     button.setAttribute('aria-pressed',String(selectedAssetId===item.id));
@@ -462,7 +465,7 @@ function renderCatalog() {
       const row=document.createElement('div'),actions=document.createElement('div');
       row.className='catalog-model-row';
       actions.className='catalog-model-actions';
-      if(item.source==='ia'){
+      if(['ia','model'].includes(item.source)){
         const edit=document.createElement('button');
         edit.type='button';
         edit.className='catalog-model-edit';
@@ -527,7 +530,7 @@ function applyCatalogItem(item){
   const revision=item.revision ?? 0, oldRevision=previous?.revision ?? 0;
   if(revision<oldRevision || (playing && previous && revision!==oldRevision))return false;
   catalog.set(item.id,item);
-  if(!previous || item.source!=='ia' || revision===oldRevision)return false;
+  if(!previous || !['ia','model'].includes(item.source) || revision===oldRevision)return false;
   for(const object of objects){
     if(object.assetId!==item.id)continue;
     const mesh=meshes.get(object.id);
@@ -857,7 +860,7 @@ function objectRow(object,name,groupMembers=null) {
   const button = document.createElement('button');
   button.className = 'row'+(active?' selected':'');
   button.setAttribute('aria-pressed',String(active));
-  if(groupMembers||object.name||['ia','imported'].includes(catalog.get(object.assetId)?.source))button.translate=false;
+  if(groupMembers||object.name||['ia','model','imported'].includes(catalog.get(object.assetId)?.source))button.translate=false;
   button.textContent = name;
   button.onclick = event=>{
     if (vectorEditor.isActive()) vectorEditor.show3D();
@@ -4484,65 +4487,43 @@ avatarForm.onsubmit = async event=>{
 };
 $('search').oninput = renderCatalog;
 const generatedEditor=setupGeneratedEditor({setup,makeItem,disposeItem});
-const aiDialog=$('ai-dialog');
+const modelerDialog=$('modeler-dialog');
 let editingCatalogItem;
 function openGeneratedCopy(item){
   if(loading || saving)return;
-  $('ai-title').textContent='Editar modelo do catálogo';
-  $('ai-form').hidden=true;
+  $('modeler-title').textContent='Editar modelo do catálogo';
   editingCatalogItem=item;
-  $('ai-status').textContent=item.canArchive?'Salvar alterações atualiza o item nas cenas que já o usam.':'';
+  $('modeler-status').textContent=item.canArchive?'Salvar alterações atualiza o item nas cenas que já o usam.':'';
   $('save-copy-item').hidden=!item.canArchive;
   $('save-copy-item').disabled=false;
   $('save-item').textContent=item.canArchive?'Salvar alterações':'Salvar como novo item';
   $('save-item').disabled=false;
-  aiDialog.showModal();
+  modelerDialog.showModal();
   generatedEditor.open(item);
 }
-$('open-ai').onclick = ()=>{
+$('open-modeler').onclick = ()=>{
   if(loading || saving)return;
   editingCatalogItem=undefined;
   $('save-copy-item').hidden=true;
-  $('ai-title').textContent='Criar item com IA';
-  $('ai-form').hidden=false;
-  $('ai-status').textContent='';
+  $('modeler-title').textContent='Modelador 3D';
+  $('modeler-status').textContent='';
   $('save-item').textContent='Salvar no catálogo';
-  $('save-item').disabled=true;
-  aiDialog.showModal();
+  $('save-item').disabled=false;
+  modelerDialog.showModal();
+  generatedEditor.open({name:'',parts:[{shape:'box',color:'#8abce6',x:0,y:.5,z:0,w:1,h:1,d:1,rx:0,ry:0,rz:0}]});
 };
-$('close-ai').onclick = ()=>aiDialog.close();
-aiDialog.addEventListener('close',()=>generatedEditor.clear());
-$('ai-form').onsubmit = async event=>{
-  event.preventDefault();
-  if (loading || saving) return;
-  loading=true;
-  $('save-item').disabled=true;
-  $('generate').disabled=true;
-  $('ai-status').textContent='Gerando modelo…';
-  try {
-    const item=await api('generate',{prompt:$('prompt').value});
-    if(!aiDialog.open)return;
-    generatedEditor.open(item);
-    $('ai-status').textContent='Modelo pronto para editar.';
-  } catch(error) {
-    $('ai-status').textContent=error.message;
-  } finally {
-    loading=false;
-    $('generate').disabled=false;
-    $('save-item').disabled=!generatedEditor.data();
-  }
-};
+$('close-modeler').onclick = ()=>modelerDialog.close();
+modelerDialog.addEventListener('close',()=>generatedEditor.clear());
 async function saveGeneratedItem(update){
   const data=generatedEditor.data();
   if (!data || loading || saving) return;
   if(!$('generated-name').reportValidity() || !data.name){
-    $('ai-status').textContent='Digite um nome para salvar o modelo.';
+    $('modeler-status').textContent='Digite um nome para salvar o modelo.';
     return;
   }
   saving=true;
   $('save-item').disabled=true;
   $('save-copy-item').disabled=true;
-  $('generate').disabled=true;
   try {
     const item=update ? await api('catalog/'+encodeURIComponent(editingCatalogItem.id),
       {...data,revision:editingCatalogItem.revision ?? 0},{method:'PUT'}) : await api('catalog',data);
@@ -4550,14 +4531,13 @@ async function saveGeneratedItem(update){
     $('search').value='';
     renderCatalog();
     if(changed)renderSceneObjects();
-    aiDialog.close();
+    modelerDialog.close();
     status(update?item.name+' foi atualizado no catálogo.':item.name+' está disponível no catálogo compartilhado.');
   } catch(error) {
-    $('ai-status').textContent=error.message;
+    $('modeler-status').textContent=error.message;
     $('save-item').disabled=false;
   } finally {
     saving=false;
-    $('generate').disabled=false;
     $('save-copy-item').disabled=false;
   }
 }
@@ -5313,7 +5293,7 @@ renderer.setAnimationLoop(now=>{
     updateAccessoryEffects(avatarStage.scene,avatarStage.camera,dt);
     avatarStage.renderer.render(avatarStage.scene,avatarStage.camera);
   }
-  if (aiDialog.open) generatedEditor.update();
+  if (modelerDialog.open) generatedEditor.update();
 });
 const openDialogueEditor=setupDialogueEditor((object,value)=>editScene(()=>{
   if(value)object.dialogue=value;

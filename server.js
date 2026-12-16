@@ -36,7 +36,6 @@ import { Pool } from 'pg';
 import EmbeddedPostgres from 'embedded-postgres';
 import { z } from 'zod';
 import { starter } from './catalog.js';
-import { defaultOpenAIModel,requestOpenAIModel } from './openai-generation.js';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicOrigin = process.env.PUBLIC_ORIGIN;
@@ -61,9 +60,14 @@ const number = z.number().min(-12).max(12);
 const angle = z.number().min(-360).max(360);
 const minPartSize=.03, maxPartSize=12;
 const size = z.number().min(minPartSize).max(maxPartSize);
-const primitive = z.enum(['box','sphere','cylinder','cone','gem','capsule','taper','wing_right','wing_left']);
+const primitive = z.enum(['triangle','box','sphere','cylinder','cone','gem','capsule','taper','wing_right','wing_left']);
 const partColor = z.string().regex(/^#[a-fA-F0-9]{6}$/);
+const editableMesh=z.object({
+  vertices:z.array(z.tuple([number,number,number])).min(3).max(512),
+  faces:z.array(z.object({indices:z.array(z.number().int().nonnegative()).min(3).max(4),color:partColor.optional()})).min(1).max(1024)
+}).refine(({vertices,faces})=>faces.every(({indices})=>new Set(indices).size===indices.length&&indices.every(i=>i<vertices.length)));
 const shape = z.object({
+  mesh:editableMesh.optional(),
   shape:primitive,color:partColor,
   x:number,y:number,z:number,w:size,h:size,d:size,rx:angle,ry:angle,rz:angle
 });
@@ -86,26 +90,6 @@ const model = z.object({name:itemName,parts:z.array(shape).min(1).max(40),
         keys.every(({time},index)=>time<=duration && (!index || time>keys[index-1].time));
     })));
 },'Quadros de animação inválidos.');
-const generatedPartLimit=28;
-const vector=z.array(z.number()).length(3);
-const generatedModel=z.object({
-  name:itemName,
-  parts:z.array(z.object({s:primitive,c:partColor,p:vector,d:vector,r:vector.nullable()})).min(1).max(generatedPartLimit)
-});
-const { $schema:_schemaUri,...generationSchema }=z.toJSONSchema(generatedModel);
-const clampPartSize=value=>Math.max(minPartSize,Math.min(maxPartSize,value));
-function normalizeGeneratedModel(data) {
-  const {name,parts}=generatedModel.parse(data);
-  return model.parse({name,parts:parts.map(({s:shape,c:color,p:[x,y,z],d:[w,h,d],r})=>{
-    const [rx,ry,rz]=r ?? [0,0,0];
-    return {shape,color,x,y,z,w:clampPartSize(w),h:clampPartSize(h),d:clampPartSize(d),rx,ry,rz};
-  })});
-}
-const generationInstructions=`Design an original, recognizable low-poly 3D asset. Return only the structured data. Name in Portuguese. At most ${generatedPartLimit} primitives, typically 5–12 for simple objects or 16–24 for detailed ones.
-Each part: s=shape, c=#rrggbb, p=[x,y,z] center, d=[width,height,depth], r=[rx,ry,rz] in degrees or null for zero. Y up, +Z forward, base at y=0, positions within ±12, sizes .03–12. Round to 2 decimals. Give touching volumes a small overlap and use distinct materials.
-For buildings, establish a grounded main volume, a roof with visible eaves, and a readable front elevation at +Z. For a church, compose a long nave, pitched roof (two sloped slabs), distinct tall bell tower, recognizable entrance and windows. Add denomination-specific symbols only when requested or implied by the style. Place visible door and window accents slightly in front of wall faces.
-For animals, use ellipsoids, capsules and tapered limbs. Join legs, shoulders, neck and head. For requested feathered wings use mirrored wing_right and wing_left attached at the shoulders. For a unicorn put the horn base inside the forehead. Prioritize all features explicitly requested.`;
-
 const behavior = z.enum(['solid','decor','hazard','collect','goal','spawn','door','trigger','monster-spawn']);
 const scale = z.number().finite().min(objectProperty('scale').min);
 const encounter = z.object({
@@ -320,7 +304,7 @@ attachProjectFiles(app,{getDb:()=>db,starter,world,model,weaponCopy,appearanceSc
 const parseJson=express.json({limit:'128kb'});
 const parseProjectJson=express.json({limit:'2mb'});
 app.use((req,res,next)=>{
-  const project=/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
+  const project=req.path==='/api/catalog'||req.path.startsWith('/api/catalog/')||/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
   (project ? parseProjectJson : parseJson)(req,res,next);
 });
 app.use('/vendor/monaco',express.static(join(root,'node_modules','monaco-editor','min','vs')));
@@ -330,8 +314,6 @@ app.use(express.static(join(root,'public')));
 let db;
 let server;
 let roomServer;
-const openAIKey=process.env.OPENAI_API_KEY?.trim();
-const generationModel=process.env.OPENAI_MODEL?.trim() || defaultOpenAIModel;
 app.get('/api/health', async (_,res)=>{
   await db.query('SELECT 1');
   res.json({status:'ok'});
@@ -346,7 +328,7 @@ app.get('/api/catalog', async (req,res)=>{
       ORDER BY c.created_at DESC,c.id`,[req.query.includeArchived==='1']
   );
   res.set('Cache-Control','no-store').json([...starter,...rows.map(({item,archived,owner_id})=>({
-    ...item,archived,canArchive:['ia','imported','weapon'].includes(item.source) &&
+    ...item,archived,canArchive:['ia','model','imported','weapon'].includes(item.source) &&
       (owner_id ? account?.id===owner_id : !publicOrigin)
   }))]);
 });
@@ -381,7 +363,7 @@ app.patch('/api/catalog/:id',async (req,res)=>{
   const account=await accountFor(db,req);
   const {rows:[row]}=await db.query(
     `UPDATE catalog c SET archived_at=CASE WHEN $4 THEN COALESCE(c.archived_at,now()) ELSE NULL END
-      WHERE c.id=$1 AND c.item->>'source' IN ('ia','imported','weapon')
+      WHERE c.id=$1 AND c.item->>'source' IN ('ia','model','imported','weapon')
         AND (COALESCE(c.owner_id,(SELECT m.owner_id FROM uploaded_models m WHERE m.id=c.id))=$2::uuid
           OR ($3 AND c.owner_id IS NULL AND NOT EXISTS (SELECT 1 FROM uploaded_models m WHERE m.id=c.id)))
       RETURNING c.item`,[id,account?.id ?? null,!publicOrigin,archived]
@@ -390,36 +372,18 @@ app.patch('/api/catalog/:id',async (req,res)=>{
   if (row.item.source==='weapon') registerWeaponCopy({...row.item,archived});
   res.json({...row.item,archived,canArchive:true});
 });
-let generationInProgress = false;
+
 async function requirePublishingAccount(req,res,next) {
   if (publicOrigin && !await accountFor(db,req)) return res.status(401).json({error:'Entre na sua conta para continuar.'});
   next();
 }
-app.post('/api/generate', requirePublishingAccount, async (req,res)=>{
-  const prompt = z.string().trim().min(5).max(480).parse(req.body?.prompt);
-  if(!openAIKey)return res.status(503).json({error:'A geração de itens está indisponível.'});
-  if(generationInProgress)return res.status(429).json({error:'Já existe uma geração em andamento.'});
-  generationInProgress=true;
-  try {
-    const result=await requestOpenAIModel({key:openAIKey,model:generationModel,
-      instructions:generationInstructions,prompt,schema:generationSchema});
-    if(result.error)return res.status(502).json({error:result.error});
-    res.json(normalizeGeneratedModel(result.data));
-  } catch(error) {
-    const message=error.name==='TimeoutError' ? 'A geração demorou para responder. Tente novamente.' :
-      'Não foi possível montar um item válido a partir da descrição. Tente uma descrição mais específica.';
-    res.status(502).json({error:message});
-  } finally {
-    generationInProgress=false;
-  }
-});
 function generatedItemData(data) {
   const {name,parts,collision,animations}=data;
   return {name,parts,animations:animations ?? [],collision:collision ?? 'none',behavior:['bounds','parts'].includes(collision)?'solid':'decor'};
 }
 app.post('/api/catalog', requirePublishingAccount, async (req,res)=>{
   const data=generatedItemData(model.parse(req.body));
-  const item={...data,id:randomUUID(),source:'ia',revision:0};
+  const item={...data,id:randomUUID(),source:'model',revision:0};
   const owner=await accountFor(db,req);
   await db.query('INSERT INTO catalog (id,item,owner_id) VALUES ($1,$2,$3)',[item.id,item,owner?.id ?? null]);
   res.status(201).json({...item,canArchive:true});
@@ -432,7 +396,7 @@ app.put('/api/catalog/:id',async (req,res)=>{
   const owner=await accountFor(db,req);
   const {rows:[result]}=await db.query(
     `WITH editable AS (
-      SELECT id FROM catalog WHERE id=$1 AND item->>'source'='ia' AND archived_at IS NULL
+      SELECT id FROM catalog WHERE id=$1 AND item->>'source' IN ('ia','model') AND archived_at IS NULL
         AND (owner_id=$2::uuid OR ($3 AND owner_id IS NULL))
     ), saved AS (
       UPDATE catalog c SET item=c.item || $4::jsonb || jsonb_build_object('revision',$5::integer+1)

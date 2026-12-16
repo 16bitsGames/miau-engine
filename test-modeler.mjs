@@ -1,0 +1,62 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+import {geometries} from './public/item-mesh.js';
+import {topology,meshGeometry} from './public/editable-mesh.js';
+for(const g of Object.values(geometries)){
+  const data=topology(g);
+  assert(data.vertices.length<=512);
+  assert.equal(data.sourceFaces.length,(g.index?.count??g.attributes.position.count)/3);
+  assert(meshGeometry(data,'#ffffff').attributes.position.count>0);
+}
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try{
+ const p=await browser.newPage({viewport:{width:1500,height:950}});
+ p.setDefaultTimeout(7000);
+ const errors=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ const base='http://localhost:7777/';
+ await p.goto(base);
+ const draft={id:crypto.randomUUID(),title:'Model',objects:[]};
+ await p.evaluate(d=>localStorage.setItem('mundo-lab.project.'+d.id,JSON.stringify(d)),draft);
+ await p.goto(base+'?rascunho='+draft.id);
+ await p.waitForFunction(()=>document.querySelector('#catalog button'));
+ await p.click('#open-modeler');
+ await p.fill('#generated-name','Mesh Test');
+ await p.click('[data-mesh-mode=face]');
+ await p.click('#preview canvas');
+ await p.fill('#mesh-color','#ff0000');
+ await p.click('#mesh-extrude');
+ await p.click('#generated-undo');
+ await p.click('#generated-redo');
+ await p.click('#generated-duplicate');
+ let saved;
+ await p.route('**/api/catalog',route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   saved=route.request().postDataJSON();
+   return route.fulfill({json:{...saved,id:crypto.randomUUID(),source:'model',revision:0,canArchive:true}});
+ });
+ await p.click('#save-item');
+ await p.waitForSelector('#modeler-dialog',{state:'hidden'});
+ const row=p.locator('.catalog-model-row').filter({hasText:'Mesh Test'});
+ await row.evaluate(el=>{for(let parent=el.parentElement;parent;parent=parent.parentElement)if(parent.tagName==='DETAILS')parent.open=true;});
+ await row.locator('.catalog-model-edit:not(.catalog-model-remove)').click();
+ await p.click('[data-mesh-mode=edge]');
+ await p.click('#preview canvas');
+ await p.click('[data-mesh-mode=vertex]');
+ await p.click('#preview canvas');
+ assert(await p.isDisabled('[data-generated-mode=rotate]'));
+ assert.equal(await p.locator('#generated-parts option').count(),2);
+ await p.click('#generated-animation-mode');
+ assert(!await p.isVisible('#mesh-options'));
+ const m=saved.parts[0].mesh;
+ assert.equal(m.vertices.length,12);
+ assert.equal(m.faces.length,10);
+ assert(m.faces.some(f=>f.color==='#ff0000'));
+ assert.deepEqual(saved.parts[1].mesh,m);
+ const validate=()=>p.request.put(base+'api/catalog/'+crypto.randomUUID(),{headers:{Origin:base.slice(0,-1)},data:{...saved,revision:0}});
+ assert.equal((await validate()).status(),404);
+ m.faces[0].indices[0]=999;
+ assert.equal((await validate()).status(),400);
+ assert.deepEqual(errors,[]);
+ console.log('modeler OK');
+}finally{await browser.close();}

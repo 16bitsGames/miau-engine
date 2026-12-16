@@ -20,6 +20,7 @@ export function colliderBounds(object,asset,doorOpen=false) {
     const box = new T.Box3(
       new T.Vector3(-part.w/2,-part.h/2,-part.d/2),new T.Vector3(part.w/2,part.h/2,part.d/2)
     );
+    if(part.mesh)box.setFromPoints(part.mesh.vertices.map(([x,y,z])=>new T.Vector3(x*part.w,y*part.h,z*part.d)));
     const angle = doorOpen ? 90 : 0;
     const local = new T.Matrix4().makeRotationFromEuler(new T.Euler(...radians([part.rx,part.ry+angle,part.rz])));
     local.setPosition(doorOpen ? -.74+part.z : part.x,part.y,doorOpen ? -.74-part.x : part.z);

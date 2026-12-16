@@ -14,7 +14,7 @@ const MB=1024*1024;
 const format='miau-engine-project';
 const archive=z.object({
   format:z.literal(format),version:z.literal(1),scene:z.unknown(),
-  catalog:z.array(z.object({id:z.uuid(),source:z.enum(['ia','character','weapon','imported'])}).passthrough()),
+  catalog:z.array(z.object({id:z.uuid(),source:z.enum(['ia','model','character','weapon','imported'])}).passthrough()),
   models:z.array(z.object({id:z.uuid(),data:z.string()})),
   sounds:z.array(z.object({id:z.uuid(),name:z.string().trim().min(1).max(80),data:z.string()}))
 });
@@ -53,7 +53,7 @@ function prepare(file,schemas){
       continue;
     }
     requireValid(missing.delete(id));
-    if(source==='ia'){
+    if(source==='ia'||source==='model'){
       assets.set(id,{...generatedItemData(model.parse(item)),id:randomUUID(),source,revision:0});
       continue;
     }

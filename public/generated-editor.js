@@ -1,3 +1,4 @@
+import {meshTools} from './mesh-tools.js';
 import { mountAnimationTimeline, putTimelineKey, renderTimelineKeys } from './animation-timeline.js';
 import * as T from 'three';
 import {applyPose,rootPose,samplePose} from './model-animation.js';
@@ -19,13 +20,13 @@ function readPose(mesh){
   const [rx,ry,rz]=[mesh.rotation.x,mesh.rotation.y,mesh.rotation.z].map(v=>round(T.MathUtils.clamp(T.MathUtils.radToDeg(v),-360,360)));
   return {x,y,z,w,h,d,rx,ry,rz};
 }
-const shapeNames={box:'Caixa',sphere:'Esfera',cylinder:'Cilindro',cone:'Cone',gem:'Cristal',
+const shapeNames={triangle:'Triângulo',box:'Caixa',sphere:'Esfera',cylinder:'Cilindro',cone:'Cone',gem:'Cristal',
   capsule:'Cápsula',taper:'Tronco de cone',wing_right:'Asa direita',wing_left:'Asa esquerda'};
 
 export function setupGeneratedEditor({setup,makeItem,disposeItem}){
   const panel=$('generated-editor'),preview=$('preview'),list=$('generated-parts'),name=$('generated-name');
   const inputs=new Map();
-  let model,modelView,stage,orbit,transform,outline,selected=-1,dragBefore,dragPose,pointerStart;
+  let tools,model,modelView,stage,orbit,transform,outline,selected=-1,dragBefore,dragPose,pointerStart;
   let undo=[],redo=[];
   let animating=false,clipIndex=-1,time=0,playStart;
   const timeline=mountAnimationTimeline($('generated-timeline-mount'),'generated'),clips=$('generated-clips'),scrubber=$('generated-scrubber');
@@ -78,6 +79,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
     orbit.maxDistance=110;
     transform=new TransformControls(stage.camera,canvas);
     transform.setSize(.72);
+    tools=meshTools(stage.scene,transform,edit,()=>select(selected));
     stage.scene.add(transform.getHelper());
     outline=new T.BoxHelper(new T.Object3D(),'#a7ffe9');
     stage.scene.add(outline);
@@ -88,6 +90,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
       orbit.enabled=!value;
       if(value){
         dragBefore=snapshot();
+        tools.begin();
         if(animating)dragPose=readPose(transform.object);
       }
       else if(dragBefore){
@@ -104,6 +107,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
     transform.addEventListener('objectChange',()=>{
       const mesh=transform.object;
       if(!model || !mesh)return;
+      if(tools.drag()){updateCollisionPreview();return;}
       mesh.position.clampScalar(-12,12);
       mesh.scale.clampScalar(.03,12);
       if(!animating && selected>=0)Object.assign(model.parts[selected],readPose(mesh));
@@ -123,7 +127,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
       mouse.set((event.clientX-rect.left)/rect.width*2-1,1-(event.clientY-rect.top)/rect.height*2);
       ray.setFromCamera(mouse,stage.camera);
       const hit=ray.intersectObjects(modelView.children,false)[0];
-      if(hit)select(modelView.children.indexOf(hit.object));
+      if(hit){select(modelView.children.indexOf(hit.object));tools.pick(hit);}
     });
     canvas.addEventListener('pointercancel',()=>{pointerStart=null;});
   }
@@ -157,6 +161,11 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
   function select(index){
     selected=index;
     const mesh=animating ? selectedMesh() : modelView?.children[index];
+    if(!animating && mesh && tools.bind(model.parts[index],mesh)){
+      outline.visible=false;
+      list.value=String(index);
+      updateFields();refreshButtons();return;
+    }
     if(mesh && (!animating || (activeClip() && playStart===undefined)))transform.attach(mesh);
     else transform.detach();
     outline.visible=Boolean(transform.object);
@@ -236,6 +245,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
     playStart=undefined;
     model=undefined;
     if(!stage)return;
+    tools.clear();
     transform.detach();
     outline.visible=false;
     if(modelView)disposeItem(modelView);
@@ -256,6 +266,8 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
 
   function setMode(value){
     animating=value;
+    tools.clear();
+    $('mesh-modes').hidden=value;
     playStart=undefined;
     timeline.hidden=!value;
     $('generated-geometry').hidden=value;
@@ -400,13 +412,18 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
   $('generated-collision').onchange=event=>edit(()=>{model.collision=event.target.value;},false);
   name.onchange=()=>edit(()=>{model.name=name.value.trim() || model.name;},false);
   list.onchange=()=>select(Number(list.value));
-  $('generated-shape').onchange=event=>edit(()=>{model.parts[selected].shape=event.target.value;});
-  $('generated-color').onchange=event=>edit(()=>{model.parts[selected].color=event.target.value;},false);
-  $('generated-add').onclick=()=>edit(()=>{
-    const near=model.parts[selected];
-    model.parts.push({shape:$('generated-add-shape').value,color:'#aea1ed',x:near?.x??0,y:.5,z:near?.z??0,w:1,h:1,d:1,rx:0,ry:0,rz:0});
-    selected=model.parts.length-1;
-  });
+  $('generated-shape').onchange=event=>edit(()=>{tools.clear();delete model.parts[selected].mesh;model.parts[selected].shape=event.target.value;});
+  $('generated-color').onchange=event=>edit(()=>{model.parts[selected].color=event.target.value;
+    for(const face of model.parts[selected].mesh?.faces??[])delete face.color;},false);
+  $('generated-add').onclick=()=>{
+    edit(()=>{
+      const near=model.parts[selected];
+      model.parts.push({shape:$('generated-add-shape').value,color:'#aea1ed',x:near?(near.x<11?near.x+1:near.x-1):0,y:.5,z:near?.z??0,w:1,h:1,d:1,rx:0,ry:0,rz:0});
+      selected=model.parts.length-1;
+      tools.clear();
+    });
+    frame();
+  };
   $('generated-delete').onclick=()=>edit(()=>{
     for(const clip of model.animations){
       clip.tracks=clip.tracks.filter(track=>track.part!==selected);
@@ -416,7 +433,7 @@ export function setupGeneratedEditor({setup,makeItem,disposeItem}){
     selected=Math.min(selected,model.parts.length-1);
   });
   $('generated-duplicate').onclick=()=>edit(()=>{
-    const part={...model.parts[selected]};
+    const part=structuredClone(model.parts[selected]);
     part.x=part.x>11.75?part.x-.25:part.x+.25;
     selected=model.parts.push(part)-1;
   });

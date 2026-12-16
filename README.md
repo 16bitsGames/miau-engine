@@ -30,13 +30,10 @@ Abra um jogo publicado, clique em **Sala multiplayer** e compartilhe o convite. 
 
 Por padrão, o servidor escuta apenas no computador local. Para jogar pela rede local, configure `HOST=0.0.0.0`, acesse o jogo pelo endereço IP do servidor e use esse endereço no convite. Visitantes também podem jogar. O estado de uma sala existe enquanto houver participantes.
 
-## Gerar itens com a OpenAI
+## Modelador 3D
 
-Preencha `OPENAI_API_KEY` no `.env` e reinicie o servidor. A chave é lida pelo backend. O modelo padrão é `gpt-6-luna`. A geração usa JSON compacto, até 28 peças e um limite de 1.800 tokens de resposta. O modelo usa reasoning desativado. O servidor registra as contagens de tokens informadas pela OpenAI.
+Em **Modelar item 3D**, monte formas, edite vértices, arestas e faces, aplique cores e salve o modelo no catálogo.
 
-Em **Criar item com IA**, descreva um objeto e gere a prévia. A OpenAI descreve as formas, proporções e cores em JSON. O Three.js monta a miniatura 3D. Ao confirmar **Salvar no catálogo**, o modelo fica no PostgreSQL e aparece para quem usa a mesma instância. Cada jogo pode escolher um comportamento diferente para o item.
-
-A geração usa [Structured Outputs da OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs).
 ## Moderação de jogos
 
 Uma conta comum pode denunciar um jogo publicado na própria página do jogo.
@@ -71,8 +68,7 @@ o estado em memória, então mantenha uma única instância da aplicação.
 
 Apenas o proxy expõe portas no host. A aplicação exige uma origem HTTPS
 exata e PostgreSQL externo nesse modo. Cadastro, login e publicação
-acontecem no mesmo domínio. É possível jogar sem conta. Publicar, gerar
-itens com IA e inserir itens no catálogo exigem sessão.
+acontecem no mesmo domínio. É possível jogar sem conta. Publicar e inserir itens no catálogo exigem sessão.
 
 Para fazer backup em um shell Linux no servidor, use:
 

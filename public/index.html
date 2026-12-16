@@ -281,7 +281,7 @@ if(document.documentElement.dataset.gameLoading){
 <details id="character-library" class="catalog-category" hidden><summary>Catálogo de personagens</summary><div id="character-catalog"></div></details>
 <button id="open-kits" type="button">Conjuntos reutilizáveis</button>
 <button id="open-models" type="button">Importar modelo 3D</button>
-<button id="open-ai" class="ai">✦ Criar item com IA</button>
+<button id="open-modeler" class="primary">◇ Modelar item 3D</button>
 </div>
 <section id="catalog-2d" aria-labelledby="catalog-2d-heading">
   <h1 id="catalog-2d-heading">Catálogo 2D</h1>
@@ -875,14 +875,9 @@ if(document.documentElement.dataset.gameLoading){
 </div>
 <footer class="accessory-footer"><p id="accessory-status" role="status"></p><div class="accessory-buttons"><button type="button" id="accessory-unequip">Retirar deste slot</button><button type="button" id="accessory-save">Salvar modelo</button><button type="button" class="primary" id="accessory-equip">Salvar e equipar</button></div></footer>
 </dialog>
-<dialog id="ai-dialog">
-  <div class="dialog-head"><h2 id="ai-title">Criar item com IA</h2><button type="button" id="close-ai" aria-label="Fechar">×</button></div>
-  <form id="ai-form">
-    <label for="prompt">Descreva o item</label>
-    <textarea id="prompt" required minlength="5" maxlength="480" placeholder="Um portal de pedra com cristais azuis na base"></textarea>
-    <button class="ai" id="generate">✦ Gerar prévia</button>
-  </form>
-  <p id="ai-status" role="status"></p>
+<dialog id="modeler-dialog">
+  <div class="dialog-head"><h2 id="modeler-title">Modelador 3D</h2><button type="button" id="close-modeler" aria-label="Fechar">×</button></div>
+  <p id="modeler-status" role="status"></p>
   <section id="generated-editor" aria-label="Editar modelo 3D" hidden>
     <div class="generated-tools" role="group" aria-label="Modo do editor de modelo">
       <button type="button" id="generated-model-mode" aria-pressed="true">Modelar</button>
@@ -897,7 +892,22 @@ if(document.documentElement.dataset.gameLoading){
           <button type="button" data-generated-mode="scale" aria-pressed="false">Escalar</button>
           <button type="button" id="generated-frame">Enquadrar</button>
         </div>
+        <div class="generated-tools" id="mesh-modes">
+          <button data-mesh-mode="object" aria-pressed="true">Objeto</button>
+          <button data-mesh-mode="vertex">Vértice</button>
+          <button data-mesh-mode="edge">Aresta</button>
+          <button data-mesh-mode="face">Face</button>
+          <label><input id="mesh-snap" type="checkbox"> Encaixe</label>
+        </div>
         <div id="preview" aria-label="Prévia 3D do modelo"></div>
+        <div id="mesh-options" hidden>
+          <span id="mesh-info" role="status"></span>
+          <div id="mesh-face-tools" class="generated-tools" hidden>
+            <label>Cor da face<input type="color" id="mesh-color"></label>
+            <label>Distância<input type="number" id="mesh-depth" min="-12" max="12" step="0.05" value="0.25"></label>
+            <button id="mesh-extrude">Extrudar</button>
+          </div>
+        </div>
       </div>
       <div class="generated-inspector">
         <label>Peças do modelo<select id="generated-parts" size="5"></select></label>

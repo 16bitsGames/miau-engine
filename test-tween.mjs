@@ -42,7 +42,7 @@ try{
   await p.goto(base+'?rascunho='+id);
   await p.getByText('TesteTween',{exact:true}).first().click();
   await p.check('#tween-enabled');
-  const auto=p.getByLabel('Executar ao iniciar',{exact:true});
+  const auto=p.getByRole('checkbox',{name:'Executar ao iniciar',exact:true});
   assert.equal(await auto.isChecked(),false);
   await auto.check();
   assert.equal(await auto.isChecked(),true);

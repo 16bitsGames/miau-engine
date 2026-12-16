@@ -378,6 +378,7 @@ if(document.documentElement.dataset.gameLoading){
           <label>Altura <input data-field="h" type="number" step="any" min="1" max="1080" required></label>
           <label>Preenchimento <input data-field="fill" type="color"></label>
           <label>Contorno <input data-field="stroke" type="color"></label>
+          <label style="grid-column:1/-1">Alpha (0–1)<input data-field="alpha" type="number" min="0" max="1" step="0.01" required></label>
           <label>Pivô X (px) <input data-field="pivotX" type="number" min="-4096" max="4096" step="any"></label>
           <label>Pivô Y (px) <input data-field="pivotY" type="number" min="-4096" max="4096" step="any"></label>
           <label>Espessura <input data-field="strokeWidth" type="number" min="0" max="32" required></label>
@@ -385,6 +386,26 @@ if(document.documentElement.dataset.gameLoading){
         </div>
         <label>Âncora <select data-field="anchor"><option value="top-left">Superior esquerda</option><option value="top-right">Superior direita</option><option value="bottom-left">Inferior esquerda</option><option value="bottom-right">Inferior direita</option><option value="center">Centro</option></select></label>
         <label>Ação ao clicar <select data-field="action"><option value="none">Nenhuma</option><option value="restart">Reiniciar jogo</option></select></label>
+  <label class="vector-checkbox"><input id="vector-tween-enabled" type="checkbox"> Tween</label>
+  <div id="vector-tween-settings" hidden>
+    <label>Tipo de Tween<select id="vector-tween-type">
+      <option value="position">Posição</option><option value="scale">Escala</option>
+      <option value="rotation">Rotação (°)</option><option value="fade">Fade · opacidade e cor</option>
+    </select></label>
+    <div id="vector-tween-axes">
+      <label>X<input id="vector-tween-x" type="number" step="any"></label>
+      <label>Y<input id="vector-tween-y" type="number" step="any"></label>
+      <label>Z<input id="vector-tween-z" type="number" step="any"></label>
+    </div>
+    <div id="vector-tween-fade">
+      <label>Opacidade final (0 a 1)<input id="vector-tween-alpha" type="number" min="0" max="1" step="any"></label>
+      <label class="vector-checkbox"><input type="checkbox" id="vector-tween-tint"> Alterar cor</label>
+      <input type="color" id="vector-tween-color" aria-label="Cor final">
+    </div>
+    <label>Atraso inicial (s)<input type="number" id="vector-tween-delay" min="0" step="any"></label>
+    <label>Duração (s)<input type="number" id="vector-tween-duration" min="0" step="any"></label>
+    <label class="vector-checkbox"><input type="checkbox" id="vector-tween-autoplay"> Executar ao iniciar</label>
+  </div>
         <label class="vector-checkbox"><input data-field="closed" type="checkbox"> Fechar caminho e preencher</label>
         <label class="vector-checkbox"><input data-field="collision" type="checkbox"> Colisão sólida</label>
         <label class="vector-checkbox"><input data-field="spawn" type="checkbox"> Ponto inicial do jogador</label>
@@ -604,11 +625,12 @@ if(document.documentElement.dataset.gameLoading){
 <dialog id="main-menu" aria-labelledby="main-menu-heading">
   <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
   <nav aria-label="Opções do menu">
-    <select data-language translate="no" aria-label="Language / Idioma"></select>
     <a class="dialog-link" href="/?novo=1">Novo Projeto</a>
+    <a class="dialog-link" href="/?novo=2d">Novo Projeto 2D</a>
+    <hr>
     <button type="button" data-import-project>Importar projeto</button>
     <button type="button" id="export-project" hidden>Exportar projeto</button>
-    <a class="dialog-link" href="/?novo=2d">Novo Projeto 2D</a>
+    <hr>
     <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
     <a class="dialog-link" href="/">Fechar</a>
   </nav>

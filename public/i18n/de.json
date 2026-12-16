@@ -2066,5 +2066,8 @@
  "Importando projeto…": "Projekt wird importiert…",
  "Projeto importado como novo rascunho.": "Projekt als neuer Entwurf importiert.",
  "Espaço insuficiente para os recursos do projeto.": "Nicht genug Speicherplatz für die Projektressourcen.",
- "Entre na sua conta para importar um projeto.": "Melde dich zum Importieren an."
+ "Entre na sua conta para importar um projeto.": "Melde dich zum Importieren an.",
+ "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "Wähle im 2D-Editor eine Zeichnung oder ein UI-Element aus und aktiviere Tween in den Eigenschaften. X und Y bestimmen die Zielposition oder Skalierung (1 behält die Größe bei). Z gibt die Drehung in Grad an. Um Text per Klick zu animieren, wähle in den Ereignissen Beim Klicken und Tween abspielen.",
+ "Ao clicar": "Beim Klicken",
+ "Alpha (0–1)": "Alpha (0–1)"
 }

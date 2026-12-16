@@ -1,6 +1,7 @@
+import {vectorTweenDefaults} from './tween.js';
 import { setupVectorTimeline } from './vector-timeline.js';
 import { vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
-import { canCollideAsVector, createVectorVisual, simplifyStroke, svgNode, vectorElement, vectorCollisionRect, vectorHeight, vectorWidth, vectorWorldOriginX, vectorWorldOriginY } from './vector-graphics.js';
+import { vectorAlpha, canCollideAsVector, createVectorVisual, simplifyStroke, svgNode, vectorElement, vectorCollisionRect, vectorHeight, vectorWidth, vectorWorldOriginX, vectorWorldOriginY } from './vector-graphics.js';
 
 export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEvents,onSelectionChange}) {
   const $=id=>document.getElementById(id);
@@ -92,10 +93,23 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     $('vector-selected-name').textContent=item ? item.name : 'Propriedades do desenho';
     inspector.hidden=panel.hidden || !item;
     onSelectionChange();
-    $('vector-object-events').hidden=item?.layer!=='world';
+    $('vector-object-events').hidden=!item;
     $('vector-object-events').textContent=item?.eventRules?.length ? 'Eventos ('+item.eventRules.length+')' : 'Eventos';
     properties.hidden=!item;
     if (!item) return;
+    const tween=item.tween;
+    $('vector-tween-enabled').checked=Boolean(tween);
+    $('vector-tween-settings').hidden=!tween;
+    if(tween){
+      for(const key of ['type','delay','duration','x','y','z','alpha'])$('vector-tween-'+key).value=tween[key];
+      $('vector-tween-axes').hidden=tween.type==='fade';
+      for(const key of ['x','y','z'])$('vector-tween-'+key).closest('label').hidden=(key==='z')!==(tween.type==='rotation');
+      $('vector-tween-fade').hidden=tween.type!=='fade';
+      $('vector-tween-tint').checked=Boolean(tween.color);
+      $('vector-tween-color').hidden=!tween.color;
+      $('vector-tween-color').value=tween.color??item.fill;
+      $('vector-tween-autoplay').checked=tween.autoPlay;
+    }
     for (const input of fields) {
       const field=input.dataset.field;
       input.closest('label').hidden = (['text','fontSize'].includes(field) && !['text','button'].includes(item.type))
@@ -106,6 +120,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
         || (field==='startsDisabled' && !item.channel) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
         || (field==='action' && (item.type!=='button' || item.layer!=='hud')) || (['w','h'].includes(field) && item.type==='path');
       if (input.type==='checkbox') input.checked=Boolean(item[field]);
+      else if(field==='alpha') input.value=vectorAlpha(item);
       else input.value=item[field] ?? (field==='touchDamage' ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
     }
   }
@@ -180,7 +195,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   };
   $('vector-object-events').onclick=()=>{
     const item=selection();
-    if (item?.layer!=='world') return;
+    if (!item) return;
     apply(structuredClone(layout));
     source=read();
     onEvents(item.id);
@@ -219,8 +234,27 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   properties.onchange=event=>{
     const input=event.target;
     const item=selection();
+    if(item&&input.id.startsWith('vector-tween-')){
+      const key=input.id.slice('vector-tween-'.length);
+      if(!input.checkValidity()||(input.type==='number'&&!Number.isFinite(input.valueAsNumber))){render();return}
+      change(()=>{
+        if(key==='enabled'){
+          if(input.checked)item.tween=vectorTweenDefaults(item);
+          else delete item.tween;
+        }else if(key==='type'){
+          const {delay,duration,autoPlay}=item.tween;
+          item.tween={...vectorTweenDefaults(item,input.value),delay,duration,autoPlay};
+        }else if(key==='tint'){
+          if(input.checked)item.tween.color=item.fill;
+          else delete item.tween.color;
+        }else if(key==='autoplay')item.tween.autoPlay=input.checked;
+        else item.tween[key]=input.type==='number'?input.valueAsNumber:input.value;
+      });
+      return;
+    }
     if (!item || !input.dataset.field || !input.checkValidity()) return;
     change(()=>{
+      if(input.dataset.field==='alpha'){delete item.fillAlpha;delete item.strokeAlpha;}
       item[input.dataset.field]=input.type==='number' ? Number(input.value) : input.type==='checkbox' ? input.checked : input.dataset.field==='channel' ? input.value.trim() : input.value;
     });
   };

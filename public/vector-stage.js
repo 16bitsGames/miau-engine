@@ -1,7 +1,7 @@
 import { createVectorPlayback, vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
-import { createVectorVisual, svgNode, vectorHeight, vectorWidth } from './vector-graphics.js';
+import { vectorAlpha, createVectorVisual, svgNode, vectorHeight, vectorWidth } from './vector-graphics.js';
 
-export function setupVectorStage(svg,onAction) {
+export function setupVectorStage(svg,onAction,poses=new Map()) {
   let nodes = [], data;
   const playback=createVectorPlayback();
   const world = svgNode('g'), avatar = svgNode('g'), hud = svgNode('g');
@@ -18,7 +18,7 @@ export function setupVectorStage(svg,onAction) {
         data=layout;
         for (const layer of Object.values(layers)) layer.replaceChildren();
         nodes=layout.elements.map(item=>{
-          const visual=createVectorVisual(item,item.layer==='hud' ? onAction : undefined);
+          const visual=createVectorVisual(item,item.layer!=='world' ? onAction : undefined);
           layers[item.layer].append(visual.root);
           return {...visual,item};
         });
@@ -45,7 +45,15 @@ export function setupVectorStage(svg,onAction) {
         const [vertical,horizontal] = item.anchor.split('-');
         const x=item.x*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : horizontal==='right' ? dx : item.anchor==='center' ? dx/2 : 0);
         const y=item.y*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : vertical==='bottom' ? dy : item.anchor==='center' ? dy/2 : 0);
+        const pose=poses.get(item.id);
+        if(item.tween?.type==='fade'){
+          root.setAttribute('opacity',pose?.opacity??vectorAlpha(item));
+          const paint=item.type==='bar'?root.lastElementChild:root.firstElementChild;
+          if(item.type==='path'&&!item.closed)paint.setAttribute('stroke',pose?.fill??item.stroke);
+          else paint.setAttribute('fill',pose?.fill??item.fill);
+        }
         root.setAttribute('transform',`translate(${x} ${y})`+(item.layer==='hud' ? ` scale(${scale})` : '')
+          +vectorTransform(pose,...vectorItemPivot(item))
           +vectorTransform(animation.get(item.layer)?.get(item.id),...vectorItemPivot(item)));
         update(values);
       }

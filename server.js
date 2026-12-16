@@ -1,6 +1,6 @@
 import {attachProjectFiles,importedWeapon} from './project-files.js';
 import {uniqueEvents,eventEntries} from './public/event-flow.js';
-import { createVectorSceneSchema } from './vector-schema.js';
+import { createVectorSceneSchema,tweenSchema } from './vector-schema.js';
 import { pipeline } from 'node:stream/promises';
 import { desktopFormats, exportDesktop } from './desktop-export.js';
 import {attachBit} from "./bit-assistant.js";
@@ -204,11 +204,7 @@ const placement = z.object({
   activation:z.object({channel:z.string().trim().min(1).max(40),startsDisabled:z.boolean().optional()}).optional(),
   features:z.object({pursue:pursueComponent.optional()}).optional(),
   components:z.object({
-    tween:z.object({
-      type:z.enum(['fade','position','rotation','scale']),autoPlay:z.boolean(),
-      delay:z.number().nonnegative(),duration:z.number().nonnegative(),
-      x:z.number(),y:z.number(),z:z.number(),alpha:z.number().min(0).max(1),color:partColor.optional()
-    }).optional(),
+    tween:tweenSchema.optional(),
     pursue:pursueComponent.optional(),
     checkpoint:z.object({}).optional(),
     seats:z.array(z.object({role:z.enum(['driver','passenger']),x:z.number().min(-8).max(8),

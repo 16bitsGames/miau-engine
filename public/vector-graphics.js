@@ -40,9 +40,15 @@ function textValue(text,values) {
     Object.hasOwn(values,key) ? String(values[key]) : key.startsWith('var:') ? String(values.variables?.get(key.slice(4)) ?? 0) : match);
 }
 
+// Older projects stored separate values for fill and outline.
+export function vectorAlpha(item) {
+  return item.alpha ?? (item.type==='path'&&!item.closed ? item.strokeAlpha : item.fillAlpha) ?? item.fillAlpha ?? item.strokeAlpha ?? 1;
+}
+
 export function createVectorVisual(item,onAction) {
   const root = svgNode('g',{'data-vector-id':item.id});
   const {type,w,h,fill,stroke,strokeWidth} = item;
+  root.setAttribute('opacity',vectorAlpha(item));
   const paint = {fill,stroke,'stroke-width':strokeWidth};
   let text, meter;
   if (type==='ellipse') {
@@ -58,26 +64,28 @@ export function createVectorVisual(item,onAction) {
     if (type==='text' || type==='button') {
       text = svgNode('text',{
         x:type==='button' ? w/2 : 0,y:type==='button' ? h/2 : item.fontSize,
-        fill:type==='button' ? '#171428' : fill,'font-size':item.fontSize,
+        ...(type==='button'?{fill:'#171428'}:paint),'font-size':item.fontSize,
         'font-family':'system-ui,sans-serif','font-weight':650,
         ...(type==='button' ? {'text-anchor':'middle','dominant-baseline':'central'} : {})
       });
       root.append(text);
-      if (type==='button' && onAction && item.action!=='none') {
-        root.classList.add('vector-game-button');
-        root.setAttribute('role','button');
-        root.setAttribute('tabindex','0');
-        root.setAttribute('aria-label',item.text);
-        root.addEventListener('click',()=>onAction(item.action));
-        root.addEventListener('keydown',event=>{
-          if (event.key==='Enter' || event.key===' ') {
-            event.stopPropagation();
-            event.preventDefault();
-            onAction(item.action);
-          }
-        });
-      }
     }
+  }
+  const restart=type==='button' && item.action==='restart';
+  const interactive=item.eventRules?.some(rule=>rule.event==='uiClick');
+  if(onAction&&(interactive||restart)){
+    root.classList.add('vector-game-button');
+    root.setAttribute('role','button');
+    root.setAttribute('tabindex','0');
+    root.setAttribute('aria-label',item.text||item.name);
+    const click=()=>{
+      if(restart)onAction('restart');
+      if(interactive)onAction('uiClick',item.id);
+    };
+    root.addEventListener('click',click);
+    root.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();click()}
+    });
   }
   function update(values) {
     if (meter) meter.setAttribute('width',String(w*Math.max(0,Math.min(1,values.vidaPercentual ?? 1))));

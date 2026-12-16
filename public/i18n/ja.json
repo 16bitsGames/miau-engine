@@ -2066,5 +2066,8 @@
  "Importando projeto…": "インポート中…",
  "Projeto importado como novo rascunho.": "新しい下書きとしてインポートしました。",
  "Espaço insuficiente para os recursos do projeto.": "素材の保存容量が不足しています。",
- "Entre na sua conta para importar um projeto.": "ログインしてプロジェクトをインポートしてください。"
+ "Entre na sua conta para importar um projeto.": "ログインしてプロジェクトをインポートしてください。",
+ "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "2D エディターで描画オブジェクトまたは UI 要素を選択し、プロパティで Tween を有効にします。X と Y で移動先または倍率（1 で元のサイズを維持）を、Z で回転角度（度）を指定します。テキストをクリックして動かすには、イベントで「クリック時」と「Tween を再生」を選択します。",
+ "Ao clicar": "クリック時",
+ "Alpha (0–1)": "アルファ (0–1)"
 }

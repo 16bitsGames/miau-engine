@@ -2066,5 +2066,8 @@
  "Importando projeto…": "Importando proyecto…",
  "Projeto importado como novo rascunho.": "Proyecto importado como nuevo borrador.",
  "Espaço insuficiente para os recursos do projeto.": "Espacio insuficiente para los recursos del proyecto.",
- "Entre na sua conta para importar um projeto.": "Inicia sesión para importar un proyecto."
+ "Entre na sua conta para importar um projeto.": "Inicia sesión para importar un proyecto.",
+ "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "En el editor 2D, selecciona un dibujo o elemento de la interfaz y activa Tween en Propiedades. Usa X e Y para la posición de destino o la escala (1 conserva el tamaño). La rotación usa Z en grados. Para animar un texto al hacer clic, elige Al hacer clic y Reproducir Tween en Eventos.",
+ "Ao clicar": "Al hacer clic",
+ "Alpha (0–1)": "Alfa (0–1)"
 }

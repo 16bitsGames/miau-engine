@@ -30,6 +30,7 @@ const objectTiming = [
   ['Percurso', [['pathArrival','Ao chegar a um ponto do percurso']]],
   ['Inventário', [['inventoryCollect','Quando este item for coletado'],['inventoryDeliver','Ao receber uma entrega']]]
 ];
+const uiTiming=[['Interface',[['uiStart','Start · Ao iniciar a cena'],['uiClick','Ao clicar']]]];
 const vectorTiming = [
   ['Contato e proximidade', [['enter','Ao tocar o objeto'],['exit','Ao parar de tocar'],
     ['while','Enquanto toca o objeto'],['near','Quando o jogador estiver perto']]],
@@ -38,7 +39,7 @@ const vectorTiming = [
 const timing = [['Zona', [['enter','Ao entrar'],['exit','Ao sair'],['while','Enquanto estiver na zona']]]];
 const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
-for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,timing])
+for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,uiTiming,timing])
   groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
 
 const actionGroups = [
@@ -212,7 +213,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const characters = sources().filter(isCharacter);
     const pursuers=sources().filter(object=>object.components?.pursue || object.behavior==='monster-spawn');
     const animatedModels = sources().filter(object=>modelClips(object).length);
-    const propertyTargets = sources().filter(object=>object.behavior!=='player' && propertySource(object));
+    const propertyTargets = sources().filter(object=>!object.interfaceLayer && object.behavior!=='player' && propertySource(object));
     const propertyOptions = object=>availableObjectProperties(propertySource(object),Boolean(object.vectorId));
     const propertyAction = (object,property)=>({
       action:'changeProperty',target:object.id,property,
@@ -249,7 +250,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       if(effect){
         if(effect.component==='flashlight')return {action:value};
         const targets=targetsByEffect[effect.component];
-        return {action:value,target:(targets.includes(zone) ? zone.id : targets[0]?.id) ?? current.target};
+        return {action:value,target:(targets.some(o=>o.id===zone?.id) ? zone.id : targets[0]?.id) ?? current.target};
       }
       if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
       if (value==='changeProperty') {
@@ -331,7 +332,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         .map(({rule:target,owner})=>[target.eventId,eventName(target)+' · ID '+target.eventId+' · '+(owner?sourceName(owner):'Cena inteira')]);
       const conditions = document.createElement('div');
       conditions.className = 'event-conditions';
-      const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : zone.vectorId ? vectorTiming : objectTiming) : sceneTiming;
+      const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : zone.interfaceLayer ? uiTiming : zone.vectorId ? vectorTiming : objectTiming) : sceneTiming;
       conditions.append(
         renderEventPicker('Quando','gatilho',rule.event,value=>{
           patchRule(index,current=>({...current,event:value,...(value==='keyPressed' ? {inputKey:current.inputKey ?? 'q'} : {}),
@@ -587,8 +588,8 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const zone = currentZone();
     const rules = rulesFor(zone);
     if (rules.length>=24) return;
-    saveRules(zone,[...rules,{event:zone?.behavior==='player' ? 'jump' : zone ? 'enter' : 'start',chance:100,interval:12,
-      actions:[{action:'enable',channel:rules[0]?.actions.find(action=>action.channel)?.channel ?? 'principal',execution:'all'}]}]);
+    saveRules(zone,[...rules,{event:zone?.behavior==='player' ? 'jump' : zone?.interfaceLayer ? 'uiStart' : zone ? 'enter' : 'start',chance:100,interval:12,
+      actions:zone?.components?.tween?[{action:'playTween',target:zone.id}]:[{action:'enable',channel:rules[0]?.actions.find(action=>action.channel)?.channel ?? 'principal',execution:'all'}]}]);
     render();
   };
   selector.onchange = render;
@@ -610,4 +611,4 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
   }
   return Object.assign(open,{prepare});
 }
-export {eventKeys,playerTiming,sceneTiming,objectTiming,vectorTiming,timing,actionGroups};
+export {uiTiming,eventKeys,playerTiming,sceneTiming,objectTiming,vectorTiming,timing,actionGroups};

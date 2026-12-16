@@ -1,3 +1,4 @@
+import {vectorAlpha} from './vector-graphics.js';
 import {Color} from 'three';
 
 export const axes={
@@ -11,13 +12,42 @@ export function tweenDefaults(obj,type='position'){
     x:keys?obj[keys[0]]:0,y:keys?obj[keys[1]]:0,z:keys?obj[keys[2]]:0};
 }
 
-export function createTweens(meshes,originals,syncMesh){
+export function vectorTweenDefaults(item,type='position'){
+  return {type,delay:0,duration:1,autoPlay:false,alpha:0,
+    x:type==='position'?item.x:type==='scale'?1:0,
+    y:type==='position'?item.y:type==='scale'?1:0,z:0};
+}
+
+function drawingTrack(item,poses){
+  const alpha=vectorAlpha(item);
+  const c=item.tween,pose={x:0,y:0,w:1,h:1,rz:0,opacity:alpha};
+  const from=new Color(item.type==='path'&&!item.closed?item.stroke:item.fill),to=c.color?new Color(c.color):null;
+  poses.set(item.id,pose);
+  return {config:c,apply(t){
+    switch(c.type){
+      case 'position':pose.x=(c.x-item.x)*t;pose.y=(c.y-item.y)*t;break;
+      case 'scale':pose.w=1+(c.x-1)*t;pose.h=1+(c.y-1)*t;break;
+      case 'rotation':pose.rz=c.z*t;break;
+      case 'fade':
+        pose.opacity=alpha+(c.alpha-alpha)*t;
+        if(to)pose.fill='#'+from.clone().lerp(to,t).getHexString();
+        break;
+    }
+  }};
+}
+
+export function createTweens(meshes,originals,syncMesh,findDrawing=()=>undefined){
+  const poses=new Map();
   const tracks=new Map();
   function play(id){
-    const mesh=meshes.get(id),obj=mesh?.userData.object,c=obj?.components?.tween;
+    const mesh=meshes.get(id),obj=mesh?.userData.object;
+    const drawing=!mesh&&findDrawing(id);
+    const c=drawing?drawing.tween:obj?.components?.tween;
     if(!c)return false;
     let track=tracks.get(id);
-    if(!track){
+    if(!track&&drawing){
+      track=drawingTrack(drawing,poses);tracks.set(id,track);
+    }else if(!track){
       const keys=axes[c.type],materials=new Map(),restore=[];
       if(c.type==='fade'){
         mesh.traverse(node=>{
@@ -69,10 +99,10 @@ export function createTweens(meshes,originals,syncMesh){
   }
   function clear(){
     for(const track of tracks.values()){
-      for(const restore of track.restore)restore();
-      for(const mat of track.materials.keys())mat.dispose();
+      for(const restore of track.restore??[])restore();
+      for(const mat of track.materials?.keys()??[])mat.dispose();
     }
-    tracks.clear();
+    tracks.clear();poses.clear();
   }
-  return {play,stop,clear,update};
+  return {play,stop,clear,update,poses};
 }

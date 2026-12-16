@@ -1,11 +1,11 @@
 import {t as translate} from './i18n.js';
-import {eventKeys,actionGroups,playerTiming,sceneTiming,objectTiming,vectorTiming,timing} from './event-sheet.js';
+import {uiTiming,eventKeys,actionGroups,playerTiming,sceneTiming,objectTiming,vectorTiming,timing} from './event-sheet.js';
 import {eventName,nameKey} from './event-flow.js';
 
 const $=id=>document.getElementById(id);
 const labels=groups=>new Map(groups.flatMap(([,items])=>items));
 const actions=labels(actionGroups);
-const triggers=owner=>!owner?sceneTiming:owner.behavior==='player'?playerTiming:owner.vectorId?vectorTiming:owner.behavior==='trigger'?timing:objectTiming;
+const triggers=owner=>!owner?sceneTiming:owner.behavior==='player'?playerTiming:owner.interfaceLayer?uiTiming:owner.vectorId?vectorTiming:owner.behavior==='trigger'?timing:objectTiming;
 const element=(tag,cls,text)=>{
   const el=document.createElement(tag);
   if(cls)el.className=cls;

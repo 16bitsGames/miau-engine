@@ -122,8 +122,11 @@ header{position:relative;padding-right:62px}
 #open-main-menu{position:absolute;right:12px;top:12px;width:38px;height:38px;display:grid;place-items:center;padding:0}
 #open-main-menu span{display:block;width:17px;height:2px;background:currentColor;box-shadow:0 -5px currentColor,0 5px currentColor;border-radius:1px}
 #main-menu{width:min(320px,calc(100% - 24px))}
-#main-menu nav{display:grid;gap:7px}
-#main-menu nav a{display:block}
+#main-menu nav{display:grid;gap:3px}
+#main-menu nav :is(a,button){display:block;text-align:left;font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:6px;padding:8px 11px;line-height:1.4}
+#main-menu nav button[hidden]{display:none}
+#main-menu nav :is(a,button):is(:hover,:focus-visible){background:var(--editor-hover,#34394e);border-color:var(--accent)}
+#main-menu nav hr{width:100%;margin:5px 0;border:0;border-top:1px solid var(--line)}
 header>.editor-toolbar{justify-content:flex-end;align-items:end}
 .toolbar-group,.toolbar-utilities{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}
 .toolbar-group{padding:5px 8px 7px;border:1px solid var(--line);border-radius:8px;background:#151824}
@@ -661,3 +664,11 @@ header select[data-language]{width:105px;min-width:0;padding:6px;border:1px soli
 #tween-settings :is(input[type=number],select){width:100%;min-width:0}
 body.playing #export-project{display:none}
 #project-transfer .dialog-link{display:block;text-align:center}
+#vector-tween-settings,#vector-tween-fade,#vector-tween-axes{display:grid;gap:7px;min-width:0}
+#vector-tween-settings{padding:8px;border:1px solid var(--line);border-radius:5px}
+#vector-tween-axes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#vector-tween-settings :is(label,input,select){min-width:0}
+
+#objects .vector-object-list .object-entry:has(.vector-scripts){grid-template-columns:minmax(0,1fr) repeat(3,28px);gap:3px}
+#objects .vector-object-list .object-entry:has(.vector-scripts) .row{grid-column:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
+#objects .vector-object-list .object-entry:has(.vector-scripts) button:not(.row){grid-area:auto;display:grid;place-items:center;min-width:0;padding:0}

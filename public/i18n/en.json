@@ -2066,5 +2066,8 @@
  "Importando projeto…": "Importing project…",
  "Projeto importado como novo rascunho.": "Project imported as a new draft.",
  "Espaço insuficiente para os recursos do projeto.": "Insufficient space for project assets.",
- "Entre na sua conta para importar um projeto.": "Sign in to import a project."
+ "Entre na sua conta para importar um projeto.": "Sign in to import a project.",
+ "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "In the 2D Editor, select a drawing or UI element and enable Tween in Properties. Use X and Y for the destination or scale (1 keeps the current size). Rotation uses Z in degrees. To animate text when clicked, choose On click and Play Tween in Events.",
+ "Ao clicar": "On click",
+ "Alpha (0–1)": "Alpha (0–1)"
 }

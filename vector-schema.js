@@ -2,14 +2,20 @@ import { z } from 'zod';
 
 const coordinate = z.number().finite().min(-4096).max(4096);
 const color = z.string().regex(/^#[a-f0-9]{6}$/i);
+export const tweenSchema=z.object({
+  type:z.enum(['fade','position','rotation','scale']),autoPlay:z.boolean(),
+  delay:z.number().nonnegative(),duration:z.number().nonnegative(),
+  x:z.number(),y:z.number(),z:z.number(),alpha:z.number().min(0).max(1),color:color.optional()
+});
 const element = z.object({
   id:z.string().min(1).max(64),
   name:z.string().trim().min(1).max(60),
   type:z.enum(['rect','ellipse','text','path','bar','button']),
   layer:z.enum(['hud','world','avatar']),
+  tween:tweenSchema.optional(),
   anchor:z.enum(['top-left','top-right','bottom-left','bottom-right','center']),
   x:coordinate,y:coordinate,w:z.number().min(1).max(1920),h:z.number().min(1).max(1080),
-  fill:color,stroke:color,strokeWidth:z.number().min(0).max(32),
+  fill:color,stroke:color,alpha:z.number().min(0).max(1).optional(),fillAlpha:z.number().min(0).max(1).optional(),strokeAlpha:z.number().min(0).max(1).optional(),strokeWidth:z.number().min(0).max(32),
   text:z.string().max(160),fontSize:z.number().min(8).max(100),
   points:z.array(z.tuple([coordinate,coordinate])).max(256).optional(),
   closed:z.boolean().optional(),
@@ -43,7 +49,7 @@ const animation = z.object({
 export const createVectorSceneSchema = eventRule=>z.object({
   mode:z.enum(['hud','2d']),
   animations:z.array(animation).max(8).optional(),
-  elements:z.array(element.and(z.object({eventRules:z.array(eventRule).max(24).optional()}))).max(96)
+  elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).max(24).optional()}))).max(96)
 }).refine(data=>new Set(data.elements.map(item=>item.id)).size===data.elements.length,'IDs de elementos vetoriais repetidos.')
   .refine(data=>{
     const clips=data.animations ?? [];

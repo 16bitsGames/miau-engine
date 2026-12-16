@@ -4,7 +4,7 @@ import {setupGraph} from './graph.js';
 import {ensureEventIds,eventName,eventEntries} from './event-flow.js';
 import { vectorClipsForObject } from './vector-animation.js';
 import { setupEditorSplitters } from './editor-splitters.js';
-import { vectorColliderEntries, vectorEventSources } from './vector-collision.js';
+import { tweenBounds, vectorColliderEntries, vectorEventSources } from './vector-collision.js';
 import { vectorWorldOriginX, vectorWorldOriginY, vectorWorldScale } from './vector-graphics.js';
 import { setupVectorEditor } from './vector-editor.js';
 import { setupVectorStage } from './vector-stage.js';
@@ -236,21 +236,36 @@ function identifyEvents(){
 let sceneRules = [], playerRules = [], objectives = [], hud = {}, lighting = {}, category = defaultCategory;
 let vectorLayout, cachedVectorLayout;
 const runtimeOriginalObjects = new Map(), runtimeRoomProperties = new Map();
-const tweens=createTweens(meshes,runtimeOriginalObjects,syncMesh);
+const tweens=createTweens(meshes,runtimeOriginalObjects,syncMesh,id=>vectorLayout?.elements.find(item=>item.id===id));
 let runtimeOriginalVector;
 let vectorSolids=[], vectorMeshes=new Map();
 
 function syncVectorObjects() {
   if (cachedVectorLayout===vectorLayout) return;
   cachedVectorLayout=vectorLayout;
-  vectorSolids=vectorColliderEntries(vectorLayout);
   vectorMeshes=new Map(vectorEventSources(vectorLayout).map(({object,bounds,position})=>[
     object.id,{position,rotation:{y:0},userData:{object,bounds},get visible(){return !disabledObjectIds.has(object.id) && !consumedHealing.has(object.id);}}
   ]));
+  vectorSolids=vectorColliderEntries(vectorLayout).map(([id])=>[id,vectorMeshes.get(id).userData.bounds]);
+}
+function syncTweenBounds(){
+  if(!tweens.poses.size)return;
+  syncVectorObjects();
+  for(const item of vectorLayout?.elements??[]){
+    const pose=tweens.poses.get(item.id),mesh=vectorMeshes.get(item.id);
+    if(!mesh||!pose||item.tween?.type==='fade')continue;
+    mesh.userData.bounds.copy(tweenBounds(item,pose)).getCenter(mesh.position);
+  }
 }
 function drawingObjects() {
   syncVectorObjects();
   return [...vectorMeshes.values()].map(mesh=>mesh.userData.object);
+}
+function interfaceObjects(){
+  return (vectorLayout?.elements??[]).filter(item=>item.layer!=='world').map(item=>({
+    id:item.id,vectorId:item.id,interfaceLayer:item.layer,name:item.name,behavior:'decor',
+    x:item.x,y:item.y,z:0,components:item.tween?{tween:item.tween}:{},eventRules:item.eventRules??[]
+  }));
 }
 function sceneEventObjects() {
   return vectorLayout?.mode==='2d' ? [...objects,...drawingObjects()] : objects;
@@ -856,6 +871,12 @@ function objectRow(object,name,groupMembers=null) {
   row.append(button,events,graphButton(object.id,name),rename);
   return row;
 }
+function drawingShortcut(button,label,path,name){
+  button.title=translate(label);
+  button.setAttribute('aria-label',button.title+' · '+name);
+  button.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>';
+  return button;
+}
 function graphButton(id,name){
   const button=document.createElement('button');
   button.className='graph-shortcut';
@@ -913,20 +934,26 @@ function renderSceneObjects() {
       name.type='button';
       name.className='row'+(drawing.id===selectedId ? ' selected' : '');
       name.setAttribute('aria-pressed',String(drawing.id===selectedId));
-      name.translate=false;name.textContent=drawing.name;
+      name.translate=false;name.textContent=drawing.name;name.title=drawing.name;
       name.onclick=()=>vectorEditor.selectDrawing(drawing.id);
       row.append(name);
-      if (drawing.layer==='world') {
+      {
         const events=document.createElement('button');
         events.type='button';
         events.className='object-events';
-        events.textContent='Eventos';
-        events.setAttribute('aria-label','Editar eventos de '+drawing.name);
+
         events.onclick=()=>{
           vectorEditor.selectDrawing(drawing.id);
           $('vector-object-events').click();
         };
-        row.append(events,graphButton(drawing.id,drawing.name));
+        const scripts=document.createElement('button');
+        scripts.type='button';scripts.classList.add('object-events','vector-scripts');
+        scripts.onclick=()=>scriptHost.open(drawing.id);
+        row.append(
+          drawingShortcut(events,'Eventos','M14 2 4 14h7l-1 8 10-12h-7z',drawing.name),
+          drawingShortcut(graphButton(drawing.id,drawing.name),'Graph','M2 9h6v6H2zM16 3h6v6h-6zM16 15h6v6h-6zM8 12h4V6h4M12 12v6h4',drawing.name),
+          drawingShortcut(scripts,'Scripts','M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',drawing.name)
+        );
       }
       group.append(row);
     }
@@ -1106,6 +1133,7 @@ function editScene(edit,includeTitle=false) {
   recordEdit(before);
 }
 function clearScene() {
+  if(tweens.poses.size)cachedVectorLayout=null;
   tweens.clear();
   runtimeOriginalObjects.clear();
   runtimeRoomProperties.clear();
@@ -1791,7 +1819,7 @@ const eventOptions = {
   isCharacter:object=>catalog.get(object.assetId)?.prefab==='character',
   uploadedSounds:soundLibrary.list,
   objectives:()=>objectives,
-  sources:()=>[playerSource,...objects,...drawingObjects()],
+  sources:()=>[playerSource,...objects,...drawingObjects(),...interfaceObjects()],
   sourceName:object=>object===playerSource ? 'Jogador' : pieceName(object),
   rulesFor:zone=>zone===playerSource ? playerRules : zone ? rulesForZone(zone) : sceneRules,
   saveRules:(zone,rules)=>editScene(()=>writeRules(zone,rules))
@@ -2676,6 +2704,7 @@ function changeRuntimeProperty({target,property,value},fromRoom=false) {
   return true;
 }
 function restoreRuntimeProperties() {
+  if(tweens.poses.size)cachedVectorLayout=null;
   tweens.clear();
   for (const [id,original] of runtimeOriginalObjects) {
     const object=meshes.get(id)?.userData.object;
@@ -3027,8 +3056,10 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   updateAvatarBox();
   touchContactBox.copy(avatarBox).expandByScalar(.015);
   scriptKeys.clear();
+  if(!keepCheckpoint)for(const item of vectorLayout?.elements??[])if(item.tween?.autoPlay&&!disabledObjectIds.has(item.id))tweens.play(item.id);
   if(!keepCheckpoint)for(const object of objects)if(object.components?.tween?.autoPlay&&!disabledObjectIds.has(object.id))tweens.play(object.id);
   scriptHost.start(roomId);
+  if(!keepCheckpoint)for(const item of interfaceObjects())encounters.objectEvent('uiStart',item);
   encounters.update(0);
   resetRace();
   updateDoorHint();
@@ -3532,7 +3563,7 @@ function activateChaser(object) {
   };
 }
 const encounters = createEncounters({
-  eventObjects:sceneEventObjects,
+  eventObjects:()=>[...sceneEventObjects(),...interfaceObjects()],
   doorFor:object=>object?.behavior==='door'?open=>changeDoor(meshes.get(object.id),open):undefined,
   complete:name=>scriptHost.event('*','OnEventComplete',name),
   player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
@@ -3827,6 +3858,7 @@ function updatePaths(dt){
 }
 function simulate(dt,elapsed=dt) {
   tweens.update(elapsed);
+  syncTweenBounds();
   updatePaths(dt);
   if (deathTime!==null) {
     if(swimming)resetSwimming();
@@ -4945,9 +4977,14 @@ $('show-scene-preview').onclick = ()=>{
   setScenePreview(true);
 };
 const vectorOverlay = $('vector-game-stage');
-const vectorStage = setupVectorStage(vectorOverlay,action=>{
-  if (playing && action==='restart' && !document.querySelector('dialog[open]')) reset();
-});
+const vectorStage = setupVectorStage(vectorOverlay,(action,id)=>{
+  if(!playing||document.querySelector('dialog[open]'))return;
+  if(action==='restart')reset();
+  if(action==='uiClick'){
+    const source=interfaceObjects().find(item=>item.id===id);
+    if(source)encounters.objectEvent(action,source);
+  }
+},tweens.poses);
 const vectorProjectionPoint = new T.Vector3();
 function renderVectorGame(now,previewPosition,view) {
   const mode2d = (playing || previewingScene) && vectorLayout?.mode==='2d';
@@ -4989,7 +5026,7 @@ const scriptHost=setupScripts({
   save:scripts=>editScene(()=>{sceneScripts=scripts}),
   selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
   targets:()=>[{id:'player',name:'Jogador'},...objects.map(o=>({id:o.id,name:pieceName(o)+' · X '+o.x+' / Z '+o.z})),
-    ...(vectorLayout?.elements??[]).filter(o=>o.layer==='world').map(o=>({id:o.id,name:'2D · '+o.name}))],
+    ...(vectorLayout?.elements??[]).map(o=>({id:o.id,name:'2D · '+o.name}))],
   runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value){
@@ -5042,7 +5079,7 @@ function scriptInputKeys(){
 }
 function scriptObjects(){
   const rows=[{id:'player',name:'Jogador',enabled:true,health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
-  for(const obj of sceneEventObjects()){
+  for(const obj of [...sceneEventObjects(),...interfaceObjects()]){
     const mesh=eventMesh(obj);
     const data=obj.vectorId?vectorLayout.elements.find(item=>item.id===obj.id):obj;
     if(!data)continue;

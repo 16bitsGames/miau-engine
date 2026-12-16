@@ -5,7 +5,7 @@
 <script>
 {
   const query=new URLSearchParams(location.search);
-  if(query.has('projeto') || query.has('jogo') || document.documentElement.hasAttribute('data-html5-game')){
+  if((query.has('exemplo') && query.get('jogar')==='1' && !['editar','rascunho','contaProjeto','colaboracao'].some(key=>query.has(key))) || query.has('projeto') || query.has('jogo') || document.documentElement.hasAttribute('data-html5-game')){
     document.documentElement.dataset.gameLoading='pending';
   }
 }
@@ -203,6 +203,12 @@ if(document.documentElement.dataset.gameLoading){
       </div>
     </div>
     <div class="start-cards">
+      <article class="start-card" data-genre="explore">
+        <a href="/?exemplo=lumina" aria-labelledby="card-lumina">
+          <img loading="lazy" src="/examples/lumina.png" width="1360" height="765" alt="">
+          <div class="start-card-copy"><p class="start-genre">Aventura e exploração</p><h2 id="card-lumina">Lumina · Vila do Amanhecer</h2><p>Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
+        </a>
+      </article>
       <article class="start-card" data-genre="explore">
         <a href="/?exemplo=graph" aria-labelledby="card-graph">
           <img loading="lazy" src="/examples/nucleo.png" width="760" height="430" alt="">
@@ -463,6 +469,7 @@ if(document.documentElement.dataset.gameLoading){
   <label class="feature-check"><input id="pursue-enabled" type="checkbox"> Perseguir jogador</label>
   <div id="pursue-settings" hidden>
     <label>Velocidade da perseguição<input id="pursue-speed" type="number" min="1" max="10" step=".1" placeholder="4,3"></label>
+    <label>Distância de parada<input id="pursue-stop" type="number" min="0" max="10" step="0.05"></label>
     <label class="feature-check"><input id="pursue-vision" type="checkbox"> Perseguir só depois de ver o jogador</label>
     <p id="patrol-help" hidden>Com Mover por percurso, o objeto patrulha e volta à rota após 5 segundos sem ver o alvo.</p>
     <div id="pursue-vision-fields" hidden>
@@ -511,6 +518,7 @@ if(document.documentElement.dataset.gameLoading){
 <div id="object-health-settings" hidden>
 <label>Multiplicador de dano<input id="object-damage-multiplier" type="number" min="0.01" max="100" step="any" value="1"></label>
 <label>Vida máxima do objeto<input id="object-health-max" type="number" min="1" max="10000"></label>
+<label class="feature-check"><input type="checkbox" id="object-health-bar"> Mostrar barra de vida</label>
 <label class="feature-check"><input id="object-health-hide" type="checkbox"> Sumir ao chegar a zero</label>
 <div id="object-weapon-damage"></div>
 </div>
@@ -724,6 +732,7 @@ if(document.documentElement.dataset.gameLoading){
 <form id="player-settings-form">
 <label class="feature-check"><input id="player-enabled" type="checkbox" checked> Usar player na cena</label>
 <fieldset id="player-options">
+<label>Personagem da cena<select id="player-look"></select></label>
 <label>Arma equipada<select id="player-weapon"></select></label>
 <label>Vida inicial<input id="player-health" type="number" min="1" max="1000" required></label>
 <label>Velocidade de caminhada (unidades/s)<input id="player-speed" type="number" min="0.5" max="20" step="0.1" required></label>
@@ -732,8 +741,10 @@ if(document.documentElement.dataset.gameLoading){
 <label>Pulos antes de tocar o chão<input id="player-max-jumps" type="number" min="1" max="8" step="1" required></label>
 <label class="feature-check"><input id="player-friendly-fire" type="checkbox"> Friend Fire · Permitir dano entre jogadores</label>
 <label class="feature-check"><input id="player-restart-on-death" type="checkbox"> Reiniciar a partida ao morrer</label>
-<label>Tipo de câmera<select id="player-camera"><option value="third">Terceira pessoa</option><option value="platform">Plataforma</option></select></label>
+<label>Tipo de câmera<select id="player-camera"><option value="third">Terceira pessoa</option><option value="platform">Plataforma</option><option value="elevated">Vista elevada</option></select></label>
+<label id="camera-distance-field">Distância da câmera<input id="player-distance" type="number" min="6" max="36" step="0.5" value="19"></label>
 <label id="player-perspective-field">Visão disponível<select id="player-perspective"><option value="both">Terceira e primeira pessoa (rodinha)</option><option value="third">Somente terceira pessoa</option><option value="first">Somente primeira pessoa</option></select></label>
+<label class="feature-check"><input type="checkbox" id="player-assist"> Virar para o inimigo ao golpear</label>
 <label>Dano do soco do jogador<input id="player-punch-damage" type="number" min="1" max="1000" required></label>
 <label>Alcance do soco do jogador<input id="player-punch-range" type="number" min=".1" max="10" step="any" required></label>
 </fieldset>
@@ -774,6 +785,7 @@ if(document.documentElement.dataset.gameLoading){
 <label>Luz ambiente<input id="light-ambient" type="range" min="0" max="4" step=".1"></label>
 <label>Cor do sol<input id="light-sunColor" type="color"></label>
 <label>Intensidade do sol<input id="light-sun" type="range" min="0" max="5" step=".1"></label>
+<label class="feature-check"><input id="light-shadows" type="checkbox"> Sombras do sol</label>
 <label class="feature-check"><input id="light-fog" type="checkbox"> Névoa</label>
 <label>Distância de visibilidade<input id="light-visibility" type="number" min="10" max="150"></label>
 </div>
@@ -1047,7 +1059,7 @@ if (home) {
   if (explore) document.title = 'Explorar jogos · Miau Engine';
   else if (learning) document.title = 'Aprender · Miau Engine';
 }
-if (!home && !query.has('jogo') && !query.has('projeto')) document.body.classList.add('editor-theme');
+if (!home && !document.documentElement.dataset.gameLoading && !query.has('jogo') && !query.has('projeto')) document.body.classList.add('editor-theme');
 import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(error=>{
   console.error('Falha ao iniciar a Miau Engine',error);
   if(document.documentElement.dataset.gameLoading){window.dispatchEvent(new Event('game-load-error'));return}

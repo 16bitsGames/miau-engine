@@ -80,6 +80,7 @@ export function terrainEditor({scene,canvas,camera,ground,controls,get,set,snaps
       const geometry=new T.PlaneGeometry(terrainSize,terrainSize,terrainGrid-1,terrainGrid-1);
       geometry.rotateX(-Math.PI/2);
       mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({roughness:.95}));
+      mesh.receiveShadow=true;
       scene.add(mesh);
     }
     const attribute=mesh.geometry.attributes.position;

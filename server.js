@@ -1,3 +1,4 @@
+import {maxProjectScenes} from './public/project-limits.js';
 import {attachProjectFiles,importedWeapon} from './project-files.js';
 import {uniqueEvents,eventEntries} from './public/event-flow.js';
 import { createVectorSceneSchema,tweenSchema } from './vector-schema.js';
@@ -99,6 +100,7 @@ const encounter = z.object({
   speed:z.number().min(1).max(10).optional(),distance:z.number().min(2).max(20).optional()
 });
 const pursueComponent = z.object({
+  stopDistance:z.number().min(0).max(10).optional(),
   channel:z.string().trim().min(1).max(40).optional(),speed:z.number().min(1).max(10).optional(),hideUntilTriggered:z.boolean().optional(),
   vision:z.object({range:z.number().min(2).max(20),angle:z.number().min(20).max(360)}).optional()
 });
@@ -151,7 +153,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['createVariable','setVariable','addVariable']),name:variableName,value:variableValue}),
     z.object({action:z.enum(['openDoor','closeDoor'])}),
     z.object({action:z.enum(['showMessage','consoleLog']),text:z.string().trim().min(1).max(160)}),
-    z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
+    z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup','dawn']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
     z.object({action:z.literal('chainEvent'),customOnly:z.boolean().optional(),eventId:z.number().int().positive(),delay:z.number().nonnegative()}),
     z.object({action:z.literal('callScript'),target:z.union([z.literal('player'),z.uuid()]),method:z.string().regex(/^[a-zA-Z_]\w{0,39}$/)}),
@@ -173,7 +175,7 @@ const eventRule = z.object({
     z.object({action:z.literal('equipWeapon'),weapon:weaponId}),
     z.object({action:z.literal('unequipWeapon')}),
     z.object({action:z.literal('completeObjective'),target:z.uuid()}),
-    z.object({action:z.enum(['startObjectives','completeMission','quitGame'])}),
+    z.object({action:z.enum(['startObjectives','completeMission','saveProgress','loadProgress','toggleSound','toggleFullscreen','quitGame'])}),
     z.object({action:z.enum(['healPlayer','damagePlayer']),amount:z.number().int().min(1).max(100)}),
     z.object({action:z.literal('teleportPlayer'),x:z.number().min(-80).max(80),y:z.number().min(0).max(40),z:z.number().min(-80).max(80)})
   ])).max(12)
@@ -214,7 +216,7 @@ const placement = z.object({
       direction:z.number().min(-360).max(360).optional(),strength:z.number().min(0).max(10).optional()}).optional(),
     raceGate:z.object({order:z.number().int().min(1).max(30),finish:z.boolean(),laps:z.number().int().min(1).max(10),
       radius:z.number().min(.5).max(12),vehicleOnly:z.boolean(),countdown:z.number().int().min(1).max(15).optional()}).optional(),
-    health:z.object({health:z.number().int().min(1).max(10000),hide:z.boolean(),multiplier:z.number().min(.01).max(100).optional(),
+    health:z.object({health:z.number().int().min(1).max(10000),hide:z.boolean(),showBar:z.boolean().optional(),multiplier:z.number().min(.01).max(100).optional(),
       damage:z.preprocess(normalizeWeaponDamage,z.partialRecord(z.enum(Object.keys(weapons)),z.number().int().min(0).max(10000)))}).optional(),
     light:localLightSchema.optional(),
     particles:z.object({color:partColor,rate:z.number().int().min(1).max(60),lifetime:z.number().min(.1).max(4),
@@ -247,21 +249,21 @@ const sceneSchema = z.object({
     name:z.string().trim().min(1).max(60),code:z.string().max(24000),
     bindings:z.array(z.object({target:z.union([z.literal('player'),z.uuid()]),
       values:z.record(z.string().regex(/^[a-zA-Z_]\w{0,39}$/),z.union([z.number(),z.boolean(),z.string().max(200)]))
-    })).max(140)
+    })).max(240)
   })).max(32).optional(),
-  objects:z.array(placement).max(140),
+  objects:z.array(placement).max(240),
   objectives:z.array(z.object({id:z.uuid(),title:z.string().trim().min(1).max(90)})).max(12)
     .refine(stages=>new Set(stages.map(stage=>stage.id)).size===stages.length).optional(),
   lighting:z.object({sky:z.string().regex(/^#[a-f0-9]{6}$/i),ambient:z.number().min(0).max(4),sun:z.number().min(0).max(5),
-    sunColor:z.string().regex(/^#[a-f0-9]{6}$/i),fog:z.boolean(),visibility:z.number().min(10).max(150)}).partial().optional(),
+    shadows:z.boolean().optional(),sunColor:z.string().regex(/^#[a-f0-9]{6}$/i),fog:z.boolean(),visibility:z.number().min(10).max(150)}).partial().optional(),
   hud:z.object({health:z.boolean(),collectibles:z.boolean(),points:z.boolean(),inventory:z.boolean(),objectives:z.boolean(),objectivesAtStart:z.boolean()}).partial().optional(),
   sceneRules:z.array(sceneEvent).max(24).optional(),
   playerSettings:z.object({enabled:z.boolean().optional(),weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
     jumpHeight:z.number().min(.2).max(8).optional(),jumpDuration:z.number().min(.25).max(2.5).optional(),
-    maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform']),
+    maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform','elevated']),cameraDistance:z.number().min(6).max(36).optional(),appearance:appearanceSchema.optional(),
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),
       angle:z.number().min(10).max(140),startsOn:z.boolean()}).optional(),
-    friendlyFire:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
+    friendlyFire:z.boolean().optional(),meleeAssist:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
   playerRules:z.array(eventRule.extend({event:z.enum(['manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
 })
   .refine(scene=>eventEntries(scene).every(({rule})=>!rule.actions||rule.actions.length||rule.graph),'Evento sem ações.')
@@ -280,7 +282,7 @@ const world=sceneSchema.safeExtend({
   title:z.string().trim().min(1).max(80),
   firstSceneName:sceneName.optional(),
   startScene:z.union([z.literal('initial'),z.uuid()]).optional(),
-  scenes:z.array(sceneSchema.safeExtend({id:z.uuid(),name:sceneName})).max(7).optional()
+  scenes:z.array(sceneSchema.safeExtend({id:z.uuid(),name:sceneName})).max(maxProjectScenes-1).optional()
 }).refine(data=>!data.scenes || new Set(data.scenes.map(scene=>scene.id)).size===data.scenes.length,'IDs de cenas repetidos.')
   .refine(data=>!data.startScene || data.startScene==='initial' || data.scenes?.some(scene=>scene.id===data.startScene),'Cena inicial indisponível.');
 

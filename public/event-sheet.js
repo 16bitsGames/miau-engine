@@ -37,7 +37,7 @@ const vectorTiming = [
   ['Interação', [['interact','Ao pressionar E perto do objeto'],['keyPressed','Ao pressionar uma tecla perto do objeto']]]
 ];
 const timing = [['Zona', [['enter','Ao entrar'],['exit','Ao sair'],['while','Enquanto estiver na zona']]]];
-const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta']];
+const presetSounds = [['chime','Sino'],['alert','Alerta'],['pickup','Coleta'],['dawn','Melodia da aurora']];
 const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta porta']];
 for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,uiTiming,timing])
   groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
@@ -46,7 +46,7 @@ const actionGroups = [
   ['Câmera',[['cameraOn','Ativar câmera'],['cameraOff','Desativar câmera']]],
   ['Tween',[['playTween','Reproduzir Tween'],['stopTween','Parar Tween']]],
   ['Eventos',[['chainEvent','Executar Evento quando este terminar']]],
-  ['Cenas', [['changeScene','Trocar de cena'],['quitGame','Fechar jogo']]],
+  ['Cenas', [['changeScene','Trocar de cena'],['saveProgress','Salvar progresso da fase'],['loadProgress','Continuar jogo salvo'],['toggleSound','Alternar som'],['toggleFullscreen','Alternar tela cheia'],['quitGame','Fechar jogo']]],
   ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['readProperty','Ler propriedade'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
   ['Variáveis booleanas',[['createBoolean','Criar variável booleana'],['setBoolean','Gravar variável booleana']]],
   ['Variáveis e pontos', [['createVariable','Criar variável'],['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
@@ -278,7 +278,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       if (value==='collectObject') return {action:value,target:pickups.includes(zone) ? zone.id : pickups[0].id};
       if (usesItem(value)) return {action:value,item:current.item ?? 'Chave',amount:current.amount ?? 1};
       if (value==='equipWeapon') return {action:value,weapon:weaponOptions[0][0]};
-      if (value==='quitGame' || value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
+      if (['saveProgress','loadProgress','toggleSound','toggleFullscreen','quitGame'].includes(value) || value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
       if (value==='punchPlayer') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,amount:24,range:1};
       if (value==='animateModel') {
         const object=animatedModels.includes(zone) ? zone : animatedModels[0];
@@ -621,7 +621,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             row.append(renderField('Destino '+axis.toUpperCase(),action[axis],value=>patchAction(index,actionIndex,current=>({...current,[axis]:value})),
               {type:'number',step:'any',min:axis==='y'?0:-80,max:axis==='y'?40:80}));
           }
-        } else if (!['quitGame','unequipWeapon','startObjectives','completeMission'].includes(action.action) && !usesDoor(action.action)) {
+        } else if (!['saveProgress','loadProgress','toggleSound','toggleFullscreen','quitGame','unequipWeapon','startObjectives','completeMission'].includes(action.action) && !usesDoor(action.action)) {
           row.append(
             renderField('Canal',action.channel,value=>patchAction(index,actionIndex,current=>({...current,channel:value})),{type:'text',maxLength:40}),
             renderField('Alvos',action.execution,value=>patchAction(index,actionIndex,current=>({...current,execution:value})),targeting)

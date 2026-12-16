@@ -115,3 +115,6 @@ starter.push(
     part('box','#ffe2a3',0,3.1,.68,.31,.13,.32)
   ]}
 );
+
+import {dawnKit} from './public/examples/dawn-kit.js';
+starter.push(...dawnKit);

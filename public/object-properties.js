@@ -29,11 +29,11 @@ add('Gatilho','encounter',{
   action:choice('Ação',{chase:'Perseguir',enable:'Habilitar',disable:'Desativar'}),
   event:choice('Disparar',{enter:'Ao entrar',exit:'Ao sair',while:'Enquanto estiver na zona'}),
   execution:choice('Alvos',{one:'Sortear um',all:'Executar todos'}),duration:number('Duração',2,120,12),
-  speed:number('Velocidade',1,10,4.3),distance:number('Distância',2,20,4)
+  speed:number('Velocidade',1,10,4.3),stopDistance:number('Distância de parada',0,10,0),distance:number('Distância',2,20,4)
 });
 add('Perseguição','components.pursue',{speed:number('Velocidade',1,10,4.3)});
 add('Visão','components.pursue.vision',{range:number('Alcance',2,20,10),angle:number('Campo de visão',20,360,110)});
-add('Vida','components.health',{health:integer('Vida máxima',1,10000,100),multiplier:number('Multiplicador de dano',.01,100,1),hide:toggle('Sumir ao chegar a zero',true)});
+add('Vida','components.health',{health:integer('Vida máxima',1,10000,100),multiplier:number('Multiplicador de dano',.01,100,1),showBar:toggle('Mostrar barra de vida',false),hide:toggle('Sumir ao chegar a zero',true)});
 add('Dano por arma','components.health.damage',{
   pistol:integer('Pistola',0,10000,24),machine:integer('Metralhadora',0,10000,9),
   shotgun:integer('Espingarda',0,10000,42),bazooka:integer('Bazuca',0,10000,95)

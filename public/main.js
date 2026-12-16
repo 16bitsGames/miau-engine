@@ -1,3 +1,5 @@
+import {maxProjectScenes} from './project-limits.js';
+import {objectHealthBars} from './health-bars.js';
 import {createSceneCamera} from './scene-camera.js';
 import {setupComponentPicker,tweenSlots} from './component-picker.js';
 import {createTweens,tweenDefaults,axes as tweenAxes} from './tween.js';
@@ -12,7 +14,7 @@ import { setupVectorEditor } from './vector-editor.js';
 import { setupVectorStage } from './vector-stage.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
-import { applyObjectColor,geometries, makeItem } from './item-mesh.js';
+import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
 import {createParticles,defaultParticles,particlePresets} from './particles.js';
 import { modelCollisionBoxes } from './model-collision.js';
@@ -176,7 +178,7 @@ fist.renderOrder = 30;
 fist.visible = false;
 camera.add(fist);
 scene.add(camera);
-const defaultLighting = {sky:'#313c58',ambient:2.5,sun:2.2,sunColor:'#fff0cc',fog:true,visibility:110};
+const defaultLighting = {shadows:false,sky:'#313c58',ambient:2.5,sun:2.2,sunColor:'#fff0cc',fog:true,visibility:110};
 const flashlightDirection=new T.Vector3(),lightDirection=new T.Vector3();
 let flashlight,flashlightOn=false,wearableFlashlightOn;
 let accessoryLightOverrides=new Map();
@@ -222,6 +224,7 @@ scene.add(groupPivot);
 const html5Game = document.documentElement.hasAttribute('data-html5-game');
 const pageQuery = new URLSearchParams(html5Game ? '' : location.search);
 let revealGame=false;
+const playExample=pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 let roomId = pageQuery.get('sala');
 let multiplayer, multiplayerWorld, roomActors = [];
@@ -295,6 +298,18 @@ let previewingScene = false;
 function applyLighting(game=false) {
   game ||= previewingScene;
   const setting = {...defaultLighting,...lighting};
+  renderer.shadowMap.enabled=!!setting.shadows;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  sun.castShadow=!!setting.shadows;
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:.1,far:125});
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias=.035;
+  sun.shadow.bias=-.00015;
+  sun.shadow.radius=2;
+  if(setting.shadows)sun.position.set(-37,49,19);
+  else sun.position.set(4,11,7);
+  ground.receiveShadow=true;
   scene.background.set(game || lighting.sky ? setting.sky : '#32363b');
   ambient.intensity = game ? setting.ambient : Math.max(setting.ambient,1.6);
   sun.intensity = game ? setting.sun : Math.max(setting.sun,1);
@@ -315,6 +330,7 @@ let sceneScripts=[];
 let playing=false, won=false, velocity=0, grounded=true;
 let playerSettings = defaultPlayerSettings;
 const objectHealthStates = new Map();
+const healthBars=objectHealthBars($('viewport'));
 const defaultTouchDamage = {amount:25,interval:1};
 const defaultTouchHeal = {amount:25,consume:true};
 let health = defaultPlayerSettings.health, damageClock = 0;
@@ -535,10 +551,14 @@ function applyCatalogItem(item){
     if(object.assetId!==item.id)continue;
     const mesh=meshes.get(object.id);
     modelPlayback.stop(mesh);
-    for(const child of mesh.children)child.material.dispose();
+    for(const child of mesh.children){
+      if(child.geometry?.userData.editable)child.geometry.dispose();
+      child.material.dispose();
+    }
     mesh.clear();
     delete mesh.userData.colliders;
-    mesh.add(...makeItem(item.parts).children.slice());
+    mesh.add(...sceneItem(item).children.slice());
+    configureShadows(mesh,item);
     if (object.color) applyObjectColor(mesh,object.color);
     syncMesh(object);
   }
@@ -653,6 +673,13 @@ modelForm.onsubmit = async event=>{
   }
 };
 
+function configureShadows(mesh,item){
+  mesh.traverse(node=>{
+    if(node.isMesh && !node.material.transparent && item.prefab!=='empty'){
+      node.castShadow=node.receiveShadow=true;
+    }
+  });
+}
 function syncMesh(object) {
   const mesh = meshes.get(object.id);
   const item = catalog.get(object.assetId);
@@ -727,7 +754,7 @@ function placeNewObject(object,mesh) {
   object.z = 5+Math.floor(offset/7);
 }
 function add(assetId, x, z, y=0, data) {
-  if (objects.length >= 140) return status('Capacidade da cena atingida (140 objetos).');
+  if (objects.length >= 240) return status('Capacidade da cena atingida (240 objetos).');
   const item = catalog.get(assetId);
   if (!item) throw new Error('Item ausente do catálogo.');
   const object = data
@@ -747,7 +774,7 @@ function add(assetId, x, z, y=0, data) {
     if (hideUntilTriggered && !object.activation) object.activation = {channel:channel ?? 'principal'};
     object.components = {...object.components,pursue:component};
   }
-  const mesh = item.prefab==='character' ? makeCharacterPiece(item.appearance) : makeItem(item.parts);
+  const mesh = item.prefab==='character' ? makeCharacterPiece(item.appearance) : sceneItem(item);
   if (item.prefab==='empty') {
     const marker=mesh.children[0].material;
     marker.visible=!playing;
@@ -768,6 +795,7 @@ function add(assetId, x, z, y=0, data) {
     material.depthWrite = false;
   }
   if (object.color) applyObjectColor(mesh,object.color,mesh.userData.characterModel);
+  configureShadows(mesh,item);
   mesh.userData.object = object;
   meshes.set(object.id,mesh);
   syncPointLight(object);
@@ -1256,7 +1284,7 @@ function renderSceneList(){
   startSceneSelector.value=startSceneId;
   sceneSelector.value=activeSceneId;
   sceneNameInput.value=projectScenes.get(activeSceneId).name;
-  $('new-scene').disabled=projectScenes.size>=8;
+  $('new-scene').disabled=projectScenes.size>=maxProjectScenes;
 }
 $('open-scenes').onclick=()=>{
   renderSceneList();
@@ -1277,7 +1305,7 @@ sceneSelector.onchange=()=>{
   scenesDialog.close();
 };
 $('new-scene').onclick=()=>{
-  if(projectScenes.size>=8)return;
+  if(projectScenes.size>=maxProjectScenes)return;
   const id=T.MathUtils.generateUUID().toLowerCase();
   projectScenes.set(id,{name:'Cena '+(projectScenes.size+1),data:{objects:[],category,playerSettings:structuredClone(playerSettings),
     ...(vectorLayout?.mode==='2d' ? {vector:{mode:'2d',elements:[]}} : {})}});
@@ -1357,6 +1385,7 @@ function showObjectComponents(object) {
   $('pursue-enabled').checked = Boolean(pursuit);
   $('checkpoint-enabled').checked = Boolean(object?.components?.checkpoint);
   $('pursue-settings').hidden = !pursuit;
+  $('pursue-stop').value=pursuit?.stopDistance??0;
   $('pursue-speed').value = pursuit?.speed ?? '';
   $('pursue-vision').checked=Boolean(pursuit?.vision);
   $('pursue-vision-fields').hidden=!pursuit?.vision;
@@ -1379,6 +1408,7 @@ function showObjectComponents(object) {
   $('object-damage-multiplier').value = health?.multiplier ?? 1;
   $('object-health-settings').hidden = !health;
   $('object-health-max').value = health?.health ?? defaultObjectHealth.health;
+  $('object-health-bar').checked=!!health?.showBar;
   $('object-health-hide').checked = health?.hide ?? defaultObjectHealth.hide;
   for (const [id,weapon] of Object.entries(weapons)) $('damage-'+id).value = health?.damage?.[id] ?? weapon.damage;
   const light = object?.components?.light;
@@ -1648,6 +1678,7 @@ $('object-damage-multiplier').onchange = event=>editScene(()=>{
   event.target.value = value;
 });
 $('object-health-max').onchange = event=>editScene(()=>updateComponentField('health','health',Math.round(componentNumber(event.target,100))));
+$('object-health-bar').onchange=event=>editScene(()=>updateComponentField('health','showBar',event.target.checked));
 $('object-health-hide').onchange = event=>editScene(()=>updateComponentField('health','hide',event.target.checked));
 for (const [id,weapon] of Object.entries(weapons)) {
   const label = document.createElement('label');
@@ -1668,7 +1699,8 @@ const playerDialog = $('player-settings');
 const playerCameraType=$('player-camera');
 const playerPerspective=$('player-perspective');
 function syncPlayerCameraFields(){
-  $('player-perspective-field').hidden=playerCameraType.value==='platform';
+  $('player-perspective-field').hidden=playerCameraType.value!=='third';
+  $('camera-distance-field').hidden=playerCameraType.value!=='elevated';
 }
 playerCameraType.onchange=syncPlayerCameraFields;
 const usesPlayer=()=>playerSettings.enabled!==false;
@@ -1680,6 +1712,12 @@ playerEnabled.onchange=syncPlayerEnabled;
 function openPlayerSettings() {
   playerEnabled.checked=usesPlayer();
   syncPlayerEnabled();
+  const looks=$('player-look');
+  looks.replaceChildren(new Option('Avatar do jogador',''));
+  if(playerSettings.appearance)looks.add(new Option('Personagem atual','current'));
+  for(const item of catalog.values())if(item.prefab==='character'&&item.appearance&&!item.archived)looks.add(new Option(item.name,item.id));
+  looks.value=playerSettings.appearance?'current':'';
+  $('player-distance').value=playerSettings.cameraDistance??19;
   $('player-weapon').replaceChildren(new Option('Nenhuma',''),...weaponEntries(playerSettings.weapon).map(([id,weapon])=>new Option(weapon.name,id)));
   $('player-weapon').value = playerSettings.weapon ?? '';
   $('player-health').value = playerSettings.health;
@@ -1690,9 +1728,10 @@ function openPlayerSettings() {
   $('player-friendly-fire').checked=Boolean(playerSettings.friendlyFire);
   $('player-restart-on-death').checked=Boolean(playerSettings.restartOnDeath);
   const platform=playerSettings.camera==='platform';
-  playerCameraType.value=platform ? 'platform' : 'third';
-  playerPerspective.value=platform ? 'both' : playerSettings.camera;
+  playerCameraType.value=platform || playerSettings.camera==='elevated'?playerSettings.camera:'third';
+  playerPerspective.value=playerCameraType.value!=='third' ? 'both' : playerSettings.camera;
   syncPlayerCameraFields();
+  $('player-assist').checked=!!playerSettings.meleeAssist;
   $('player-punch-damage').value = playerSettings.punchDamage;
   $('player-punch-range').value = playerSettings.punchRange;
   playerDialog.showModal();
@@ -1701,7 +1740,10 @@ $('player-settings-form').onsubmit = event=>{
   event.preventDefault();
   const weapon = $('player-weapon').value;
   editScene(()=>{
-    playerSettings = {enabled:playerEnabled.checked,camera:playerCameraType.value==='platform'?'platform':playerPerspective.value,weapon:weaponById(weapon) ? weapon : null,
+    playerSettings = {enabled:playerEnabled.checked,camera:playerCameraType.value==='third'?playerPerspective.value:playerCameraType.value,
+      cameraDistance:componentNumber($('player-distance'),19),
+      appearance:$('player-look').value==='current'?playerSettings.appearance:catalog.get($('player-look').value)?.appearance,
+      weapon:weaponById(weapon) ? weapon : null,
       health:Math.round(componentNumber($('player-health'),defaultPlayerSettings.health)),
       speed:componentNumber($('player-speed'),defaultPlayerSettings.speed),
       jumpHeight:componentNumber($('player-jump-height'),defaultPlayerSettings.jumpHeight),
@@ -1710,6 +1752,7 @@ $('player-settings-form').onsubmit = event=>{
       restartOnDeath:$('player-restart-on-death').checked,
       maxJumps:Math.round(componentNumber($('player-max-jumps'),defaultPlayerSettings.maxJumps)),
       ...(playerSettings.flashlight ? {flashlight:playerSettings.flashlight} : {}),
+      meleeAssist:$('player-assist').checked,
       punchDamage:Math.round(componentNumber($('player-punch-damage'),defaultPlayerSettings.punchDamage)),
       punchRange:componentNumber($('player-punch-range'),defaultPlayerSettings.punchRange)};
     $('scene-camera-hint').hidden=!usesPlayer();
@@ -1743,6 +1786,7 @@ for(const field of ['range','angle']){
     if(vision)updateComponentField('pursue','vision',{...vision,[field]:componentNumber(event.target,defaultVision[field])});
   });
 }
+$('pursue-stop').onchange=event=>editScene(()=>updateComponentField('pursue','stopDistance',componentNumber(event.target,0)));
 $('pursue-speed').onchange = event=>editScene(()=>updateComponentField('pursue','speed',componentNumber(event.target)));
 
 $('touch-damage-amount').onchange = event=>editScene(()=>{
@@ -1777,7 +1821,7 @@ function renderLightingControls() {
   const settings = {...defaultLighting,...lighting};
   for (const [field,value] of Object.entries(settings)) {
     const input = $('light-'+field);
-    if (field==='fog') input.checked = value;
+    if ((field==='fog'||field==='shadows')) input.checked = value;
     else input.value = value;
   }
   $('light-visibility').disabled = !settings.fog;
@@ -1789,7 +1833,7 @@ $('open-lighting').onclick = ()=>{
 for (const [field,initial] of Object.entries(defaultLighting)) {
   $('light-'+field).onchange = ({target:input})=>{
     const value = typeof initial==='number' ? componentNumber(input,initial)
-      : field==='fog' ? input.checked : input.value;
+      : (field==='fog'||field==='shadows') ? input.checked : input.value;
     editScene(()=>{ lighting = {...lighting,[field]:value}; applyLighting(); });
     renderLightingControls();
   };
@@ -2363,6 +2407,7 @@ function isFirstPerson() {
   if (!usesPlayer() || isPlatformCamera()) return false;
   return playerSettings.camera==='first' || (playerSettings.camera==='both' && playCameraDistance===minCameraDistance);
 }
+function elevated(){return playerSettings.camera==='elevated';}
 function isPlatformCamera(){return vectorLayout?.mode==='2d' || playerSettings.camera==='platform';}
 function hasMouseLock() {
   return document.pointerLockElement===canvas;
@@ -2375,6 +2420,7 @@ function updatePlayCameraMode() {
     ? 'Primeira pessoa · Mova o mouse para olhar · Esc libera o cursor'
     : 'Primeira pessoa · Clique na cena para capturar o mouse';
   $('hint').textContent = isPlatformCamera() ? 'A/D ou ←/→ para mover · Espaço para pular · Shift para correr · E para interagir'
+    : elevated() ? 'WASD ou setas para mover · Shift para correr · Espaço para pular · E para interagir'
     : firstPerson ? firstPersonHint+(playerSettings.camera==='both' ? ' · Role para baixo para voltar à terceira pessoa' : '') : hints.play;
 }
 function requestMouseLock() {
@@ -2419,7 +2465,7 @@ function stopCameraDrag() {
 }
 canvas.addEventListener('pointerdown',event=>{
   if (!playing || !usesPlayer() || cameraDrag || event.pointerType!=='mouse' || event.button!==0 || document.querySelector('dialog[open]')) return;
-  if(isPlatformCamera()){
+  if(isPlatformCamera()||elevated()){
     if(weaponById(playerProgress.weapon)?.automatic){
       automaticMousePress=event.pointerId;
       fireEquippedWeapon();
@@ -2482,7 +2528,7 @@ function zoomPlayCamera(factor,lockOnEnter=false) {
 }
 canvas.addEventListener('wheel',event=>{
   if (!playing || !usesPlayer() || event.ctrlKey || event.metaKey || !event.deltaY) return;
-  if (playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
+  if (elevated() || playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
   event.preventDefault();
   const pixelsPerUnit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
   const factor = Math.exp(event.deltaY*pixelsPerUnit*.0015);
@@ -2490,7 +2536,7 @@ canvas.addEventListener('wheel',event=>{
 },{passive:false});
 
 let cameraReturn;
-const eventSounds = {chime:[523,659,784],alert:[440,330,220],pickup:[660,880]};
+const eventSounds = {dawn:[262,392,494,587,659,587,494,392,220,330,392,494,523,494,392,330],chime:[523,659,784],alert:[440,330,220],pickup:[660,880]};
 let eventAudio, messageTimer, soundRound = 0;
 const decodedSounds = new Map();
 const playingSounds = new Set();
@@ -2536,7 +2582,7 @@ const eventResults = new Map();
 
 function unlockEventAudio() {
   if (!playing && !shared && this!==$('play')) return;
-  if (!window.AudioContext) return;
+  if (gameMuted || !window.AudioContext) return;
   eventAudio ??= new AudioContext();
   if (eventAudio.state==='suspended') eventAudio.resume().catch(()=>{});
 }
@@ -2560,6 +2606,12 @@ let dispatchingDamage = false;
 function applyEventDamage(amount,hit=false) {
   if (!health || dispatchingDamage) return false;
   setHealth(Math.max(0,health-amount));
+  if(playerSettings.meleeAssist && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const flash=document.createElement('div');
+    flash.className='combat-flash';
+    $('viewport').append(flash);
+    flash.animate([{opacity:.78},{opacity:0}],{duration:320}).finished.finally(()=>flash.remove());
+  }
   dispatchingDamage = true;
   try {
     if (hit) encounters.playerEvent('receiveHit');
@@ -2594,6 +2646,15 @@ function attackDirection() {
 function usePlayerAttack() {
   if (playerProgress.weapon) { fireEquippedWeapon(); return; }
   if (!playing || !health || won || deathTime!==null || performance.now()-playerPunchTime<punchDurationMs) return;
+  if(playerSettings.meleeAssist && !isFirstPerson()){
+    const origin=avatar.position.clone().add(new T.Vector3(0,.3,0));
+    const nearby=localShotTargets().filter(({object})=>isChaseTarget(object)||['solid','door'].includes(object.behavior));
+    const enemy=playerPunchTarget(origin,null,playerSettings.punchRange,nearby);
+    if(enemy){
+      const delta=meshes.get(enemy.id).userData.bounds.getCenter(new T.Vector3()).sub(origin);
+      if(Math.hypot(delta.x,delta.z)>.001)avatar.rotation.y=Math.atan2(delta.x,delta.z);
+    }
+  }
   const direction = attackDirection();
   if (roomId) {
     multiplayer?.sendAction({type:'playerPunch',direction:direction.toArray()});
@@ -2657,7 +2718,8 @@ function applyWeaponHits(hits,weaponId) {
   }
 }
 function showObjectDamage(hit,damage,isShot=false) {
-  if (damage?.health>0) presentEventEffect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
+  if (damage?.health>0 && !hit.components?.health?.showBar) presentEventEffect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
+  if(damage)healthBars.hit(hit.id);
   if (isShot) encounters.objectEvent('hit',hit);
   if (isShot || damage) encounters.objectEvent('receiveHit',hit);
   if (damage?.health===0) {
@@ -2815,7 +2877,51 @@ function requestGameExit(){
   });
   return true;
 }
+let gameMuted=false;
+function progressKey(){
+  const project=shared && !html5Game ? 'game:'+shared : accountDraftId ? 'draft:'+accountDraftId :
+    pageQuery.has('exemplo') ? 'example:'+pageQuery.get('exemplo') : 'local:'+$('title').value;
+  return 'miau:progress:v1:'+project;
+}
+function gameProgress(save){
+  if(!playing||roomId||pendingScene)return false;
+  try{
+    if(save){
+      const data={id:activeSceneId,name:projectScenes.get(activeSceneId).name,
+        health,items:[...playerProgress.items],equippedItem:playerProgress.equippedItem,
+        points:playerProgress.points,scoring:playerProgress.scoring};
+      localStorage.setItem(progressKey(),JSON.stringify(data));
+      return true;
+    }
+    const data=JSON.parse(localStorage.getItem(progressKey()));
+    // Examples regenerate UUIDs on each visit. Only accept an unambiguous scene name.
+    const matches=[...projectScenes].filter(([,s])=>s.name===data?.name);
+    const scene=projectScenes.has(data?.id)?data.id:matches.length===1?matches[0][0]:null;
+    if(!scene||!Number.isFinite(data.health)||!Number.isFinite(data.points)||!Array.isArray(data.items)){
+      presentEventEffect({action:'showMessage',text:'Nenhuma partida salva neste navegador.'});
+      return false;
+    }
+    pendingScene={scene,restore:{health:data.health,inventory:new Map(data.items),
+      equippedItem:data.equippedItem,points:data.points,scoring:data.scoring}};
+    return true;
+  }catch{
+    presentEventEffect({action:'showMessage',text:'Não foi possível acessar o progresso neste navegador.'});
+    return false;
+  }
+}
 function presentEventEffect(action) {
+  if(action.action==='saveProgress'||action.action==='loadProgress')return gameProgress(action.action==='saveProgress');
+  if(action.action==='toggleSound'){
+    gameMuted=!gameMuted;
+    if(gameMuted)eventAudio?.suspend().catch(()=>{});else unlockEventAudio();
+    presentEventEffect({action:'showMessage',text:gameMuted?'Som desligado':'Som ligado'});
+    return true;
+  }
+  if(action.action==='toggleFullscreen'){
+    const task=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+    task?.catch(()=>presentEventEffect({action:'showMessage',text:'Tela cheia indisponível.'}));
+    return Boolean(task);
+  }
   if(action.action==='quitGame')return requestGameExit();
   if(action.action==='cameraOn'||action.action==='cameraOff')return !usesPlayer()&&sceneCamera.switchCamera(action.target,action.action==='cameraOn');
   if(action.action==='playTween')return tweens.play(action.target,action.slot);
@@ -2924,17 +3030,19 @@ function presentEventEffect(action) {
   } else if (action.action==='playSound' && eventAudio?.state==='running') {
     if (!Object.hasOwn(eventSounds,action.sound)) { playUploadedSound(action.sound); return true; }
     for (const [index,frequency] of eventSounds[action.sound].entries()) {
-      const start = eventAudio.currentTime+index*.12;
+      const soft=action.sound==='dawn';
+      const start = eventAudio.currentTime+index*(soft?.5:.12);
       const tone = eventAudio.createOscillator();
       const volume = eventAudio.createGain();
       tone.frequency.value = frequency;
       volume.gain.setValueAtTime(.001,start);
-      volume.gain.exponentialRampToValueAtTime(.075,start+.02);
-      volume.gain.exponentialRampToValueAtTime(.001,start+.18);
+      volume.gain.exponentialRampToValueAtTime(soft?.028:.075,start+(soft?.18:.02));
+      volume.gain.exponentialRampToValueAtTime(.001,start+(soft?1.8:.18));
       tone.connect(volume).connect(eventAudio.destination);
-      tone.onended = ()=>{ tone.disconnect(); volume.disconnect(); };
+      tone.onended = ()=>{ playingSounds.delete(tone); tone.disconnect(); volume.disconnect(); };
       tone.start(start);
-      tone.stop(start+.19);
+      if(soft)playingSounds.add(tone);
+      tone.stop(start+(soft?1.81:.19));
     }
   }
 }
@@ -2966,7 +3074,7 @@ function commitSceneChange(){
     points:transition.keepScore ? playerProgress.points : undefined,
     scoring:transition.keepScore && playerProgress.scoring
   };
-  mountGameScene(transition.scene,{arrival:transition.arrival,carry});
+  mountGameScene(transition.scene,{arrival:transition.arrival,carry:transition.restore??carry});
 }
 function mountGameScene(id,entry){
   dialoguePlayer.close();
@@ -2987,7 +3095,7 @@ function enterPlay(transition) {
   graph.suspend();
   if (previewingScene) vectorEditor.show3D();
   vectorEditor.stopAnimationPreview();
-  $('event-diagnostics').hidden = Boolean(shared);
+  $('event-diagnostics').hidden = Boolean(shared || playExample);
   $('event-log').replaceChildren();
   eventResults.clear();
   finishDrag();
@@ -3011,6 +3119,7 @@ function enterPlay(transition) {
   terrainTool.mode(false);
   transform.detach();
   playing=true;
+  if(playerSettings.appearance||transition)applyAppearance(appearance);
   pathEditor.preview(null);
   resetPaths();
   applyLighting(true);
@@ -3038,6 +3147,7 @@ function exitPlay() {
   releaseMouseLock();
   stopCameraDrag();
   playing=false;
+  if(playerSettings.appearance)applyAppearance(appearance);
   restoreRuntimeProperties();
   pendingScene=undefined;
   updateFlashlightHUD();
@@ -3113,6 +3223,7 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   setHealth(Math.min(transition?.carry?.health ?? playerSettings.health,playerSettings.health));
   if (!checkpoint || multiplayerWorld) {
     objectHealthStates.clear();
+    healthBars.clear();
     consumedHealing.clear();
     collected.clear();
     if (!multiplayerWorld) {
@@ -3747,7 +3858,46 @@ function cameraObstacleDistance(distance) {
   }
   return playCameraRay.far;
 }
+// Fade tall scenery in the sightline for this draw only. The world and hit boxes stay intact.
+const sightline=new T.Ray();
+const sightHit=new T.Vector3();
+function renderElevated(view){
+  sightline.origin.copy(view.position);
+  sightline.direction.subVectors(avatar.position,view.position);
+  const distance=sightline.direction.length();
+  sightline.direction.normalize();
+  const faded=[];
+  for(const mesh of meshes.values()){
+    const box=mesh.userData.bounds;
+    if(!mesh.visible||!box||box.max.y<avatar.position.y+.55||
+      !sightline.intersectBox(box,sightHit)||sightHit.distanceTo(view.position)>=distance-.3)continue;
+    for(const part of mesh.children){
+      const mat=part.material;
+      if(!mat||!mat.visible||mat.transparent)continue;
+      faded.push([mat,mat.opacity,mat.depthWrite]);
+      mat.transparent=true;
+      mat.depthWrite=false;
+      mat.opacity=.19;
+    }
+  }
+  try{renderer.render(scene,view);}
+  finally{
+    for(const [mat,opacity,depth] of faded){
+      mat.transparent=false;
+      mat.depthWrite=depth;
+      mat.opacity=opacity;
+    }
+  }
+}
 function followAvatar(dt) {
+  if(elevated()){
+    playCameraYaw=0;
+    playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*8));
+    const distance=(playerSettings.cameraDistance??19)*Math.max(1,1.25/camera.aspect);
+    camera.position.copy(playCameraFocus).add(playCameraOffset.set(0,.69*distance,.724*distance));
+    camera.lookAt(playCameraFocus);
+    return;
+  }
   if(isPlatformCamera()){
     if(camera.aspect!==platformAspect){
       platformAspect=camera.aspect;
@@ -3914,7 +4064,7 @@ function walk(dt,dx,dz,feet,solids) {
   p.y=nextFeet+halfHeight;
   const movedX = p.x-previousX, movedZ = p.z-previousZ;
   const distance = Math.hypot(movedX,movedZ);
-  if (!isFirstPerson() && distance>0) avatar.rotation.y = Math.atan2(movedX,movedZ);
+  if (!isFirstPerson() && distance>0 && !(playerSettings.meleeAssist && performance.now()-playerPunchTime<punchImpactMs)) avatar.rotation.y = Math.atan2(movedX,movedZ);
   if (grounded) {
     jumping=false;
     jumpsUsed=0;
@@ -4147,7 +4297,7 @@ function relinkCopiedEvents(copies,vector){
 function insertKit(kit) {
   const entries = kit.objects;
   const error = entries.some(object=>!catalog.has(object.assetId)) ? 'Este conjunto contém peças indisponíveis.'
-    : objects.length+entries.length>140 ? 'O conjunto ultrapassa o limite de 140 objetos.'
+    : objects.length+entries.length>240 ? 'O conjunto ultrapassa o limite de 240 objetos.'
     : pointLights.size+entries.filter(object=>object.components?.light).length>12 ? 'O conjunto ultrapassa o limite de 12 luzes locais.'
     : '';
   if (error) { $('kit-status').textContent = error; return; }
@@ -4175,7 +4325,7 @@ function insertKit(kit) {
 
 function duplicateSelected() {
   if (pointLights.size+selection.filter(object=>object.components?.light).length>12) return status('Use até 12 luzes locais por cena.');
-  if (objects.length+selection.length>140) return status('Não há espaço para duplicar a seleção (limite de 140 objetos).');
+  if (objects.length+selection.length>240) return status('Não há espaço para duplicar a seleção (limite de 240 objetos).');
   const step = snapsToGrid(selection) ? 1 : .01;
   const distance = Math.ceil((bounds.max.x-bounds.min.x+.25)/step)*step;
   const right = positionMax.x-Math.max(...selection.map(object=>object.x));
@@ -4286,7 +4436,7 @@ window.addEventListener('keydown',event=>{
   if(key==='i'){if(!event.repeat && hud.inventory!==false)inventoryUI.open();return;}
   if(key==='k'){if(!event.repeat)raceReady();return;}
   if (key==='f') {
-    if (!event.repeat) { keys.add(key); fireEquippedWeapon(); }
+    if (!event.repeat) { keys.add(key); usePlayerAttack(); }
     return;
   }
   if (key==='e') {
@@ -4455,7 +4605,8 @@ avatarForm.oninput = ()=>{ avatarPreviewDirty = true; };
 function applyAppearance(value) {
   appearance = value;
   disposeAvatar(avatarModel);
-  avatarModel = makeAvatar(appearance);
+  avatarModel = makeAvatar(playing && playerSettings.appearance ? playerSettings.appearance : appearance);
+  avatarModel.traverse(node=>{if(node.isMesh)node.castShadow=true;});
   setAvatarWeapon(avatarModel,playerProgress.weapon);
   poseAvatar(avatarModel,playerPose);
   avatar.add(avatarModel);
@@ -4999,7 +5150,7 @@ function openGameOptions(fromController=false) {
   keys.clear();
   $('restart-gamepad').hidden = !fromController;
   $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
-  $('leave-game').hidden = !shared || html5Game;
+  $('leave-game').hidden = (!shared && !playExample) || html5Game;
   gameOptions.showModal();
 }
 $('restart-gamepad').onclick = ()=>{
@@ -5026,7 +5177,7 @@ function updateGamepad(dt,dialog) {
     return;
   }
   if(!usesPlayer())return;
-  if (!isPlatformCamera()) {
+  if (!isPlatformCamera() && !elevated()) {
     if (justPressed.camera && playerSettings.camera==='both') {
       zoomPlayCamera(isFirstPerson() ? defaultCameraDistance/minCameraDistance : 0);
     }
@@ -5114,13 +5265,13 @@ function renderVectorGame(now,previewPosition,view) {
     const disabled = new Set(drawingObjects().filter(editorSpawnDisabled).map(object=>object.id));
     const capacity = weaponById(playerSettings.weapon)?.capacity ?? 0;
     vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),vida:playerSettings.health,vidaMaxima:playerSettings.health,vidaPercentual:1,
-      municao:capacity,capacidade:capacity,pontos:0,variables:new Map()},projection,disabled,'idle',0);
+      municao:capacity,capacidade:capacity,pontos:0,coletados:0,objetivo:objectives[0]?.title??'',variables:new Map()},projection,disabled,'idle',0);
     return;
   }
   vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
     municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
-    pontos:playerProgress.points,variables:encounters.variables
+    pontos:playerProgress.points,coletados:collected.size,objetivo:objectives[playerProgress.stage]?.title??(won?translate('Objetivo alcançado!'):''),variables:encounters.variables
   },projection,new Set([...disabledObjectIds,...consumedHealing]),playerPose.movement,now);
 }
 let lastFrame;
@@ -5248,7 +5399,7 @@ renderer.setAnimationLoop(now=>{
   if (playing && !roomId && refreshWeapon(playerProgress,performance.now())) renderPlayerProgress();
   if (playing && usesPlayer() && weaponById(playerProgress.weapon)?.automatic && !document.querySelector('dialog[open]')) {
     if (cameraDrag && !cameraDrag.moved && performance.now()-cameraDrag.started>=mouseHoldDelay) cameraDrag.firing = true;
-    if (keys.has('f') || ((isFirstPerson() || isPlatformCamera()) ? automaticMousePress!==null : cameraDrag?.firing && !cameraDrag.moved)) fireEquippedWeapon();
+    if (keys.has('f') || ((isFirstPerson() || isPlatformCamera() || elevated()) ? automaticMousePress!==null : cameraDrag?.firing && !cameraDrag.moved)) fireEquippedWeapon();
   }
   const selectedLight=!playing && !previewingScene && selection.length===1 ? pointLights.get(meshes.get(selection[0].id)) : null;
   if(selectedLight?.isSpotLight){
@@ -5274,7 +5425,9 @@ renderer.setAnimationLoop(now=>{
     ?? (previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera);
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   updateCameraOverlay(view.userData.overlay);
-  renderer.render(scene,view);
+  if(playing && usesPlayer() && elevated())renderElevated(view);
+  else renderer.render(scene,view);
+  healthBars.update(playing&&!roomId?objects:[],meshes,view,objectHealthStates);
   for (const visual of previewHidden) visual.visible = true;
   renderVectorGame(now,previewingScene ? previewSpawn : null,view);
   if(revealGame && playing){
@@ -5476,7 +5629,10 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if(id==='graph'){
+      if(id==='lumina'){
+        const {dawnVillage}=await import('./examples/lumina.js');
+        demo=dawnVillage(makeId);
+      } else if(id==='graph'){
         const {graphExample}=await import('./examples/graph.js');
         demo=graphExample(makeId);
       } else if(id==='cofre'){
@@ -5506,6 +5662,15 @@ async function initialize() {
       $('title').value = demo.title;
       loadProjectScenes(demo);
       frameObjects();
+      if(playExample){
+        viewingDraft=true;
+        document.body.classList.add('shared','playing','published-play');
+        $('leave-game').href='/?aprender=1';
+        $('open-game-exit').hidden=false;
+        $('open-game-exit').onclick=()=>openGameOptions();
+        enterPlay();
+        revealGame=true;
+      }
     } else if (pageQuery.has('novo')) {
       const is2d=pageQuery.get('novo')==='2d';
       $('title').value=is2d ? 'Meu jogo 2D' : 'Meu novo jogo';

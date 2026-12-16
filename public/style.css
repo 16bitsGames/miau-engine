@@ -753,3 +753,8 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 #mesh-face-tools input{width:100%;height:32px}
 #mesh-face-tools label{flex:1;min-width:80px}
 #modeler-dialog .generated-tools button[aria-pressed=true]{background:#325e84;color:white;border-color:#85cbff}
+
+.object-life{position:absolute;pointer-events:none;transform:translate(-50%,-100%);width:clamp(42px,5vw,82px);height:8px;border:1px solid #fb9bb6;border-radius:6px;overflow:hidden;background:#241932;box-shadow:0 2px 3px #130c29aa;z-index:1}
+.object-life span{display:block;transform-origin:left;height:100%;background:linear-gradient(90deg,#ec3b69,#ff926d);transition:transform .12s}
+
+.combat-flash{position:absolute;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 7vw #fa3659}

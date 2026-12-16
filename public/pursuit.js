@@ -19,7 +19,15 @@ export function advancePursuit(actor,dt,target,solidBounds,openDoors,speed=actor
   if (!next) return false;
   const dx = next.x-position.x, dz = next.z-position.z;
   const length = Math.hypot(dx,dz);
-  const step = Math.min(length,dt*speed);
+  const gap=running ? actor.object?.components?.pursue?.stopDistance??0 : 0;
+  const remaining=gap ? Math.hypot(position.x-target.position.x,position.z-target.position.z)-gap : Infinity;
+  if(remaining<.001){
+    const yaw=Math.atan2(target.position.x-position.x,target.position.z-position.z);
+    actor.move(position.x,position.z,yaw,actor.stride,false,position.y,false);
+    actor.repath=0;
+    return true;
+  }
+  const step = Math.min(length,dt*speed,remaining);
   if (length<=step+.001) actor.index++;
   if (!step) return false;
   const x = position.x+dx/length*step, z = position.z+dz/length*step;

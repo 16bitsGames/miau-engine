@@ -23,6 +23,7 @@ export function t(value){
   let tr=lookup(key);
   if(!tr){
     tr=key.split(/( · | ↗| \+ |: | \| )/).map(part=>{
+      if(part==='E' && key.startsWith('E · '))return part;
       const direct=lookup(part);
       if(direct)return direct;
       const match=part.match(/^([^\d#]+?)\s+([#\d].*)$/);

@@ -58,3 +58,34 @@ export function makeItem(parts) {
   }
   return group;
 }
+
+// Batch only static catalogue models. Keep the source parts untouched for editing,
+// animated tracks and per-part collisions.
+export function sceneItem(item){
+  const group=makeItem(item.parts);
+  if(item.source!=='model'||item.collision==='parts'||item.animations?.length||item.parts.length<4)return group;
+  const positions=[],colors=[],point=new T.Vector3(),rgb=new T.Color();
+  for(const child of group.children){
+    child.updateMatrix();
+    const {geometry:g,material}=child;
+    const count=g.index?.count??g.attributes.position.count;
+    for(let k=0;k<count;k++){
+      const i=g.index?.getX(k)??k;
+      point.fromBufferAttribute(g.attributes.position,i).applyMatrix4(child.matrix);
+      const c=g.attributes.color?rgb.fromBufferAttribute(g.attributes.color,i):material.color;
+      positions.push(point.x,point.y,point.z);
+      colors.push(c.r,c.g,c.b);
+    }
+    material.dispose();
+    if(g.userData.editable)g.dispose();
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.userData.editable=true;
+  group.clear();
+  group.add(new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.65,side:T.DoubleSide})));
+  return group;
+}

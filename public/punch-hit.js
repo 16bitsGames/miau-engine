@@ -27,7 +27,7 @@ export function playerPunchTarget(origin,direction,range,targets) {
       if (distance>best) continue;
       if (distance>.001) {
         toward.divideScalar(distance);
-        if (toward.dot(direction)<.45) continue;
+        if (direction && toward.dot(direction)<.45) continue;
         if (shotTarget(origin,toward,cover.filter(other=>other!==entry),Math.max(0,distance-.02)).blocked) continue;
       }
       best = distance;

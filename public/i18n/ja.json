@@ -2048,7 +2048,6 @@
  "Cor final": "最終色",
  "Atraso inicial (s)": "開始遅延（秒）",
  "Executar ao iniciar": "開始時に実行",
- "Selecione uma peça 3D e marque Tween. Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "3D オブジェクトを選択して Tween を有効にします。位置、スケール、回転角度の目標値を X、Y、Z 軸の絶対値で指定します。フェードでは最終不透明度を 0（透明）から 1（不透明）まで指定し、必要に応じて色も設定します。衝突判定は維持されます。",
  "Defina o atraso e a duração em segundos. Marque Executar ao iniciar ou conecte um gatilho a Reproduzir Tween nos Eventos ou no Graph. Parar Tween mantém o valor atual. Reproduzir novamente reinicia o movimento da origem.": "遅延と長さを秒単位で設定します。「開始時に実行」を選ぶか、イベントまたは Graph でトリガーを「Tween を再生」に接続します。「Tween を停止」で現在の値が保持されます。再生し直すと初期値から始まります。",
  "Tween · Reproduzir Tween · Parar Tween": "Tween · Tween を再生 · Tween を停止",
  "Reproduzir Tween": "Tween を再生",
@@ -2067,7 +2066,16 @@
  "Projeto importado como novo rascunho.": "新しい下書きとしてインポートしました。",
  "Espaço insuficiente para os recursos do projeto.": "素材の保存容量が不足しています。",
  "Entre na sua conta para importar um projeto.": "ログインしてプロジェクトをインポートしてください。",
- "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "2D エディターで描画オブジェクトまたは UI 要素を選択し、プロパティで Tween を有効にします。X と Y で移動先または倍率（1 で元のサイズを維持）を、Z で回転角度（度）を指定します。テキストをクリックして動かすには、イベントで「クリック時」と「Tween を再生」を選択します。",
  "Ao clicar": "クリック時",
- "Alpha (0–1)": "アルファ (0–1)"
+ "Alpha (0–1)": "アルファ (0–1)",
+ "3D · Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "3D · 位置、スケール、回転角度の目標値を X、Y、Z 軸の絶対値で指定します。フェードでは最終不透明度を 0（透明）から 1（不透明）まで指定し、必要に応じて色も設定します。衝突判定は維持されます。",
+ "2D / UI · Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "2D / UI · X と Y で移動先または倍率（1 で元のサイズを維持）を、Z で回転角度（度）を指定します。テキストをクリックして動かすには、イベントで「クリック時」と「Tween を再生」を選択します。",
+ "Adicionar Componente": "コンポーネントを追加",
+ "Buscar componente...": "コンポーネントを検索...",
+ "Buscar componente": "コンポーネントを検索",
+ "Nenhum componente disponível.": "利用可能なコンポーネントはありません。",
+ "Remover componente": "コンポーネントを削除",
+ "· Tween": "· Tween",
+ "Em Propriedades, use Adicionar Componente. A lista mostra opções compatíveis. Use × para remover um componente. Só Tween aceita duas instâncias. Em Eventos e Graph, escolha Tween 1 ou Tween 2. Em scripts, use getComponent(\"Tween\") ou getComponent(\"Tween2\").": "プロパティで「コンポーネントを追加」を選ぶと、対応する項目のみ表示されます。× で削除できます。2 つ追加できるのは Tween のみです。イベントと Graph では Tween 1 または Tween 2 を選択します。 JavaScript: getComponent(\"Tween\") / getComponent(\"Tween2\").",
+ "Usar player na cena": "シーンでプレイヤーを使用"
 }

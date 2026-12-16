@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { makeAvatar,poseAvatar,disposeAvatar,actionPose,setAvatarWeapon } from './avatar.js';
 
-export function connectRoom({scene,world,room,localState,setStatus,setWorld,setActors,setVehicles,setPathTime,setDrops,setDialogue,setSelf,setScene,onEffect,onNetwork}) {
+export function connectRoom({scene,usesPlayer=()=>true,world,room,localState,setStatus,setWorld,setActors,setVehicles,setPathTime,setDrops,setDialogue,setSelf,setScene,onEffect,onNetwork}) {
   const peers = new Map();
   const endpoint = new URL('/api/rooms',location.href);
   endpoint.protocol = location.protocol==='https:' ? 'wss:' : 'ws:';
@@ -164,6 +164,7 @@ export function connectRoom({scene,world,room,localState,setStatus,setWorld,setA
       for (const peer of peers.values()) {
         const attack = !peer.pose.death && (actionPose('punch',(now-(peer.punchTime ?? -Infinity))/1000) ||
           actionPose('shoot',.29+(now-(peer.shotTime ?? -Infinity))/1000));
+        peer.view.visible=usesPlayer();
         poseAvatar(peer.model,{...peer.pose,...(attack || {})});
         peer.view.position.lerp(peer.target,smoothing);
         const angle = peer.yaw-peer.view.rotation.y;

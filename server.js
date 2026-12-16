@@ -127,6 +127,7 @@ const weaponCopy = z.object({
   capacity:z.number().int().min(1).max(999),reload:z.number().int().min(100).max(60000),damage:z.number().int().min(0).max(10000).optional()
 });
 const eventIdentity={
+  startDelay:z.number().nonnegative().optional(),
   eventId:z.number().int().positive().optional(),
   eventName:z.string().trim().min(1).max(60).optional()
 };
@@ -169,7 +170,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['giveItem','removeItem']),item:variableName,amount:z.number().int().min(1).max(999)}),
     z.object({action:z.literal('addScore'),amount:variableValue}),
     z.object({action:z.literal('punchPlayer'),target:z.uuid(),amount:z.number().int().min(1).max(1000),range:z.number().min(.1).max(10)}),
-    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff','playTween','stopTween']),target:z.uuid()}),
+    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff','playTween','stopTween']),target:z.uuid(),slot:z.enum(['tween','tween2']).optional()}),
     z.object({action:z.enum(['flashlightOn','flashlightOff'])}),
     z.object({action:z.literal('changeScene'),scene:z.union([z.literal('initial'),z.uuid()]),arrival:z.uuid().optional(),
       keepHealth:z.boolean(),keepInventory:z.boolean(),keepScore:z.boolean()}),
@@ -204,7 +205,7 @@ const placement = z.object({
   activation:z.object({channel:z.string().trim().min(1).max(40),startsDisabled:z.boolean().optional()}).optional(),
   features:z.object({pursue:pursueComponent.optional()}).optional(),
   components:z.object({
-    tween:tweenSchema.optional(),
+    tween:tweenSchema.optional(),tween2:tweenSchema.optional(),
     pursue:pursueComponent.optional(),
     checkpoint:z.object({}).optional(),
     seats:z.array(z.object({role:z.enum(['driver','passenger']),x:z.number().min(-8).max(8),
@@ -261,7 +262,7 @@ const sceneSchema = z.object({
     sunColor:z.string().regex(/^#[a-f0-9]{6}$/i),fog:z.boolean(),visibility:z.number().min(10).max(150)}).partial().optional(),
   hud:z.object({health:z.boolean(),collectibles:z.boolean(),points:z.boolean(),inventory:z.boolean(),objectives:z.boolean(),objectivesAtStart:z.boolean()}).partial().optional(),
   sceneRules:z.array(sceneEvent).max(24).optional(),
-  playerSettings:z.object({weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
+  playerSettings:z.object({enabled:z.boolean().optional(),weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
     jumpHeight:z.number().min(.2).max(8).optional(),jumpDuration:z.number().min(.25).max(2.5).optional(),
     maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform']),
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),

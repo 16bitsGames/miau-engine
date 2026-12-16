@@ -47,8 +47,8 @@ function loadEditor(){
         interface LabVector {x:number; y:number; z:number; set(x:number,y:number,z?:number):void}
         interface LabTransform {position:LabVector; rotation:LabVector; scale:LabVector; translate(x:number,y:number,z?:number):void; rotate(x:number,y:number,z:number):void}
         interface LabTween {play():void;stop():void;readonly duration:number;readonly delay:number;readonly type:string}
-        interface LabObject {id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:"Tween"):LabTween|null;getComponent(name:string):any}
-        declare class Component {id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:"Tween"):LabTween|null;getComponent(name:string):any}
+        interface LabObject {id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
+        declare class Component {id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
         declare const Scene:{find(name:string):LabObject;player:LabObject;load(name:string):void};
         interface RemotePlayer {id:string;position:number[]}
         declare const Network:{isServer:boolean;isClient:boolean;sender:RemotePlayer;localPlayer:RemotePlayer;players:RemotePlayer[];server(method:string,...args:any[]):void;all(method:string,...args:any[]):void;others(method:string,...args:any[]):void;send(player:RemotePlayer|string,method:string,...args:any[]):void};
@@ -204,7 +204,7 @@ export function setupScripts({read,save,targets,selected,apply,signal,runEvent,e
           const warning=apply(a,b,c);
           if(warning&&!warned.has(b)){warned.add(b);log('warn','Scripts',warning)}
         }
-        if(type==='effect')effect(a,b);
+        if(type==='effect')effect(a,b,c);
         if(type==='runEvent'&&Number.isSafeInteger(a)&&!multiplayer)runEvent(a);
         if(type==='signal'&&typeof a==='string'&&a.length<=60)signal(a);
       }

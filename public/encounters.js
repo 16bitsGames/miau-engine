@@ -29,6 +29,7 @@ export function createEncounters({
     }
     return flow;
   }
+  if(effect)effect.defer=(delay,callback)=>eventFlow().defer(delay,callback);
   if(effect)effect.complete=(rule,pass)=>eventFlow().complete(rule,undefined,pass);
 
   function reset() {

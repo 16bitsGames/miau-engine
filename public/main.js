@@ -1,3 +1,4 @@
+import {setupComponentPicker,tweenSlots} from './component-picker.js';
 import {createTweens,tweenDefaults,axes as tweenAxes} from './tween.js';
 import {t as translate} from './i18n.js';
 import {setupGraph} from './graph.js';
@@ -248,12 +249,15 @@ function syncVectorObjects() {
   ]));
   vectorSolids=vectorColliderEntries(vectorLayout).map(([id])=>[id,vectorMeshes.get(id).userData.bounds]);
 }
+function startTweens(id,components){
+  for(const slot of tweenSlots)if(components?.[slot]?.autoPlay)tweens.play(id,slot);
+}
 function syncTweenBounds(){
   if(!tweens.poses.size)return;
   syncVectorObjects();
   for(const item of vectorLayout?.elements??[]){
     const pose=tweens.poses.get(item.id),mesh=vectorMeshes.get(item.id);
-    if(!mesh||!pose||item.tween?.type==='fade')continue;
+    if(!mesh||!pose)continue;
     mesh.userData.bounds.copy(tweenBounds(item,pose)).getCenter(mesh.position);
   }
 }
@@ -264,7 +268,7 @@ function drawingObjects() {
 function interfaceObjects(){
   return (vectorLayout?.elements??[]).filter(item=>item.layer!=='world').map(item=>({
     id:item.id,vectorId:item.id,interfaceLayer:item.layer,name:item.name,behavior:'decor',
-    x:item.x,y:item.y,z:0,components:item.tween?{tween:item.tween}:{},eventRules:item.eventRules??[]
+    x:item.x,y:item.y,z:0,components:{tween:item.tween,tween2:item.tween2},eventRules:item.eventRules??[]
   }));
 }
 function sceneEventObjects() {
@@ -858,20 +862,26 @@ function objectRow(object,name,groupMembers=null) {
   const events = document.createElement('button');
   events.type = 'button';
   events.className = 'object-events';
-  events.textContent = 'Eventos';
-  events.setAttribute('aria-label','Editar eventos de '+name);
+  button.title=name;
   events.onclick = ()=>openEventSheet(object.id,true);
   const rename=document.createElement('button');
   rename.type='button';
   rename.className='object-rename';
-  rename.textContent='✎';
-  rename.title='Renomear peça';
-  rename.setAttribute('aria-label','Renomear '+name);
   rename.onclick=()=>openRenamePiece(object);
-  row.append(button,events,graphButton(object.id,name),rename);
+  row.append(button,...objectShortcuts(events,object.id,name),
+    objectShortcut(rename,'Renomear peça','M15 5l4 4M3 21l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16z',name));
   return row;
 }
-function drawingShortcut(button,label,path,name){
+function scriptShortcut(button,name){
+  return objectShortcut(button,'Scripts','M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',name);
+}
+function objectShortcuts(events,id,name){
+  return [
+    objectShortcut(events,'Eventos','M14 2 4 14h7l-1 8 10-12h-7z',name),
+    objectShortcut(graphButton(id,name),'Graph','M2 9h6v6H2zM16 3h6v6h-6zM16 15h6v6h-6zM8 12h4V6h4M12 12v6h4',name)
+  ];
+}
+function objectShortcut(button,label,path,name){
   button.title=translate(label);
   button.setAttribute('aria-label',button.title+' · '+name);
   button.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>';
@@ -901,21 +911,21 @@ function renderSceneObjects() {
   const playerEvents = document.createElement('button');
   playerEvents.type = 'button';
   playerEvents.className = 'object-events';
-  playerEvents.textContent = 'Eventos';
-  playerEvents.setAttribute('aria-label','Editar eventos do jogador');
   playerEvents.onclick = ()=>openEventSheet(playerSource.id,true);
   const properties = document.createElement('button');
   properties.type = 'button';
   properties.className = 'object-events';
-  properties.textContent = 'Propriedades';
-  properties.setAttribute('aria-label','Propriedades do jogador');
   properties.onclick = openPlayerSettings;
   const scriptButton=document.createElement('button');
   scriptButton.type='button';
   scriptButton.className='object-events';
-  scriptButton.textContent='Scripts';
   scriptButton.onclick=()=>scriptHost.open('player');
-  playerEntry.append(playerName,properties,playerEvents,scriptButton,graphButton("player","Jogador"));
+  const playerLabel=translate('Jogador');
+  playerName.title=playerLabel;
+  playerEntry.append(playerName,
+    objectShortcut(properties,'Propriedades','M3 7h3m6 0h9M3 17h9m6 0h3M6 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 17a3 3 0 1 0 6 0 3 3 0 1 0-6 0',playerLabel),
+    ...objectShortcuts(playerEvents,'player',playerLabel),
+    scriptShortcut(scriptButton,playerLabel));
   const rows = [playerEntry];
   const drawings=vectorEditor.list();
   const objectList=$('objects');
@@ -950,9 +960,8 @@ function renderSceneObjects() {
         scripts.type='button';scripts.classList.add('object-events','vector-scripts');
         scripts.onclick=()=>scriptHost.open(drawing.id);
         row.append(
-          drawingShortcut(events,'Eventos','M14 2 4 14h7l-1 8 10-12h-7z',drawing.name),
-          drawingShortcut(graphButton(drawing.id,drawing.name),'Graph','M2 9h6v6H2zM16 3h6v6h-6zM16 15h6v6h-6zM8 12h4V6h4M12 12v6h4',drawing.name),
-          drawingShortcut(scripts,'Scripts','M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',drawing.name)
+          ...objectShortcuts(events,drawing.id,drawing.name),
+          scriptShortcut(scripts,drawing.name)
         );
       }
       group.append(row);
@@ -1295,7 +1304,7 @@ function isChaseTarget(object) {
   return Boolean(object.components?.pursue) || object.behavior==='monster-spawn';
 }
 function setObjectEnabled(object,enabled) {
-  if(enabled&&disabledObjectIds.has(object.id)&&object.components?.tween?.autoPlay)tweens.play(object.id);
+  if(enabled&&disabledObjectIds.has(object.id))startTweens(object.id,object.components);
   if (enabled) disabledObjectIds.delete(object.id);
   else disabledObjectIds.add(object.id);
   if (!object.vectorId && !isEncounterMarker(object)) meshes.get(object.id).visible = enabled;
@@ -1323,6 +1332,7 @@ $('activation-channel').onchange = event=>editScene(()=>{
   else delete object.activation;
   showObjectActivation(object);
 });
+const refreshComponents=setupComponentPicker();
 function showObjectComponents(object) {
   $('open-dialogue-editor').hidden=!object;
   showObjectActivation(object);
@@ -1365,17 +1375,19 @@ function showObjectComponents(object) {
   $('point-light-angle-field').hidden=!spotlight;
   $('spotlight-direction').hidden=!spotlight;
   for (const [field,fallback] of Object.entries(defaultPointLight)) $('point-light-'+field).value = light?.[field] ?? fallback;
-  const tween=object?.components?.tween;
-  $('tween-enabled').checked=Boolean(tween);
-  $('tween-settings').hidden=!tween;
-  if(tween){
-    for(const key of ['type','delay','duration','x','y','z','alpha'])$('tween-'+key).value=tween[key];
-    $('tween-axes').hidden=tween.type==='fade';
-    $('tween-fade').hidden=tween.type!=='fade';
-    $('tween-tint').checked=Boolean(tween.color);
-    $('tween-color').hidden=!tween.color;
-    $('tween-color').value=tween.color??'#ffffff';
-    $('tween-autoplay').checked=tween.autoPlay;
+  for(const slot of tweenSlots){
+    const tween=object?.components?.[slot];
+    $(slot+'-enabled').checked=Boolean(tween);
+    $(slot+'-settings').hidden=!tween;
+    if(tween){
+      for(const key of ['type','delay','duration','x','y','z','alpha'])$(slot+'-'+key).value=tween[key];
+      $(slot+'-axes').hidden=tween.type==='fade';
+      $(slot+'-fade').hidden=tween.type!=='fade';
+      $(slot+'-tint').checked=Boolean(tween.color);
+      $(slot+'-color').hidden=!tween.color;
+      $(slot+'-color').value=tween.color??'#ffffff';
+      $(slot+'-autoplay').checked=tween.autoPlay;
+    }
   }
   const emitter=object?.components?.particles;
   $('particles-enabled').checked=Boolean(emitter);
@@ -1395,6 +1407,7 @@ function showObjectComponents(object) {
   $('touch-heal-settings').hidden = !healing;
   $('touch-heal-amount').value = healing?.amount ?? defaultTouchHeal.amount;
   $('touch-heal-consume').checked = healing?.consume ?? defaultTouchHeal.consume;
+  refreshComponents();
 }
 function removeObjectLight(mesh) {
   const light=pointLights.get(mesh);
@@ -1476,7 +1489,7 @@ function hasObjectLight(object){
 }
 function updateFlashlight(){
   if(!flashlight)return;
-  flashlight.visible=Boolean(playing && health && playerSettings.flashlight && flashlightOn);
+  flashlight.visible=Boolean(playing && usesPlayer() && health && playerSettings.flashlight && flashlightOn);
   if(!flashlight.visible)return;
   if(isFirstPerson()){
     camera.getWorldDirection(flashlightDirection);
@@ -1523,21 +1536,23 @@ for (const [id,component,initial] of [
     setObjectComponent(object,component,event.target.checked ? {...initial} : null);
   });
 }
-$('tween-enabled').onchange=e=>editScene(()=>{
-  const [object]=selection;
-  if(selection.length===1)setObjectComponent(object,'tween',e.target.checked?tweenDefaults(object):null);
-});
-$('tween-type').onchange=e=>editScene(()=>{
-  const [object]=selection,old=object.components.tween;
-  const next=tweenDefaults(object,e.target.value);
-  setObjectComponent(object,'tween',{...next,delay:old.delay,duration:old.duration,autoPlay:old.autoPlay});
-});
-for(const key of ['delay','duration','x','y','z','alpha','autoplay','color','tint']){
-  $('tween-'+key).onchange=({target})=>{
-    const value=target.type==='number'?target.valueAsNumber:target.type==='checkbox'?target.checked:target.value;
-    if(!target.checkValidity()||Number.isNaN(value)){showObjectComponents(selection[0]);return}
-    editScene(()=>key==='tint'?updateComponentField('tween','color',value?'#ffffff':undefined):updateComponentField('tween',key==='autoplay'?'autoPlay':key,value));
-  };
+for(const slot of tweenSlots){
+  $(slot+'-enabled').onchange=e=>editScene(()=>{
+    const [object]=selection;
+    if(selection.length===1)setObjectComponent(object,slot,e.target.checked?tweenDefaults(object):null);
+  });
+  $(slot+'-type').onchange=e=>editScene(()=>{
+    const [object]=selection,old=object.components[slot];
+    const next=tweenDefaults(object,e.target.value);
+    setObjectComponent(object,slot,{...next,delay:old.delay,duration:old.duration,autoPlay:old.autoPlay});
+  });
+  for(const key of ['delay','duration','x','y','z','alpha','autoplay','color','tint']){
+    $(slot+'-'+key).onchange=({target})=>{
+      const value=target.type==='number'?target.valueAsNumber:target.type==='checkbox'?target.checked:target.value;
+      if(!target.checkValidity()||Number.isNaN(value)){showObjectComponents(selection[0]);return}
+      editScene(()=>key==='tint'?updateComponentField(slot,'color',value?'#ffffff':undefined):updateComponentField(slot,key==='autoplay'?'autoPlay':key,value));
+    };
+  }
 }
 function updateComponentField(component,field,value) {
   const [object] = selection;
@@ -1610,7 +1625,15 @@ function syncPlayerCameraFields(){
   $('player-perspective-field').hidden=playerCameraType.value==='platform';
 }
 playerCameraType.onchange=syncPlayerCameraFields;
+const usesPlayer=()=>playerSettings.enabled!==false;
+const playerEnabled=$('player-enabled');
+function syncPlayerEnabled(){
+  $('player-options').disabled=!playerEnabled.checked;
+}
+playerEnabled.onchange=syncPlayerEnabled;
 function openPlayerSettings() {
+  playerEnabled.checked=usesPlayer();
+  syncPlayerEnabled();
   $('player-weapon').replaceChildren(new Option('Nenhuma',''),...weaponEntries(playerSettings.weapon).map(([id,weapon])=>new Option(weapon.name,id)));
   $('player-weapon').value = playerSettings.weapon ?? '';
   $('player-health').value = playerSettings.health;
@@ -1632,7 +1655,7 @@ $('player-settings-form').onsubmit = event=>{
   event.preventDefault();
   const weapon = $('player-weapon').value;
   editScene(()=>{
-    playerSettings = {weapon:weaponById(weapon) ? weapon : null,
+    playerSettings = {enabled:playerEnabled.checked,camera:playerCameraType.value==='platform'?'platform':playerPerspective.value,weapon:weaponById(weapon) ? weapon : null,
       health:Math.round(componentNumber($('player-health'),defaultPlayerSettings.health)),
       speed:componentNumber($('player-speed'),defaultPlayerSettings.speed),
       jumpHeight:componentNumber($('player-jump-height'),defaultPlayerSettings.jumpHeight),
@@ -2293,7 +2316,7 @@ let cameraDrag;
 let automaticMousePress = null;
 const mouseHoldDelay = 180;
 function isFirstPerson() {
-  if (isPlatformCamera()) return false;
+  if (!usesPlayer() || isPlatformCamera()) return false;
   return playerSettings.camera==='first' || (playerSettings.camera==='both' && playCameraDistance===minCameraDistance);
 }
 function isPlatformCamera(){return vectorLayout?.mode==='2d' || playerSettings.camera==='platform';}
@@ -2302,7 +2325,7 @@ function hasMouseLock() {
 }
 function updatePlayCameraMode() {
   const firstPerson = isFirstPerson();
-  avatar.visible = !firstPerson;
+  avatar.visible = usesPlayer() && !firstPerson;
   $('crosshair').hidden = !firstPerson;
   const firstPersonHint = hasMouseLock()
     ? 'Primeira pessoa · Mova o mouse para olhar · Esc libera o cursor'
@@ -2351,7 +2374,7 @@ function stopCameraDrag() {
   if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
 }
 canvas.addEventListener('pointerdown',event=>{
-  if (!playing || cameraDrag || event.pointerType!=='mouse' || event.button!==0 || document.querySelector('dialog[open]')) return;
+  if (!playing || !usesPlayer() || cameraDrag || event.pointerType!=='mouse' || event.button!==0 || document.querySelector('dialog[open]')) return;
   if(isPlatformCamera()){
     if(weaponById(playerProgress.weapon)?.automatic){
       automaticMousePress=event.pointerId;
@@ -2414,7 +2437,7 @@ function zoomPlayCamera(factor,lockOnEnter=false) {
   followAvatar(0);
 }
 canvas.addEventListener('wheel',event=>{
-  if (!playing || event.ctrlKey || event.metaKey || !event.deltaY) return;
+  if (!playing || !usesPlayer() || event.ctrlKey || event.metaKey || !event.deltaY) return;
   if (playerSettings.camera==='first' || isPlatformCamera()) { event.preventDefault(); return; }
   event.preventDefault();
   const pixelsPerUnit = event.deltaMode===1 ? 16 : event.deltaMode===2 ? canvas.clientHeight : 1;
@@ -2721,8 +2744,8 @@ function restoreRuntimeProperties() {
   }
 }
 function presentEventEffect(action) {
-  if(action.action==='playTween')return tweens.play(action.target);
-  if(action.action==='stopTween')return tweens.stop(action.target);
+  if(action.action==='playTween')return tweens.play(action.target,action.slot);
+  if(action.action==='stopTween')return tweens.stop(action.target,action.slot);
   if(action.dataFrom && (action.action==='consoleLog'||action.action==='showMessage')){
     const data=sceneRules.find(r=>r.eventId===action.dataFrom)?.graph?.data;
     const value=data==='health'?health:data==='maxHealth'?playerSettings.health:data==='points'?playerProgress.points:action.text;
@@ -2917,6 +2940,7 @@ function enterPlay(transition) {
   grid.visible=false;
   outline.visible=false;
   document.body.classList.add('playing');
+  document.body.classList.toggle('without-player',!usesPlayer());
   $('play').textContent=shared || viewingDraft ?'↻ Reiniciar':'■ Voltar ao editor';
   updatePlayCameraMode();
   $('health').hidden = hud.health===false;
@@ -2955,7 +2979,7 @@ function exitPlay() {
   attachSelection();
   avatar.visible=false;
   $('crosshair').hidden = true;
-  document.body.classList.remove('playing');
+  document.body.classList.remove('playing','without-player');
   $('play').textContent='▶ Testar jogo';
   vectorEditor.refresh();
   updateEditorHint();
@@ -3056,11 +3080,12 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   updateAvatarBox();
   touchContactBox.copy(avatarBox).expandByScalar(.015);
   scriptKeys.clear();
-  if(!keepCheckpoint)for(const item of vectorLayout?.elements??[])if(item.tween?.autoPlay&&!disabledObjectIds.has(item.id))tweens.play(item.id);
-  if(!keepCheckpoint)for(const object of objects)if(object.components?.tween?.autoPlay&&!disabledObjectIds.has(object.id))tweens.play(object.id);
+  if(!keepCheckpoint)for(const item of vectorLayout?.elements??[])if(!disabledObjectIds.has(item.id))startTweens(item.id,item);
+  if(!keepCheckpoint)for(const object of objects)if(!disabledObjectIds.has(object.id))startTweens(object.id,object.components);
   scriptHost.start(roomId);
   if(!keepCheckpoint)for(const item of interfaceObjects())encounters.objectEvent('uiStart',item);
   encounters.update(0);
+  if(!usesPlayer())return;
   resetRace();
   updateDoorHint();
   score();
@@ -3566,8 +3591,8 @@ const encounters = createEncounters({
   eventObjects:()=>[...sceneEventObjects(),...interfaceObjects()],
   doorFor:object=>object?.behavior==='door'?open=>changeDoor(meshes.get(object.id),open):undefined,
   complete:name=>scriptHost.event('*','OnEventComplete',name),
-  player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
-  triggerZones:()=>shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
+  player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>!usesPlayer() || shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
+  triggerZones:()=>!usesPlayer() || shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
   isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
   distanceTo:mesh=>mesh.visible ? mesh.userData.bounds.distanceToPoint(avatar.position) : Infinity,
   canSee:(mesh,config)=>mesh.visible && Boolean(health) &&
@@ -3576,7 +3601,7 @@ const encounters = createEncounters({
   channelTargets:(channel,enabled)=>sceneEventObjects().filter(object=>disabledObjectIds.has(object.id)===enabled &&
     activationSpec(object)?.channel===channel && !consumedHealing.has(object.id) && !collected.has(object.id)),
   setEnabled:setObjectEnabled,effect:presentEventEffect,diagnose:recordEventResult,items:()=>playerProgress.items,
-  enabledChasers:()=>shared && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
+  enabledChasers:()=>!usesPlayer() || shared && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
     !consumedHealing.has(object.id) && !collected.has(object.id)),
   chaseVision:object=>object.components?.pursue?.vision,
   chaseSpeed:object=>object.components?.pursue?.speed ?? 4.3,
@@ -3795,7 +3820,9 @@ function walk(dt,dx,dz,feet,solids) {
     }
   }
   const surface = terrainHeight(terrain,p.x,p.z);
-  if (Math.abs(p.x)<=80 && Math.abs(p.z)<=80 && nextFeet<=surface && (terrain || (vectorLayout?.mode!=='2d' && feet>=-.04))) {
+  // Keep the player from falling and restarting a 2D intro made only of UI.
+  const uiOnly=vectorLayout?.mode==='2d' && !objects.length && vectorLayout.elements.every(item=>item.layer==='hud');
+  if (Math.abs(p.x)<=80 && Math.abs(p.z)<=80 && nextFeet<=surface && (terrain || ((vectorLayout?.mode!=='2d'||uiOnly) && feet>=-.04))) {
     nextFeet=surface;
     grounded=true;
     velocity=0;
@@ -3837,7 +3864,7 @@ function updatePaths(dt){
     const mesh=meshes.get(object.id);
     const bounds=mesh.userData.bounds;
     const {x,y,z}=pathPosition(path,next);
-    if(!rider && mesh.visible && object.behavior==='solid' && grounded && !swimming && !driving && !roomCar &&
+    if(usesPlayer() && !rider && mesh.visible && object.behavior==='solid' && grounded && !swimming && !driving && !roomCar &&
       Math.abs(bounds.max.y-feet)<.08 && player.x>=bounds.min.x && player.x<=bounds.max.x &&
       player.z>=bounds.min.z && player.z<=bounds.max.z && next-pathClock<.2){
       rider={mesh,dx:x-mesh.position.x,dy:y-mesh.position.y,dz:z-mesh.position.z};
@@ -3860,6 +3887,11 @@ function simulate(dt,elapsed=dt) {
   tweens.update(elapsed);
   syncTweenBounds();
   updatePaths(dt);
+  if(!usesPlayer()){
+    encounters.update(dt,elapsed);
+    followAvatar(0);
+    return;
+  }
   if (deathTime!==null) {
     if(swimming)resetSwimming();
     deathTime += dt;
@@ -4147,6 +4179,11 @@ window.addEventListener('keydown',event=>{
     return;
   }
   if (document.querySelector('dialog[open]') || !playing || event.target.matches?.('input,textarea,select,[contenteditable]')) return;
+  if(!usesPlayer()){
+    if(key==='escape'&&!shared)exitPlay();
+    else if(!event.ctrlKey&&!event.metaKey&&!event.altKey)scriptKeys.add(key);
+    return;
+  }
   if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
       health && !won && /^[a-z0-9 ]$/.test(key)) {
     fireInputRule(key);
@@ -4574,7 +4611,7 @@ function joinRoom() {
   resetPaths();
   encounters.reset();
   multiplayer = connectRoom({
-    scene,world:shared,room:roomId,onNetwork:scriptHost.network,
+    scene,usesPlayer,world:shared,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
     setStatus:text=>{ $('room-status').textContent = text; },
@@ -4925,6 +4962,7 @@ function updateGamepad(dt,dialog) {
     gamepadFrame = null;
     return;
   }
+  if(!usesPlayer())return;
   if (!isPlatformCamera()) {
     if (justPressed.camera && playerSettings.camera==='both') {
       zoomPlayCamera(isFirstPerson() ? defaultCameraDistance/minCameraDistance : 0);
@@ -5008,11 +5046,11 @@ function renderVectorGame(now,previewPosition,view) {
   if (previewingScene) {
     const disabled = new Set(drawingObjects().filter(editorSpawnDisabled).map(object=>object.id));
     const capacity = weaponById(playerSettings.weapon)?.capacity ?? 0;
-    vectorStage.update(vectorLayout,{vida:playerSettings.health,vidaMaxima:playerSettings.health,vidaPercentual:1,
+    vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),vida:playerSettings.health,vidaMaxima:playerSettings.health,vidaPercentual:1,
       municao:capacity,capacidade:capacity,pontos:0,variables:new Map()},projection,disabled,'idle',0);
     return;
   }
-  vectorStage.update(vectorLayout,{
+  vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
     municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
     pontos:playerProgress.points,variables:encounters.variables
@@ -5021,7 +5059,7 @@ function renderVectorGame(now,previewPosition,view) {
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
 const scriptHost=setupScripts({
-  read:()=>sceneScripts,
+  read:()=>playing&&!usesPlayer()?sceneScripts.map(s=>({...s,bindings:s.bindings.filter(b=>b.target!=='player')})):sceneScripts,
   rpc:(key,method,args)=>multiplayer?.rpc(key,method,args),
   save:scripts=>editScene(()=>{sceneScripts=scripts}),
   selected:()=>vectorEditor.isActive()?vectorEditor.selectionId():selection[0]?.id,
@@ -5029,10 +5067,10 @@ const scriptHost=setupScripts({
     ...(vectorLayout?.elements??[]).map(o=>({id:o.id,name:'2D · '+o.name}))],
   runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
-  effect(kind,value){
+  effect(kind,value,slot){
     if(!playing)return;
     if(kind==='playTween'||kind==='stopTween'){
-      if(typeof value==='string')presentEventEffect({action:kind,target:value});
+      if(typeof value==='string')presentEventEffect({action:kind,target:value,slot:slot==='tween2'?'tween2':'tween'});
       return;
     }
     if(roomId&&!['message','sound'].includes(kind))return;
@@ -5078,7 +5116,7 @@ function scriptInputKeys(){
   return input;
 }
 function scriptObjects(){
-  const rows=[{id:'player',name:'Jogador',enabled:true,health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
+  const rows=[{id:'player',name:'Jogador',enabled:usesPlayer(),health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
   for(const obj of [...sceneEventObjects(),...interfaceObjects()]){
     const mesh=eventMesh(obj);
     const data=obj.vectorId?vectorLayout.elements.find(item=>item.id===obj.id):obj;
@@ -5091,7 +5129,7 @@ function scriptObjects(){
       if(key==='light'||key==='particles')components[key].enabled=!disabledEffects[key].has(id);
     }
     rows.push({id,components,name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
-      trigger:obj.behavior==='trigger',enabled:!disabledObjectIds.has(id),touch:obj.behavior==='trigger'?insideTrigger(mesh,avatar.position):!!mesh?.userData.bounds&&touchesPlayer(obj,mesh)});
+      trigger:obj.behavior==='trigger',enabled:!disabledObjectIds.has(id),touch:usesPlayer()&&(obj.behavior==='trigger'?insideTrigger(mesh,avatar.position):!!mesh?.userData.bounds&&touchesPlayer(obj,mesh))});
   }
   return rows;
 }
@@ -5140,7 +5178,7 @@ renderer.setAnimationLoop(now=>{
     }
   }
   if (playing && !roomId && refreshWeapon(playerProgress,performance.now())) renderPlayerProgress();
-  if (playing && weaponById(playerProgress.weapon)?.automatic && !document.querySelector('dialog[open]')) {
+  if (playing && usesPlayer() && weaponById(playerProgress.weapon)?.automatic && !document.querySelector('dialog[open]')) {
     if (cameraDrag && !cameraDrag.moved && performance.now()-cameraDrag.started>=mouseHoldDelay) cameraDrag.firing = true;
     if (keys.has('f') || ((isFirstPerson() || isPlatformCamera()) ? automaticMousePress!==null : cameraDrag?.firing && !cameraDrag.moved)) fireEquippedWeapon();
   }

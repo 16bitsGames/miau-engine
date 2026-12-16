@@ -72,7 +72,7 @@ function environment(){
       if(!Object.hasOwn(this.components??{},key))return null;
       return new Proxy({},{
         get:(_,field)=>{
-          if(key==='tween'&&(field==='play'||field==='stop'))return ()=>send('effect',field+'Tween',obj.id);
+          if((key==='tween'||key==='tween2')&&(field==='play'||field==='stop'))return ()=>send('effect',field+'Tween',obj.id,key);
           return obj.components[key]?.[field];
         },
         set:(_,field,value)=>{

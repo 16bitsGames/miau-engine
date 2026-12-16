@@ -622,6 +622,12 @@ if(document.documentElement.dataset.gameLoading){
   <p id="transfer-status" role="status"></p>
   <a id="transfer-open" class="dialog-link primary" hidden>Abrir projeto importado</a>
 </dialog>
+<dialog id="component-picker" aria-labelledby="component-title">
+  <div class="dialog-head"><h2 id="component-title">Adicionar Componente</h2><form method="dialog"><button aria-label="Fechar">×</button></form></div>
+  <input id="component-search" type="search" placeholder="Buscar componente..." aria-label="Buscar componente">
+  <div id="component-options"></div>
+  <p id="component-empty" hidden>Nenhum componente disponível.</p>
+</dialog>
 <dialog id="main-menu" aria-labelledby="main-menu-heading">
   <div class="dialog-head"><h2 id="main-menu-heading">Menu</h2><form method="dialog"><button aria-label="Dispensar menu">×</button></form></div>
   <nav aria-label="Opções do menu">
@@ -670,6 +676,8 @@ if(document.documentElement.dataset.gameLoading){
 <dialog id="player-settings" aria-labelledby="player-settings-heading">
 <div class="dialog-head"><h2 id="player-settings-heading">Propriedades do jogador</h2><form method="dialog"><button aria-label="Fechar propriedades do jogador">×</button></form></div>
 <form id="player-settings-form">
+<label class="feature-check"><input id="player-enabled" type="checkbox" checked> Usar player na cena</label>
+<fieldset id="player-options">
 <label>Arma equipada<select id="player-weapon"></select></label>
 <label>Vida inicial<input id="player-health" type="number" min="1" max="1000" required></label>
 <label>Velocidade de caminhada (unidades/s)<input id="player-speed" type="number" min="0.5" max="20" step="0.1" required></label>
@@ -682,6 +690,7 @@ if(document.documentElement.dataset.gameLoading){
 <label id="player-perspective-field">Visão disponível<select id="player-perspective"><option value="both">Terceira e primeira pessoa (rodinha)</option><option value="third">Somente terceira pessoa</option><option value="first">Somente primeira pessoa</option></select></label>
 <label>Dano do soco do jogador<input id="player-punch-damage" type="number" min="1" max="1000" required></label>
 <label>Alcance do soco do jogador<input id="player-punch-range" type="number" min=".1" max="10" step="any" required></label>
+</fieldset>
 <button type="submit">Aplicar propriedades</button>
 </form>
 </dialog>

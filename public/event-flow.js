@@ -63,11 +63,21 @@ export function createEventFlow(entries,execute,notify){
     path=visited;
     try{return execute(entry,context)}finally{path=previous}
   }
+  function defer(delay,callback){
+    if(pending.length>=4096)return false;
+    pending.push({at:now+delay,callback,visited:path});
+    return true;
+  }
   function tick(time){
     now=time;
     const due=pending.filter(item=>item.at<=now).sort((a,b)=>a.at-b.at);
     pending=pending.filter(item=>item.at>now);
-    for(const item of due)run(item.id,item.context,item.visited);
+    for(const item of due){
+      if(!item.callback){run(item.id,item.context,item.visited);continue}
+      const previous=path;
+      path=item.visited;
+      try{item.callback()}finally{path=previous}
+    }
   }
-  return {complete,run,tick};
+  return {complete,run,tick,defer};
 }

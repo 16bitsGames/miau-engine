@@ -85,7 +85,7 @@ function renderField(label,value,change,options) {
     if (input.type==='number') {
       next = input.value==='' && options.optional ? undefined
         : Number.isFinite(input.valueAsNumber)
-          ? Math.min(Number(input.max),Math.max(Number(input.min),options.step==='any' ? input.valueAsNumber : Math.round(input.valueAsNumber)))
+          ? Math.min(input.max===""?Infinity:Number(input.max),Math.max(Number(input.min),options.step==='any' ? input.valueAsNumber : Math.round(input.valueAsNumber)))
           : value;
     } else if (input.type==='text') {
       next = next.trim() || (options.optional ? undefined : value || 'principal');
@@ -222,7 +222,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const stages = objectives();
     const destinations=sceneTargets();
     const targetsByEffect={
-      tween:sources().filter(o=>o.components?.tween),
+      tween:sources().filter(o=>o.components?.tween||o.components?.tween2),
       light:sources().filter(hasObjectLight),
       particles:sources().filter(object=>object.components?.particles)
     };
@@ -250,7 +250,8 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       if(effect){
         if(effect.component==='flashlight')return {action:value};
         const targets=targetsByEffect[effect.component];
-        return {action:value,target:(targets.some(o=>o.id===zone?.id) ? zone.id : targets[0]?.id) ?? current.target};
+        const target=targets.find(o=>o.id===zone?.id)??targets[0];
+        return {action:value,target:target?.id??current.target,...(effect.component==='tween'&&!target?.components?.tween?{slot:'tween2'}:{})};
       }
       if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
       if (value==='changeProperty') {
@@ -340,6 +341,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             : current.actions.map(action=>usesDoor(action.action) ? {action:'enable',channel:'principal',execution:'all'} : action)}),true);
           list.children[index]?.querySelector('.event-timing summary')?.focus();
         },groups),
+        renderField('Atraso inicial (s)',rule.startDelay??0,value=>patchRule(index,current=>({...current,startDelay:value})),{type:'number',min:0,step:'any'}),
         renderField('Chance (%)',rule.chance,value=>patchRule(index,current=>({...current,chance:value})),{type:'number',min:0,max:100})
       );
       if (zone) conditions.append(
@@ -443,7 +445,15 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         const effect=targetedEffects[action.action];
         if(effect){
           const objects=targetsByEffect[effect.component];
-          if(objects){
+          if(objects&&effect.component==='tween'){
+            const choices=objects.flatMap(o=>['tween','tween2'].flatMap((slot,i)=>o.components[slot]?[[o.id+':'+slot,sourceName(o)+' · Tween '+(i+1)]]:[]));
+            const selected=action.target+':'+(action.slot??'tween');
+            if(!choices.some(([id])=>id===selected))choices.unshift([selected,'Objeto indisponível']);
+            row.append(renderField('Objeto alvo',selected,value=>{
+              const [target,slot]=value.split(':');
+              patchAction(index,actionIndex,current=>({...current,target,slot}));
+            },choices));
+          }else if(objects){
             const targets=objects.map((object,i)=>[object.id,sourceName(object)+' · X '+object.x+' / Z '+object.z+' · '+(i+1)]);
             if(!objects.some(object=>object.id===action.target))targets.unshift([action.target,'Objeto indisponível']);
             row.append(renderField('Objeto alvo',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),targets));
@@ -589,7 +599,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const rules = rulesFor(zone);
     if (rules.length>=24) return;
     saveRules(zone,[...rules,{event:zone?.behavior==='player' ? 'jump' : zone?.interfaceLayer ? 'uiStart' : zone ? 'enter' : 'start',chance:100,interval:12,
-      actions:zone?.components?.tween?[{action:'playTween',target:zone.id}]:[{action:'enable',channel:rules[0]?.actions.find(action=>action.channel)?.channel ?? 'principal',execution:'all'}]}]);
+      actions:zone?.components?.tween||zone?.components?.tween2?[{action:'playTween',target:zone.id,slot:zone.components.tween?'tween':'tween2'}]:[{action:'enable',channel:rules[0]?.actions.find(action=>action.channel)?.channel ?? 'principal',execution:'all'}]}]);
     render();
   };
   selector.onchange = render;

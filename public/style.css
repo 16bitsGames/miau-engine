@@ -186,7 +186,11 @@ body.playing #open-lighting{display:none}.lighting-controls{display:grid;grid-te
 
 .weapon-editor-actions{display:flex;gap:6px;flex-wrap:wrap}
 
-.player-entry{flex-wrap:wrap}#player-settings-form label{margin-bottom:10px}
+#objects .player-entry{grid-template-columns:minmax(0,1fr) repeat(4,28px);gap:3px}
+#objects .player-entry span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:4px}
+#objects .player-entry button{display:grid;place-items:center;min-width:0;height:30px;padding:0}
+@container (max-width:195px){#objects .player-entry{grid-template-columns:minmax(0,1fr) repeat(4,24px);gap:2px}}
+#player-settings-form label{margin-bottom:10px}
 
 .avatar-proportions{margin:0;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0}
 .avatar-proportions legend{padding:0 5px;font-size:.88rem}
@@ -657,18 +661,36 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 header select[data-language]{width:105px;min-width:0;padding:6px;border:1px solid #646871;border-radius:5px;background:#292c34;color:#fff;font:inherit;font-size:13px}
 .editor-theme>header select[data-language]{width:86px}
 @media(max-width:1500px){.editor-theme>header{flex-wrap:wrap}.editor-theme>header #title{min-width:85px}}
-#tween-settings,#tween-fade,#tween-axes{display:grid;gap:7px;min-width:0}
-#tween-settings{padding:8px;border:1px solid var(--line);border-radius:5px}
-#tween-axes{grid-template-columns:repeat(3,minmax(0,1fr))}
-#tween-axes small{grid-column:1/-1}
-#tween-settings :is(input[type=number],select){width:100%;min-width:0}
+:is(#tween-settings,#tween2-settings),:is(#tween-fade,#tween2-fade),:is(#tween-axes,#tween2-axes){display:grid;gap:7px;min-width:0}
+:is(#tween-settings,#tween2-settings){padding:8px;border:1px solid var(--line);border-radius:5px}
+:is(#tween-axes,#tween2-axes){grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(#tween-axes,#tween2-axes) small{grid-column:1/-1}
+:is(#tween-settings,#tween2-settings) :is(input[type=number],select){width:100%;min-width:0}
 body.playing #export-project{display:none}
 #project-transfer .dialog-link{display:block;text-align:center}
-#vector-tween-settings,#vector-tween-fade,#vector-tween-axes{display:grid;gap:7px;min-width:0}
-#vector-tween-settings{padding:8px;border:1px solid var(--line);border-radius:5px}
-#vector-tween-axes{grid-template-columns:repeat(2,minmax(0,1fr))}
-#vector-tween-settings :is(label,input,select){min-width:0}
+:is(#vector-tween-settings,#vector-tween2-settings),:is(#vector-tween-fade,#vector-tween2-fade),:is(#vector-tween-axes,#vector-tween2-axes){display:grid;gap:7px;min-width:0}
+:is(#vector-tween-settings,#vector-tween2-settings){padding:8px;border:1px solid var(--line);border-radius:5px}
+:is(#vector-tween-axes,#vector-tween2-axes){grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#vector-tween-settings,#vector-tween2-settings) :is(label,input,select){min-width:0}
 
-#objects .vector-object-list .object-entry:has(.vector-scripts){grid-template-columns:minmax(0,1fr) repeat(3,28px);gap:3px}
-#objects .vector-object-list .object-entry:has(.vector-scripts) .row{grid-column:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
-#objects .vector-object-list .object-entry:has(.vector-scripts) button:not(.row){grid-area:auto;display:grid;place-items:center;min-width:0;padding:0}
+#objects .object-entry:not(.player-entry):has(.graph-shortcut):has(.object-rename,.vector-scripts){grid-template-columns:minmax(0,1fr) repeat(3,28px);gap:3px}
+#objects .object-entry:not(.player-entry):has(.graph-shortcut):has(.object-rename,.vector-scripts) .row{grid-column:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
+#objects .object-entry:not(.player-entry):has(.graph-shortcut):has(.object-rename,.vector-scripts) button:not(.row){grid-area:auto;display:grid;place-items:center;min-width:0;padding:0}
+
+#object-components .component-source,#vector-properties .component-source{display:none!important}
+.component-card{display:grid;min-width:0;gap:8px;border:1px solid var(--line);border-radius:5px;padding:8px}
+.component-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:.85rem}
+.component-heading button{padding:2px 7px;font-size:16px}
+.component-add{width:100%;margin:5px 0}
+.component-add:before{content:"+ ";color:var(--accent)}
+#component-picker{width:min(380px,95vw)}
+#component-options{display:grid;gap:4px;margin-top:10px;max-height:55vh;overflow:auto}
+#component-options button{text-align:left}
+#component-options button:before{content:"+ ";color:var(--accent);margin-right:5px}
+
+.graph-node.trigger .node-delay{display:grid;grid-template-columns:1fr 70px;margin-top:6px;font-size:12px;color:#dce6ef}
+.graph-node.trigger .node-delay input{width:100%;min-width:0}
+
+#player-options{margin:0;padding:0;border:0;min-width:0}
+#player-options:disabled{opacity:.5}
+body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-ready,#race-board,#score,#player-progress,#open-inventory,#current-objective,#health,#flashlight-hud,#checkpoint-status,#interaction,#crosshair,#hint){display:none!important}

@@ -524,6 +524,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(room.scripts)(context?.peer.effect??broadcast)({action:'eventComplete',name});
     });
     room.flow.tick(performance.now()/1000);
+    broadcast.defer=room.flow.defer;
     broadcast.complete=(rule,pass)=>room.flow.complete(rule,undefined,pass);
     room.broadcast=broadcast;
   }
@@ -656,7 +657,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if (action.action==='changeProperty') return changeRoomProperty(room,action);
         if(action.action==='alertPursuer')return peer.canAct() && room.pursuit.alert(action.target,peer.id);
         if(action.action==='changeScene'){
-          if(peer.pendingScene || !peer.state || !peer.canAct() || action.scene===room.sceneId ||
+          if(peer.pendingScene || !peer.state || (room.playerSettings.enabled!==false && !peer.canAct()) || action.scene===room.sceneId ||
               (action.scene!=='initial' && !project.scenes?.some(scene=>scene.id===action.scene)))return false;
           peer.pendingScene=action;
           return true;
@@ -679,7 +680,8 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(effect && !room.playerSettings.flashlight && !accessoryLights(peer.state?.appearance).some(light=>light.type==='spot'))return false;
         if (action.action==='punchPlayer') return startRoomPunch(room,peer,action);
         if(action.action==='playTween'||action.action==='stopTween'){
-          if(!room.objects.get(action.target)?.components?.tween&&!room.vector?.elements.some(item=>item.id===action.target&&item.tween))return false;
+          const slot=action.slot==='tween2'?'tween2':'tween';
+          if(!room.objects.get(action.target)?.components?.[slot]&&!room.vector?.elements.some(item=>item.id===action.target&&item[slot]))return false;
           const packet=JSON.stringify({type:'eventEffect',action});
           for(const connection of room.peers.keys()){
             if(connection.readyState===WebSocket.OPEN&&connection.bufferedAmount<65536)connection.send(packet);
@@ -733,7 +735,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         socket.send(JSON.stringify({type:'eventEffect',action}));
         return true;
       },
-      canAct() { return this.health>0 && !this.won && !this.awaitingPosition; },
+      canAct() { return room.playerSettings.enabled!==false && this.health>0 && !this.won && !this.awaitingPosition; },
       restartMatch(){
         pickupsByScene.clear();
         peer.pendingScene=undefined;
@@ -784,6 +786,12 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
+    peer.effect.defer=(delay,callback)=>{
+      const epoch=peer.epoch;
+      return room.flow.defer(delay,()=>{
+        if(peer.epoch===epoch&&room.peers.get(socket)===peer)callback();
+      });
+    };
     peer.effect.complete=(rule,pass)=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch},pass);
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
@@ -882,7 +890,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       room.vehicles.update(clock);
       updateRoomEvents(room,clock);
       room.scripts?.tick(clock);
-      room.pursuit.update(clock);
+      if(room.playerSettings.enabled!==false)room.pursuit.update(clock);
       room.applyEffects(clock);
       if(room.playerSettings.restartOnDeath && [...room.peers.values()].some(peer=>!peer.health) && !restarts.has(room.projectKey)){
         restarts.set(room.projectKey,clock+deathDuration);

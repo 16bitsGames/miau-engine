@@ -10,6 +10,22 @@ for(const expected of [0,.5,1]){
   if(expected)fade.update(.5);
   assert.equal(fade.poses.get(faded.id).opacity,expected);
 }
+const fadeIn={type:'fade',alpha:1,delay:0,duration:3,autoPlay:true,x:0,y:0,z:0};
+const fadeOut={...fadeIn,alpha:0,delay:5};
+faded.tween=fadeIn;
+faded.tween2=fadeOut;
+fade.clear();
+fade.play(faded.id);
+fade.play(faded.id,'tween2');
+for(const [dt,expected] of [[0,0],[1.5,.5],[1.5,1],[1,1],[1,1],[1.5,.5],[1.5,0]]){
+  fade.update(dt);
+  assert.equal(fade.poses.get(faded.id).opacity,expected);
+}
+fade.clear();
+fade.play(faded.id,'tween2');
+fade.play(faded.id);
+fade.update(6.5);
+assert.equal(fade.poses.get(faded.id).opacity,.5);
 const platform=vectorElement('floor','rect',{layer:'world',collision:true,x:80,y:350,w:64,h:32,tween:{type:'position',x:144,y:318,delay:0,duration:1}});
 const tracks=createTweens(new Map(),new Map(),()=>{},()=>platform);
 tracks.play(platform.id);
@@ -32,11 +48,15 @@ const title=vectorElement(uid(),'text',{name:'16Bits',text:'16bits Games',x:120,
 const drawing=(name,type,extra)=>vectorElement(uid(),'rect',{name,layer:'world',x:350,y:180,tween:{type,delay:0,duration:.1,autoPlay:false,x:2,y:3,z:45,alpha:0,...extra}});
 const a=drawing('Rotate','rotation'),b=drawing('Move','position',{x:410,y:200}),c=drawing('Scale','scale');
 c.layer='hud';
+c.tween2=c.tween;
+delete c.tween;
+a.tween2=a.tween;
+delete a.tween;
 const play=target=>({action:'playTween',target});
 title.eventRules=[{event:'uiClick',eventId:3,chance:100,interval:1,actions:[play(b.id)]}];
 const draft={id,title:'Tween',objects:[],vector:{mode:'2d',elements:[title,a,b,c]},
-sceneRules:[{event:'start',eventId:1,graph:{x:0,y:0,next:2},chance:100,interval:1,actions:[]},{event:'manual',eventId:2,graph:{x:300,y:0},chance:100,interval:1,actions:[play(a.id)]}],
-scripts:[{name:'Teste.js',bindings:[{target:c.id,values:{}}],code:'export default class Teste extends Component {start(){this.getComponent("Tween").play()}}'}]};
+sceneRules:[{event:'start',eventId:1,graph:{x:0,y:0,next:2},chance:100,interval:1,actions:[]},{event:'manual',eventId:2,graph:{x:300,y:0},chance:100,interval:1,actions:[{...play(a.id),slot:'tween2'}]}],
+scripts:[{name:'Teste.js',bindings:[{target:c.id,values:{}}],code:'export default class Teste extends Component {start(){this.getComponent("Tween2").play()}}'}]};
 const sel=o=>'#vector-game-stage [data-vector-id="'+o.id+'"]';
 try{
  await p.goto(base);
@@ -53,18 +73,27 @@ try{
    const input=p.locator('[data-field="'+field+'"]');
    await input.fill(value);await input.press('Tab');
  }
- await p.check('#vector-tween-enabled');
+ await p.click('#vector-properties .component-add');
+ assert.deepEqual(await p.locator('#component-options button').allTextContents(),['Tween']);
+ await p.click('[data-component="vector-tween-enabled"]');
  await p.selectOption('#vector-tween-type','fade');
  await p.check('#vector-tween-autoplay');await p.check('#vector-tween-tint');
  await p.locator('#vector-tween-color').evaluate(el=>{el.value='#ff0000';el.dispatchEvent(new Event('change',{bubbles:true}))});
  for(const [key,val] of [['alpha','1'],['delay','0'],['duration','1']]){
   await p.fill('#vector-tween-'+key,val);await p.press('#vector-tween-'+key,'Tab');
  }
+ await p.click('#vector-properties .component-add');
+ await p.click('[data-component="vector-tween2-enabled"]');
+ await p.selectOption('#vector-tween2-type','rotation');
+ await p.fill('#vector-tween2-z','25');await p.press('#vector-tween2-z','Tab');
+ await p.check('#vector-tween2-autoplay');
+ assert.equal(await p.isDisabled('#vector-properties .component-add'),true);
  await row.locator('.object-events').first().click();
  await p.locator('#events-dialog').getByText(/Ao clicar/).first().waitFor();
  await p.click('#close-events');
  await p.click('#play');
  await p.waitForSelector(sel(title)+'[opacity="1"] text[fill="#ff0000"]');
+ await p.waitForSelector(sel(title)+'[transform*="rotate(25)"]',{state:'attached'});
  assert.equal(await p.getAttribute(sel(title)+' text','fill-opacity'),null);
  assert.equal(await p.getAttribute(sel(title)+' text','stroke-opacity'),null);
  await p.waitForSelector(sel(a)+'[transform*="rotate(45)"]',{state:'attached'});
@@ -92,7 +121,26 @@ try{
  await p.waitForSelector('#open-graph:enabled');
  await p.click('#play');
  await p.waitForSelector(sel(title)+'[opacity="1"] text[fill="#ff0000"]');
+ const background=vectorElement(uid(),'rect',{x:1,y:2,w:957,h:538,fill:'#000000'});
+ const intro={id:uid(),title:'Intro',objects:[],vector:{mode:'2d',elements:[background,{...title,alpha:0,tween:fadeIn,tween2:fadeOut,eventRules:[]}]}};
+ await p.evaluate(d=>localStorage.setItem('mundo-lab.project.'+d.id,JSON.stringify(d)),intro);
+ await p.goto(base+'?rascunho='+intro.id);
+ await p.waitForSelector('#open-graph:enabled');
+ await p.click('#play');
+ for(const expected of ['1','0']){
+   await p.waitForSelector(sel(title)+'[opacity="'+expected+'"]',{state:'attached',timeout:18000});
+ }
+ for(const [width,height] of [[1920,850],[800,1000],[1280,720]]){
+   await p.setViewportSize({width,height});
+   await p.waitForFunction(([bg,text])=>{
+     const stage=document.querySelector('#vector-game-stage').getBoundingClientRect();
+     const rect=document.querySelector(bg+' rect').getBoundingClientRect();
+     const matrix=document.querySelector(text+' text').getScreenCTM();
+     return stage.width>0 && ['left','right','top','bottom'].every(k=>Math.abs(rect[k]-stage[k])<1)
+       && Math.abs(matrix.a-matrix.d)<.001;
+   },[sel(background),sel(title)]);
+ }
  assert.deepEqual(errors,[]);
  console.log('2D / UI Tween OK');
-} catch(e){console.log(await p.locator("footer").innerText());console.log(await p.locator('#vector-game-stage [data-vector-id]').evaluateAll(ns=>ns.map(n=>[n.getAttribute('opacity'),n.getAttribute('transform')])));throw e}
+} catch(e){console.log(await p.locator('#vector-game-stage [data-vector-id]').evaluateAll(ns=>ns.map(n=>[n.getAttribute('opacity'),n.getAttribute('transform')])));throw e}
 finally{await browser.close()}

@@ -61,7 +61,8 @@ const isDoorAction = action=>action.action==='openDoor' || action.action==='clos
 
 const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['playTween','stopTween','callScript','changeScene','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
-export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}) {
+export function tryActions(rule,options) {
+  const {variables,channelTargets,setDoor,effect,report,items}=options;
   const item = rule.itemCondition;
   if (item && (items?.get(item.item) ?? 0)<item.amount) {
     report?.('Item necessário no inventário');
@@ -78,6 +79,12 @@ export function tryActions(rule,{variables,channelTargets,setEnabled,setDoor,eff
     return false;
   }
   if (Math.random()*100>=rule.chance) { report?.('Sorteio não passou'); return true; }
+  // Test conditions and chance once per trigger, then defer the entire action list.
+  if(rule.startDelay>0)return effect.defer(rule.startDelay,()=>executeActions(rule,options));
+  return executeActions(rule,options);
+}
+
+function executeActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}){
   let applied = Boolean(rule.graph);
   const test=rule.graph?.test;
   const pass=!test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);

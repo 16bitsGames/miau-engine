@@ -2048,7 +2048,6 @@
  "Cor final": "Zielfarbe",
  "Atraso inicial (s)": "Startverzögerung (s)",
  "Executar ao iniciar": "Beim Start ausführen",
- "Selecione uma peça 3D e marque Tween. Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "Wähle ein 3D-Objekt und aktiviere Tween. Gib für Position, Skalierung oder Drehung in Grad absolute Zielwerte auf X, Y und Z an. Für Fade wählst du die Deckkraft von 0 (unsichtbar) bis 1 (undurchsichtig) und optional eine Zielfarbe. Kollisionen bleiben aktiv.",
  "Defina o atraso e a duração em segundos. Marque Executar ao iniciar ou conecte um gatilho a Reproduzir Tween nos Eventos ou no Graph. Parar Tween mantém o valor atual. Reproduzir novamente reinicia o movimento da origem.": "Lege Verzögerung und Dauer in Sekunden fest. Wähle Beim Start ausführen oder verbinde in Ereignisse oder Graph einen Auslöser mit Tween abspielen. Tween stoppen behält den aktuellen Wert bei. Beim erneuten Abspielen beginnt die Animation am Ausgangswert.",
  "Tween · Reproduzir Tween · Parar Tween": "Tween · Tween abspielen · Tween stoppen",
  "Reproduzir Tween": "Tween abspielen",
@@ -2067,7 +2066,16 @@
  "Projeto importado como novo rascunho.": "Projekt als neuer Entwurf importiert.",
  "Espaço insuficiente para os recursos do projeto.": "Nicht genug Speicherplatz für die Projektressourcen.",
  "Entre na sua conta para importar um projeto.": "Melde dich zum Importieren an.",
- "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "Wähle im 2D-Editor eine Zeichnung oder ein UI-Element aus und aktiviere Tween in den Eigenschaften. X und Y bestimmen die Zielposition oder Skalierung (1 behält die Größe bei). Z gibt die Drehung in Grad an. Um Text per Klick zu animieren, wähle in den Ereignissen Beim Klicken und Tween abspielen.",
  "Ao clicar": "Beim Klicken",
- "Alpha (0–1)": "Alpha (0–1)"
+ "Alpha (0–1)": "Alpha (0–1)",
+ "3D · Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "3D · Gib für Position, Skalierung oder Drehung in Grad absolute Zielwerte auf X, Y und Z an. Für Fade wählst du die Deckkraft von 0 (unsichtbar) bis 1 (undurchsichtig) und optional eine Zielfarbe. Kollisionen bleiben aktiv.",
+ "2D / UI · Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "2D / UI · X und Y bestimmen die Zielposition oder Skalierung (1 behält die Größe bei). Z gibt die Drehung in Grad an. Um Text per Klick zu animieren, wähle in den Ereignissen Beim Klicken und Tween abspielen.",
+ "Adicionar Componente": "Komponente hinzufügen",
+ "Buscar componente...": "Komponente suchen...",
+ "Buscar componente": "Komponente suchen",
+ "Nenhum componente disponível.": "Keine Komponenten verfügbar.",
+ "Remover componente": "Komponente entfernen",
+ "· Tween": "· Tween",
+ "Em Propriedades, use Adicionar Componente. A lista mostra opções compatíveis. Use × para remover um componente. Só Tween aceita duas instâncias. Em Eventos e Graph, escolha Tween 1 ou Tween 2. Em scripts, use getComponent(\"Tween\") ou getComponent(\"Tween2\").": "Wähle unter Eigenschaften „Komponente hinzufügen“. Nur kompatible Optionen erscheinen. Mit × entfernst du eine Komponente. Nur Tween erlaubt zwei Instanzen. Wähle Tween 1 oder Tween 2 in Ereignissen und Graph. JavaScript: getComponent(\"Tween\") / getComponent(\"Tween2\").",
+ "Usar player na cena": "Spieler in der Szene verwenden"
 }

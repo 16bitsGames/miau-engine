@@ -34,7 +34,7 @@ export function vectorEventSources(layout) {
   if (!layout) return [];
   return layout.elements.filter(item=>item.layer==='world').map(item=>{
     const bounds=boundsFromRect(vectorElementRect(item)), position=bounds.getCenter(new Vector3());
-    const components = item.tween?{tween:item.tween}:{};
+    const components = {tween:item.tween,tween2:item.tween2};
     if (item.touchDamage) components.damageOnTouch = {amount:item.touchDamage,interval:item.damageInterval ?? 1};
     if (item.receivesDamage) components.health = {...defaultObjectHealth,health:item.maxHealth ?? defaultObjectHealth.health,multiplier:item.damageMultiplier ?? 1};
     const object={

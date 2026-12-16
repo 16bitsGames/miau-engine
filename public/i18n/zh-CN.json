@@ -2048,7 +2048,6 @@
  "Cor final": "最终颜色",
  "Atraso inicial (s)": "初始延迟（秒）",
  "Executar ao iniciar": "启动时执行",
- "Selecione uma peça 3D e marque Tween. Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "选择 3D 对象并启用 Tween。输入 X、Y、Z 轴的位置、缩放或旋转角度的绝对目标值。淡化模式下可设置最终不透明度，从 0（不可见）到 1（不透明），并可选择最终颜色。碰撞仍然有效。",
  "Defina o atraso e a duração em segundos. Marque Executar ao iniciar ou conecte um gatilho a Reproduzir Tween nos Eventos ou no Graph. Parar Tween mantém o valor atual. Reproduzir novamente reinicia o movimento da origem.": "以秒为单位设置延迟和持续时间。勾选“启动时执行”，或在事件或 Graph 中将触发器连接到“播放 Tween”。“停止 Tween”会保持当前值，再次播放时从初始值开始。",
  "Tween · Reproduzir Tween · Parar Tween": "Tween · 播放 Tween · 停止 Tween",
  "Reproduzir Tween": "播放 Tween",
@@ -2067,7 +2066,16 @@
  "Projeto importado como novo rascunho.": "项目已导入为新草稿。",
  "Espaço insuficiente para os recursos do projeto.": "项目资源存储空间不足。",
  "Entre na sua conta para importar um projeto.": "请登录后导入项目。",
- "No Editor 2D, selecione um desenho ou elemento da interface e marque Tween em Propriedades. Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "在 2D 编辑器中选择绘图或界面元素，在属性中勾选 Tween。用 X 和 Y 设置目标位置或缩放比例（1 保持原大小），用 Z 设置旋转角度。要在点击文本时播放动画，请在事件中选择“点击时”和“播放 Tween”。",
  "Ao clicar": "点击时",
- "Alpha (0–1)": "透明度 (0–1)"
+ "Alpha (0–1)": "透明度 (0–1)",
+ "3D · Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.": "3D · 输入 X、Y、Z 轴的位置、缩放或旋转角度的绝对目标值。淡化模式下可设置最终不透明度，从 0（不可见）到 1（不透明），并可选择最终颜色。碰撞仍然有效。",
+ "2D / UI · Use X e Y para a posição de destino ou para a escala (1 mantém o tamanho). A rotação usa Z em graus. Para animar um texto ao clicar nele, escolha Ao clicar e Reproduzir Tween nos Eventos.": "2D / UI · 用 X 和 Y 设置目标位置或缩放比例（1 保持原大小），用 Z 设置旋转角度。要在点击文本时播放动画，请在事件中选择“点击时”和“播放 Tween”。",
+ "Adicionar Componente": "添加组件",
+ "Buscar componente...": "搜索组件...",
+ "Buscar componente": "搜索组件",
+ "Nenhum componente disponível.": "没有可用组件。",
+ "Remover componente": "移除组件",
+ "· Tween": "· Tween",
+ "Em Propriedades, use Adicionar Componente. A lista mostra opções compatíveis. Use × para remover um componente. Só Tween aceita duas instâncias. Em Eventos e Graph, escolha Tween 1 ou Tween 2. Em scripts, use getComponent(\"Tween\") ou getComponent(\"Tween2\").": "在属性中选择“添加组件”。列表仅显示兼容选项。点击 × 移除组件。只有 Tween 支持两个实例。在事件和 Graph 中选择 Tween 1 或 Tween 2。 JavaScript: getComponent(\"Tween\") / getComponent(\"Tween2\").",
+ "Usar player na cena": "在场景中使用玩家"
 }

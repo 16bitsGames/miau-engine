@@ -27,6 +27,12 @@ for(const type of ['position','scale','rotation','fade']){
   else assert.deepEqual(axes[type].map(k=>object[k]),[10,8,6]);
   tween.clear();assert.equal(mesh.material,material);
 }
+object.components={tween:{type:'fade',delay:0,duration:3,alpha:0},tween2:{type:'fade',delay:5,duration:3,alpha:1}};
+tween.play('cube');tween.play('cube','tween2');
+tween.update(4);assert.equal(mesh.material.opacity,0);
+tween.update(2.5);assert.equal(mesh.material.opacity,.5);
+tween.update(1.5);assert.equal(mesh.material.opacity,1);
+tween.clear();assert.equal(mesh.material,material);
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 const p=await browser.newPage({viewport:{width:1550,height:900}});
 p.setDefaultTimeout(7500);
@@ -41,7 +47,8 @@ try{
   await p.evaluate(d=>{localStorage.setItem('miau-engine.language','pt-BR');localStorage.setItem('mundo-lab.project.'+d.id,JSON.stringify(d))},draft);
   await p.goto(base+'?rascunho='+id);
   await p.getByText('TesteTween',{exact:true}).first().click();
-  await p.check('#tween-enabled');
+  await p.click('#object-components .component-add');
+ await p.click('[data-component="tween-enabled"]');
   const auto=p.getByRole('checkbox',{name:'Executar ao iniciar',exact:true});
   assert.equal(await auto.isChecked(),false);
   await auto.check();
@@ -49,6 +56,30 @@ try{
   for(const [key,val] of [['y','3'],['delay','0.1'],['duration','0.25']]){
     await p.fill('#tween-'+key,val);await p.press('#tween-'+key,'Tab');
   }
+  const openPicker=()=>p.click('#object-components .component-add');
+  await openPicker();
+  assert.equal(await p.locator('[data-component="inventory-pickup-enabled"]').count(),0);
+  await p.click('[data-component="checkpoint-enabled"]');
+  await openPicker();
+  assert.equal(await p.locator('[data-component="checkpoint-enabled"]').count(),0);
+  await p.click('[data-component="tween2-enabled"]');
+  await p.selectOption('#tween2-type','scale');
+  await p.fill('#tween2-x','2');await p.press('#tween2-x','Tab');
+  await p.check('#tween2-autoplay');
+  await openPicker();
+  assert.equal(await p.locator('[data-component^="tween"]').count(),0);
+  await p.keyboard.press('Escape');
+  const remove=key=>p.locator('#object-components .component-card').filter({hasText:key}).locator('.component-heading button').click();
+  await remove('Tween 2');
+  assert.equal(await p.inputValue('#tween-y'),'3');
+  await openPicker();
+  await p.fill('#component-search','Twe');
+  assert.equal(await p.locator('#component-options button').count(),1);
+  await p.click('[data-component="tween2-enabled"]');
+  await p.selectOption('#tween2-type','scale');
+  await p.fill('#tween2-x','2');await p.press('#tween2-x','Tab');
+  await p.check('#tween2-autoplay');
+  await remove('Checkpoint');
   await p.click('#open-graph');await p.click('#graph-add');
   await p.fill('#graph-menu input','Reproduzir Tween');
   await p.locator('#graph-menu button').filter({hasText:'Reproduzir Tween'}).click();
@@ -59,9 +90,11 @@ try{
   if(!zip.ok())throw Error((await zip.text()).slice(0,300));
   const {unzipSync}=await import('three/addons/libs/fflate.module.js');
   const files=unzipSync(await zip.body());
-  assert.ok(files['tween.js']);
+  assert.ok(files['tween.js']);assert.ok(files['component-picker.js']);
   const {scene}=JSON.parse(new TextDecoder().decode(files['game.json']));
   const config=scene.objects.find(o=>o.id===target).components.tween;
+  const second=scene.objects.find(o=>o.id===target).components.tween2;
+  assert.equal(second.x,2);assert.equal(second.autoPlay,true);
   assert.equal(config.autoPlay,true);config.autoPlay=false;
   assert.equal(config.y,3);assert.equal(config.delay,.1);assert.equal(config.duration,.25);
   const rules=[...scene.sceneRules??[],...scene.objects.flatMap(o=>o.eventRules??[])];
@@ -72,7 +105,7 @@ try{
   scene.objects[0].eventRules=[];
   scene.scripts=[{name:'Teste.js',bindings:[{target,values:{}}],code:`export default class Teste extends Component {
     update(){
-      if(this.transform.position.y===3&&!this.done){
+      if(this.transform.position.y===3&&this.transform.scale.x===2&&!this.done){
         this.done=true;console.log("Tween final");
       }
     }

@@ -1,3 +1,4 @@
+import {setupComponentPicker,tweenSlots} from './component-picker.js';
 import {vectorTweenDefaults} from './tween.js';
 import { setupVectorTimeline } from './vector-timeline.js';
 import { vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
@@ -12,6 +13,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   const undo=[], redo=[];
   const samples={vida:100,vidaMaxima:100,vidaPercentual:.75,municao:6,capacidade:12,pontos:100};
   const fields=[...properties.querySelectorAll('[data-field]')];
+  const refreshComponents=setupComponentPicker(true);
   const selection=()=>layout.elements.find(item=>item.id===selected);
   const shapeTools=[$('vector-select-tool'),...$('catalog-2d').querySelectorAll('button[data-tool]')];
   const timeline=setupVectorTimeline({layout:()=>layout,layer:()=>layer.value,change,repaint:paint});
@@ -97,18 +99,20 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     $('vector-object-events').textContent=item?.eventRules?.length ? 'Eventos ('+item.eventRules.length+')' : 'Eventos';
     properties.hidden=!item;
     if (!item) return;
-    const tween=item.tween;
-    $('vector-tween-enabled').checked=Boolean(tween);
-    $('vector-tween-settings').hidden=!tween;
-    if(tween){
-      for(const key of ['type','delay','duration','x','y','z','alpha'])$('vector-tween-'+key).value=tween[key];
-      $('vector-tween-axes').hidden=tween.type==='fade';
-      for(const key of ['x','y','z'])$('vector-tween-'+key).closest('label').hidden=(key==='z')!==(tween.type==='rotation');
-      $('vector-tween-fade').hidden=tween.type!=='fade';
-      $('vector-tween-tint').checked=Boolean(tween.color);
-      $('vector-tween-color').hidden=!tween.color;
-      $('vector-tween-color').value=tween.color??item.fill;
-      $('vector-tween-autoplay').checked=tween.autoPlay;
+    for(const slot of tweenSlots){
+      const tween=item[slot];
+      $('vector-'+slot+'-enabled').checked=Boolean(tween);
+      $('vector-'+slot+'-settings').hidden=!tween;
+      if(tween){
+        for(const key of ['type','delay','duration','x','y','z','alpha'])$('vector-'+slot+'-'+key).value=tween[key];
+        $('vector-'+slot+'-axes').hidden=tween.type==='fade';
+        for(const key of ['x','y','z'])$('vector-'+slot+'-'+key).closest('label').hidden=(key==='z')!==(tween.type==='rotation');
+        $('vector-'+slot+'-fade').hidden=tween.type!=='fade';
+        $('vector-'+slot+'-tint').checked=Boolean(tween.color);
+        $('vector-'+slot+'-color').hidden=!tween.color;
+        $('vector-'+slot+'-color').value=tween.color??item.fill;
+        $('vector-'+slot+'-autoplay').checked=tween.autoPlay;
+      }
     }
     for (const input of fields) {
       const field=input.dataset.field;
@@ -123,6 +127,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
       else if(field==='alpha') input.value=vectorAlpha(item);
       else input.value=item[field] ?? (field==='touchDamage' ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
     }
+    refreshComponents();
   }
 
   function applyLayout() {
@@ -234,21 +239,22 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   properties.onchange=event=>{
     const input=event.target;
     const item=selection();
-    if(item&&input.id.startsWith('vector-tween-')){
-      const key=input.id.slice('vector-tween-'.length);
+    const slot=tweenSlots.find(key=>input.id.startsWith('vector-'+key+'-'));
+    if(item&&slot){
+      const key=input.id.slice(('vector-'+slot+'-').length);
       if(!input.checkValidity()||(input.type==='number'&&!Number.isFinite(input.valueAsNumber))){render();return}
       change(()=>{
         if(key==='enabled'){
-          if(input.checked)item.tween=vectorTweenDefaults(item);
-          else delete item.tween;
+          if(input.checked)item[slot]=vectorTweenDefaults(item);
+          else delete item[slot];
         }else if(key==='type'){
-          const {delay,duration,autoPlay}=item.tween;
-          item.tween={...vectorTweenDefaults(item,input.value),delay,duration,autoPlay};
+          const {delay,duration,autoPlay}=item[slot];
+          item[slot]={...vectorTweenDefaults(item,input.value),delay,duration,autoPlay};
         }else if(key==='tint'){
-          if(input.checked)item.tween.color=item.fill;
-          else delete item.tween.color;
-        }else if(key==='autoplay')item.tween.autoPlay=input.checked;
-        else item.tween[key]=input.type==='number'?input.valueAsNumber:input.value;
+          if(input.checked)item[slot].color=item.fill;
+          else delete item[slot].color;
+        }else if(key==='autoplay')item[slot].autoPlay=input.checked;
+        else item[slot][key]=input.type==='number'?input.valueAsNumber:input.value;
       });
       return;
     }

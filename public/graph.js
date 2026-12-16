@@ -240,6 +240,18 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         [a?.name,a?.property==='color'?'Cor':a?.property,a?.value,a?.text,a?.item,a?.amount,a?.channel,a?.target&&name(owners.find(o=>o?.id===a.target))].filter(v=>v!=null).join(' · ');
       const config=button(details||'Configurar','Editar '+title,edit);config.className='node-details';el.append(config);
     }
+    if(kind==='trigger'){
+      const label=element('label','node-delay','Atraso inicial (s)');
+      const input=element('input');
+      input.type='number';input.min=0;input.step='any';input.value=r.startDelay??0;
+      input.setAttribute('aria-label','Atraso inicial (s)');
+      input.onchange=()=>{
+        const startDelay=input.valueAsNumber;
+        if(!Number.isFinite(startDelay)||startDelay<0){input.value=r.startDelay??0;return}
+        modify(current=>current.eventId===id?{...current,startDelay}:current);
+      };
+      label.append(input);el.append(label);
+    }
     if(r.actions.length>1||kind==='trigger'&&a){
       const more=element('div','node-extra',r.actions.slice(kind==='trigger'?0:1).map(a=>actions.get(a.action)).join(' · '));
       more.title=more.textContent;el.append(more);

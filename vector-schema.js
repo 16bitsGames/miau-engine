@@ -12,7 +12,7 @@ const element = z.object({
   name:z.string().trim().min(1).max(60),
   type:z.enum(['rect','ellipse','text','path','bar','button']),
   layer:z.enum(['hud','world','avatar']),
-  tween:tweenSchema.optional(),
+  tween:tweenSchema.optional(),tween2:tweenSchema.optional(),
   anchor:z.enum(['top-left','top-right','bottom-left','bottom-right','center']),
   x:coordinate,y:coordinate,w:z.number().min(1).max(1920),h:z.number().min(1).max(1080),
   fill:color,stroke:color,alpha:z.number().min(0).max(1).optional(),fillAlpha:z.number().min(0).max(1).optional(),strokeAlpha:z.number().min(0).max(1).optional(),strokeWidth:z.number().min(0).max(32),

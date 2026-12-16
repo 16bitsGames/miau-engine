@@ -1,6 +1,14 @@
 import { createVectorPlayback, vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
 import { vectorAlpha, createVectorVisual, svgNode, vectorHeight, vectorWidth } from './vector-graphics.js';
 
+// Allow a small margin for rectangles drawn by hand near all four edges.
+function coversInterface(item){
+  const tolerance=8;
+  return item.layer==='hud' && item.type==='rect' &&
+    item.x<=tolerance && item.y<=tolerance &&
+    item.x+item.w>=vectorWidth-tolerance && item.y+item.h>=vectorHeight-tolerance;
+}
+
 export function setupVectorStage(svg,onAction,poses=new Map()) {
   let nodes = [], data;
   const playback=createVectorPlayback();
@@ -20,7 +28,7 @@ export function setupVectorStage(svg,onAction,poses=new Map()) {
         nodes=layout.elements.map(item=>{
           const visual=createVectorVisual(item,item.layer!=='world' ? onAction : undefined);
           layers[item.layer].append(visual.root);
-          return {...visual,item};
+          return {...visual,item,background:coversInterface(item)};
         });
       }
       const width=svg.clientWidth, height=svg.clientHeight;
@@ -28,7 +36,8 @@ export function setupVectorStage(svg,onAction,poses=new Map()) {
       svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
       const scale=Math.min(width/vectorWidth,height/vectorHeight);
       const dx=width-vectorWidth*scale, dy=height-vectorHeight*scale;
-      world.style.display=avatar.style.display=projection ? '' : 'none';
+      world.style.display=projection ? '' : 'none';
+      avatar.style.display=projection && values.usesPlayer!==false ? '' : 'none';
       if (projection) {
         const {origin,unitX,unitY,player,flip} = projection;
         world.setAttribute('transform',`matrix(${unitX[0]} ${unitX[1]} ${unitY[0]} ${unitY[1]} ${origin[0]} ${origin[1]})`);
@@ -40,19 +49,25 @@ export function setupVectorStage(svg,onAction,poses=new Map()) {
         const [x,y]=vectorLayerPivot(layer);
         group.setAttribute('transform',vectorTransform(animation.get(layer)?.get(vectorRootTrack),x*unit,y*unit,unit));
       }
-      for (const {item,root,update} of nodes) {
+      for (const {item,root,update,background} of nodes) {
+        if(item.layer==='hud' && (item.type==='bar'||/\{\{\s*(vida|vidaMaxima|vidaPercentual|municao|capacidade|pontos)\s*\}\}/.test(item.text))){
+          root.style.display=values.usesPlayer===false?'none':'';
+        }
         if (item.layer==='world') root.style.display=disabled.has(item.id) ? 'none' : '';
         const [vertical,horizontal] = item.anchor.split('-');
         const x=item.x*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : horizontal==='right' ? dx : item.anchor==='center' ? dx/2 : 0);
         const y=item.y*(item.layer==='hud' ? scale : 1)+(item.layer!=='hud' ? 0 : vertical==='bottom' ? dy : item.anchor==='center' ? dy/2 : 0);
         const pose=poses.get(item.id);
-        if(item.tween?.type==='fade'){
+        if(item.tween?.type==='fade'||item.tween2?.type==='fade'){
           root.setAttribute('opacity',pose?.opacity??vectorAlpha(item));
           const paint=item.type==='bar'?root.lastElementChild:root.firstElementChild;
           if(item.type==='path'&&!item.closed)paint.setAttribute('stroke',pose?.fill??item.stroke);
           else paint.setAttribute('fill',pose?.fill??item.fill);
         }
-        root.setAttribute('transform',`translate(${x} ${y})`+(item.layer==='hud' ? ` scale(${scale})` : '')
+        const placement=background
+          ? `scale(${width/item.w} ${height/item.h})`
+          : `translate(${x} ${y})`+(item.layer==='hud' ? ` scale(${scale})` : '');
+        root.setAttribute('transform',placement
           +vectorTransform(pose,...vectorItemPivot(item))
           +vectorTransform(animation.get(item.layer)?.get(item.id),...vectorItemPivot(item)));
         update(values);

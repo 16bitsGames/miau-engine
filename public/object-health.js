@@ -1,6 +1,6 @@
 import { weaponById } from './weapons.js';
 
-export const defaultPlayerSettings = Object.freeze({weapon:null,friendlyFire:false,health:100,speed:5.4,jumpHeight:1.4,jumpDuration:.8,maxJumps:1,camera:'both',punchDamage:24,punchRange:1});
+export const defaultPlayerSettings = Object.freeze({enabled:true,weapon:null,friendlyFire:false,health:100,speed:5.4,jumpHeight:1.4,jumpDuration:.8,maxJumps:1,camera:'both',punchDamage:24,punchRange:1});
 export const defaultObjectHealth = Object.freeze({health:100,hide:true,multiplier:1,damage:{}});
 
 export function damageObject(states,object,weaponId) {

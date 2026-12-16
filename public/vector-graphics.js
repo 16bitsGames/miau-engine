@@ -45,16 +45,80 @@ export function vectorAlpha(item) {
   return item.alpha ?? (item.type==='path'&&!item.closed ? item.strokeAlpha : item.fillAlpha) ?? item.fillAlpha ?? item.strokeAlpha ?? 1;
 }
 
+let paintId=0;
+export function strokePath(points,smooth){
+  let d='M'+points[0].join(' ');
+  for(let i=1;i<points.length;i++){
+    const [x,y]=points[i],next=points[i+1];
+    if(smooth&&next)d+='Q'+x+' '+y+' '+(x+next[0])/2+' '+(y+next[1])/2;
+    else d+='L'+x+' '+y;
+  }
+  return d;
+}
+
+// SVG hit testing ignores the interior of an unfilled pencil stroke.
+export function findPaintRegion(elements,layer,hit,x,y){
+  const context=document.createElement('canvas').getContext('2d');
+  const strokes=[];
+  const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  for(let i=elements.length-1;i>=0;i--){
+    const item=elements[i];
+    if(item.layer!==layer)continue;
+    if(item===hit)break;
+    if(item.type!=='path'||item.closed||item.cuts?.length||!vectorAlpha(item)||!item.strokeWidth)continue;
+    const points=item.points.map(([u,v])=>[item.x+u,item.y+v]);
+    const tolerance=Math.max(10,item.strokeWidth);
+    if(points.length>2 && distance(points[0],points.at(-1))<=tolerance){
+      if(context.isPointInPath(new Path2D(strokePath(points,item.smooth)),x,y))return {item};
+    }else strokes.push({points,index:i});
+  }
+  // Join separate pencil or line strokes without changing the originals.
+  for(const first of strokes){
+    const used=new Set([first]);
+    let points=first.points,index=first.index;
+    while(used.size<strokes.length){
+      let best,reverse,gap=10;
+      for(const candidate of strokes){
+        if(used.has(candidate))continue;
+        for(const end of [false,true]){
+          const d=distance(points.at(-1),candidate.points.at(end?-1:0));
+          if(d<=gap){best=candidate;reverse=end;gap=d}
+        }
+      }
+      if(!best)break;
+      used.add(best);
+      index=Math.min(index,best.index);
+      points=points.concat(reverse?[...best.points].reverse():best.points);
+      if(distance(points[0],points.at(-1))<=10){
+        if(points.length>2&&context.isPointInPath(new Path2D(strokePath(points,false)),x,y))return {points,index};
+        break;
+      }
+    }
+  }
+}
+
 export function createVectorVisual(item,onAction) {
   const root = svgNode('g',{'data-vector-id':item.id});
-  const {type,w,h,fill,stroke,strokeWidth} = item;
+  const {type,w,h,strokeWidth} = item;
+  let {fill,stroke}=item;
+  const defs=item.gradient||item.cuts?.length?svgNode('defs'):null;
+  if(item.gradient){
+    const id='ink-'+(++paintId),axis=item.gradient.direction;
+    const gradient=svgNode('linearGradient',{id,gradientUnits:'userSpaceOnUse',x1:0,y1:axis==='diagonal'?h:0,
+      x2:axis==='vertical'?0:w,y2:axis==='vertical'?h:0});
+    gradient.append(svgNode('stop',{offset:0,'stop-color':type==='path'&&!item.closed?stroke:fill}),
+      svgNode('stop',{offset:1,'stop-color':item.gradient.color}));
+    defs.append(gradient);
+    if(type==='path'&&!item.closed)stroke='url(#'+id+')';
+    else fill='url(#'+id+')';
+  }
   root.setAttribute('opacity',vectorAlpha(item));
   const paint = {fill,stroke,'stroke-width':strokeWidth};
   let text, meter;
   if (type==='ellipse') {
     root.append(svgNode('ellipse',{cx:w/2,cy:h/2,rx:w/2,ry:h/2,...paint}));
   } else if (type==='path') {
-    const path = item.points.map(([x,y],index)=>(index ? 'L' : 'M')+x+' '+y).join(' ')+(item.closed ? ' Z' : '');
+    const path=strokePath(item.points,item.smooth)+(item.closed?' Z':'');
     root.append(svgNode('path',{...paint,fill:item.closed ? fill : 'none',d:path,'stroke-linecap':'round','stroke-linejoin':'round'}));
   } else if (type==='bar') {
     meter = svgNode('rect',{width:w,height:h,rx:Math.min(6,h/2),fill});
@@ -71,6 +135,17 @@ export function createVectorVisual(item,onAction) {
       root.append(text);
     }
   }
+  if(item.cuts?.length){
+    const id='cut-'+(++paintId);
+    const area={x:-40,y:-40,width:w+80,height:h+80};
+    const mask=svgNode('mask',{id,maskUnits:'userSpaceOnUse',...area});
+    mask.append(svgNode('rect',{...area,fill:'white'}));
+    for(const cut of item.cuts)mask.append(svgNode('path',{d:strokePath(cut.points,true),stroke:'black',fill:'none',
+      'stroke-width':cut.width,'stroke-linecap':'round','stroke-linejoin':'round'}));
+    defs.append(mask);
+    root.setAttribute('mask','url(#'+id+')');
+  }
+  if(defs)root.append(defs);
   const restart=type==='button' && item.action==='restart';
   const interactive=item.eventRules?.some(rule=>rule.event==='uiClick');
   if(onAction&&(interactive||restart)){
@@ -79,8 +154,8 @@ export function createVectorVisual(item,onAction) {
     root.setAttribute('tabindex','0');
     root.setAttribute('aria-label',item.text||item.name);
     const click=()=>{
-      if(restart)onAction('restart');
       if(interactive)onAction('uiClick',item.id);
+      else if(restart)onAction('restart'); // Legacy buttons without click events.
     };
     root.addEventListener('click',click);
     root.addEventListener('keydown',e=>{

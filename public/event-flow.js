@@ -1,3 +1,4 @@
+import {sampleNumber} from './graph-numbers.js';
 export const nameKey=name=>name.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
 export const eventName=rule=>rule.eventName || 'Evento '+rule.eventId;
 
@@ -52,8 +53,15 @@ export function createEventFlow(entries,execute,notify){
     const destination=pass?rule.graph?.next:rule.graph?.no;
     const links=destination ? [...rule.actions,{action:'chainEvent',eventId:destination,delay:rule.graph.delay??0}] : rule.actions;
     for(const action of links){
-      if(action.action!=='chainEvent'||visited.includes(action.eventId)||!byId.has(action.eventId))continue;
-      if(pending.length<4096)pending.push({at:now+action.delay,id:action.eventId,context,visited});
+      if(action.action!=='chainEvent'||!byId.has(action.eventId))continue;
+      if(action.customOnly&&!byId.get(action.eventId).rule.graph?.custom)continue;
+      const repeat=visited.indexOf(action.eventId);
+      if(repeat>=0){
+        // Only the loop itself may grant a repeat. A Wait before it doesn't count.
+        const cycle=visited.slice(repeat).map(id=>byId.get(id)?.rule.graph);
+        if(!cycle.some(g=>g?.custom)||!cycle.some(g=>g?.delay>0))continue;
+      }
+      if(pending.length<4096)pending.push({at:now+action.delay,id:action.eventId,context,visited:repeat<0?visited:[]});
     }
   }
   function run(id,context,visited=[]){
@@ -79,5 +87,5 @@ export function createEventFlow(entries,execute,notify){
       try{item.callback()}finally{path=previous}
     }
   }
-  return {complete,run,tick,defer};
+  return {complete,run,tick,defer,number:(id,player,cache)=>sampleNumber(byId,id,player,cache)};
 }

@@ -1,3 +1,4 @@
+import {resolveNumbers} from './graph-numbers.js';
 import {createEventFlow} from './event-flow.js';
 import { tryActions, runZoneEvents, runSceneEvents, runPlayerEvent, runMovementEvents } from './zone-events.js';
 import {defaultVision} from './vision.js';
@@ -7,7 +8,7 @@ import { advancePursuit } from './pursuit.js';
 export const isEncounterMarker = object=>object.behavior==='trigger' || object.behavior==='monster-spawn';
 
 export function createEncounters({
-  eventObjects,doorFor,complete,player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
+  eventObjects,doorFor,complete,playerNumber,player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
   activateChaser,solidBounds,openDoors,playerFeet
 }) {
   const zoneState = new Map(), sceneState = new Map(), variables = new Map();
@@ -19,6 +20,7 @@ export function createEncounters({
       const entries=[...sceneRules(),...playerRules()].map(rule=>({rule}));
       for(const owner of eventObjects?.()??[])for(const rule of rulesFor(owner))entries.push({owner,rule});
       flow=createEventFlow(entries,({rule,owner})=>{
+        rule=resolveNumbers(rule,effect,true);
         if(playerHealth()>(rule.maxHealth??100))return false;
         const source=owner??(playerRules().includes(rule)?'Jogador':null);
         const index=(owner?rulesFor(owner):source?playerRules():sceneRules()).findIndex(r=>r.eventId===rule.eventId);
@@ -29,6 +31,7 @@ export function createEncounters({
     }
     return flow;
   }
+  if(effect)effect.number=(id,cache)=>eventFlow().number(id,(key,arg)=>key==='variable'?variables.get(arg)??0:playerNumber?.(key,arg),cache);
   if(effect)effect.defer=(delay,callback)=>eventFlow().defer(delay,callback);
   if(effect)effect.complete=(rule,pass)=>eventFlow().complete(rule,undefined,pass);
 

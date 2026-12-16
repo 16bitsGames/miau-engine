@@ -2,9 +2,9 @@ import {t as translate} from './i18n.js';
 import {eventName,nameKey} from './event-flow.js';
 import { characterAnimations } from './character-animations.js';
 import {defaultVision} from './vision.js';
-import {availableObjectProperties,currentPropertyValue,objectProperty} from './object-properties.js';
+import {readableProperty,availableObjectProperties,currentPropertyValue,objectProperty} from './object-properties.js';
 import {effectSwitches} from './effect-switches.js';
-const targetedEffects={...effectSwitches,playTween:{component:'tween'},stopTween:{component:'tween'}};
+const targetedEffects={...effectSwitches,cameraOn:{component:'camera'},cameraOff:{component:'camera'},playTween:{component:'tween'},stopTween:{component:'tween'}};
 import { modelClipKey } from './model-animation.js';
 import { movementEvents } from './zone-events.js';
 import { weaponEntries } from './weapons.js';
@@ -43,11 +43,12 @@ for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,uiTiming
   groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
 
 const actionGroups = [
+  ['Câmera',[['cameraOn','Ativar câmera'],['cameraOff','Desativar câmera']]],
   ['Tween',[['playTween','Reproduzir Tween'],['stopTween','Parar Tween']]],
   ['Eventos',[['chainEvent','Executar Evento quando este terminar']]],
-  ['Cenas', [['changeScene','Trocar de cena']]],
-  ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
-  ['Variáveis e pontos', [['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
+  ['Cenas', [['changeScene','Trocar de cena'],['quitGame','Fechar jogo']]],
+  ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['readProperty','Ler propriedade'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
+  ['Variáveis e pontos', [['createVariable','Criar variável'],['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
     ['flashlightOn','Ligar lanterna'],['flashlightOff','Desligar lanterna']]],
@@ -64,7 +65,7 @@ const usesDoor = action=>doorActions.some(([key])=>key===action);
 const comparisons = [['eq','Igual a'],['gte','Maior ou igual a'],['lte','Menor ou igual a']];
 const variableInput = {type:'text',maxLength:40};
 const variableNumber = {type:'number',min:-1000000,max:1000000};
-const usesVariable = action=>action==='setVariable' || action==='addVariable';
+const usesVariable = action=>action==='createVariable' || action==='setVariable' || action==='addVariable';
 const itemAmount = {type:'number',min:1,max:999};
 const usesItem = action=>action==='giveItem' || action==='removeItem';
 const targeting = [['one','Sortear um'],['all','Executar todos']];
@@ -85,7 +86,7 @@ function renderField(label,value,change,options) {
     if (input.type==='number') {
       next = input.value==='' && options.optional ? undefined
         : Number.isFinite(input.valueAsNumber)
-          ? Math.min(input.max===""?Infinity:Number(input.max),Math.max(Number(input.min),options.step==='any' ? input.valueAsNumber : Math.round(input.valueAsNumber)))
+          ? Math.min(input.max===""?Infinity:Number(input.max),Math.max(input.min===""?-Infinity:Number(input.min),options.step==='any' ? input.valueAsNumber : Math.round(input.valueAsNumber)))
           : value;
     } else if (input.type==='text') {
       next = next.trim() || (options.optional ? undefined : value || 'principal');
@@ -127,8 +128,8 @@ function renderEventPicker(field,entry,value,change,groups) {
   panel.className = 'event-timing-panel';
   const search = document.createElement('input');
   search.type = 'search';
-  search.placeholder = 'Buscar '+entry+'…';
-  search.setAttribute('aria-label','Buscar '+entry+' por nome ou categoria');
+  search.placeholder = entry==='propriedade'?'Buscar propriedade…':'Buscar '+entry+'…';
+  search.setAttribute('aria-label',entry==='propriedade'?search.placeholder:'Buscar '+entry+' por nome ou categoria');
   const results = document.createElement('div');
   results.className = 'event-timing-results';
   const empty = document.createElement('p');
@@ -164,7 +165,7 @@ function renderEventPicker(field,entry,value,change,groups) {
       }
       results.append(group);
     }
-    empty.textContent = results.childElementCount ? '' : (entry==='ação' ? 'Nenhuma ação encontrada.' : 'Nenhum gatilho encontrado.');
+    empty.textContent = results.childElementCount ? '' : (entry==='propriedade'?'Nenhuma propriedade encontrada.':entry==='ação' ? 'Nenhuma ação encontrada.' : 'Nenhum gatilho encontrado.');
   }
 
   renderResults();
@@ -204,7 +205,13 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     if (refresh) render();
   }
   function patchAction(ruleIndex,actionIndex,change,refresh=false) {
-    patchRule(ruleIndex,rule=>({...rule,actions:rule.actions.map((action,i)=>i===actionIndex ? change(action) : action)}),refresh);
+    patchRule(ruleIndex,rule=>{
+      const actions=rule.actions.slice(),before=actions[actionIndex],after=change(before);
+      actions[actionIndex]=after;
+      if(!rule.graph?.inputs||(before.action===after.action&&before.property===after.property))return {...rule,actions};
+      const inputs=Object.fromEntries(Object.entries(rule.graph.inputs).filter(([key])=>!key.startsWith(actionIndex+'.')));
+      return {...rule,actions,graph:{...rule.graph,inputs}};
+    },refresh);
   }
 
   function prepare(zone){
@@ -213,21 +220,24 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     const characters = sources().filter(isCharacter);
     const pursuers=sources().filter(object=>object.components?.pursue || object.behavior==='monster-spawn');
     const animatedModels = sources().filter(object=>modelClips(object).length);
-    const propertyTargets = sources().filter(object=>!object.interfaceLayer && object.behavior!=='player' && propertySource(object));
+    const propertyTargets = sources().filter(object=>object.behavior!=='player' && propertySource(object));
     const propertyOptions = object=>availableObjectProperties(propertySource(object),Boolean(object.vectorId));
-    const propertyAction = (object,property)=>({
+    const propertyAction = (object,property,action)=>action?.action==='readProperty'?
+      {action:'readProperty',target:object.id,property,name:action.name}:({
       action:'changeProperty',target:object.id,property,
       value:currentPropertyValue(propertySource(object),objectProperty(property))
     });
     const stages = objectives();
     const destinations=sceneTargets();
     const targetsByEffect={
+      camera:sources().filter(o=>o.components?.camera),
       tween:sources().filter(o=>o.components?.tween||o.components?.tween2),
       light:sources().filter(hasObjectLight),
       particles:sources().filter(object=>object.components?.particles)
     };
     const availableActions = {
       collectObject: Boolean(pickups.length),
+      readProperty: Boolean(propertyTargets.length),
       changeProperty: Boolean(propertyTargets.length),
       animateCharacter: Boolean(characters.length),
       alertPursuer:Boolean(pursuers.length),
@@ -254,9 +264,9 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         return {action:value,target:target?.id??current.target,...(effect.component==='tween'&&!target?.components?.tween?{slot:'tween2'}:{})};
       }
       if(value==='callScript')return {action:value,target:zone?.id??'player',method:'ativar'};
-      if (value==='changeProperty') {
+      if (value==='changeProperty'||value==='readProperty') {
         const target = propertyTargets.includes(zone) ? zone : propertyTargets[0];
-        return propertyAction(target,target.vectorId ? '2d.x' : 'x');
+        return propertyAction(target,target.vectorId ? '2d.x' : 'x',{action:value});
       }
       if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
       if (value==='consoleLog') return {action:value,text:'Evento executado'};
@@ -267,7 +277,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       if (value==='collectObject') return {action:value,target:pickups.includes(zone) ? zone.id : pickups[0].id};
       if (usesItem(value)) return {action:value,item:current.item ?? 'Chave',amount:current.amount ?? 1};
       if (value==='equipWeapon') return {action:value,weapon:weaponOptions[0][0]};
-      if (value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
+      if (value==='quitGame' || value==='unequipWeapon' || value==='startObjectives' || value==='completeMission') return {action:value};
       if (value==='punchPlayer') return {action:value,target:characters.includes(zone) ? zone.id : characters[0]?.id ?? current.target,amount:24,range:1};
       if (value==='animateModel') {
         const object=animatedModels.includes(zone) ? zone : animatedModels[0];
@@ -392,7 +402,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         variableCondition.append(
           renderField('Variável da condição',condition.name,value=>set('name',value),variableInput),
           renderField('Comparação',condition.comparison,value=>set('comparison',value),comparisons),
-          renderField('Valor da condição',condition.value,value=>set('value',value),variableNumber),
+          renderField('Valor da condição',condition.value,value=>set('value',value),{...variableNumber,step:'any'}),
           button('Remover condição',()=>patchRule(index,current=>{
             const {variableCondition,...remaining} = current;
             return remaining;
@@ -431,7 +441,12 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         const row = document.createElement('div');
         row.className = 'event-action';
         const remove = button('Remover ação',()=>patchRule(index,current=>({
-          ...current,actions:current.actions.filter((_,i)=>i!==actionIndex)
+          ...current,actions:current.actions.filter((_,i)=>i!==actionIndex),
+          ...(current.graph?.inputs?{graph:{...current.graph,inputs:Object.fromEntries(Object.entries(current.graph.inputs).flatMap(([key,id])=>{
+            const [index,field]=key.split('.');
+            if(!field||Number(index)<actionIndex)return [[key,id]];
+            return Number(index)===actionIndex?[]:[[(Number(index)-1)+'.'+field,id]];
+          }))}}:{})
         }),true));
         remove.disabled = rule.actions.length===1;
         const canUseDoor = zone?.behavior==='door' && ['interact','keyPressed','manual'].includes(rule.event);
@@ -459,7 +474,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             row.append(renderField('Objeto alvo',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),targets));
           }
         } else if(action.action==='chainEvent'){
-          const choices=[...destinationsForRule];
+          const choices=destinationsForRule.filter(([id])=>!action.customOnly||allRules.some(({rule})=>rule.eventId===id&&rule.graph?.custom));
           if(!choices.some(([id])=>id===action.eventId))choices.unshift([action.eventId,'Evento indisponível · ID '+action.eventId]);
           row.append(
             renderField('Evento de destino',action.eventId,id=>patchAction(index,actionIndex,current=>({...current,eventId:Number(id)})),choices),
@@ -488,7 +503,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         } else if (usesVariable(action.action)) {
           row.append(
             renderField('Variável',action.name,value=>patchAction(index,actionIndex,current=>({...current,name:value})),variableInput),
-            renderField('Valor da ação',action.value,value=>patchAction(index,actionIndex,current=>({...current,value})),variableNumber)
+            renderField('Valor da ação',action.value,value=>patchAction(index,actionIndex,current=>({...current,value})),{...variableNumber,step:'any'})
           );
         } else if (action.action==='showMessage'||action.action==='consoleLog') {
           row.append(renderField('Mensagem',action.text,text=>patchAction(index,actionIndex,current=>({...current,text})),{type:'text',maxLength:160}));
@@ -540,32 +555,66 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         } else if(action.action==='callScript'){
           row.append(renderField('Objeto',action.target,target=>patchAction(index,actionIndex,current=>({...current,target})),sources().map(o=>[o.id,sourceName(o)])),
             renderField('Função',action.method,method=>patchAction(index,actionIndex,current=>({...current,method})),{type:'text',maxLength:40}));
-        } else if (action.action==='changeProperty') {
+        } else if (action.action==='changeProperty'||action.action==='readProperty') {
+          const reading=action.action==='readProperty';
           const object = propertyTargets.find(entry=>entry.id===action.target);
-          const targets = propertyTargets.map(entry=>[entry.id,sourceName(entry)+' · X '+entry.x+' / Z '+entry.z]);
+          const cameraLabel=translate('Câmera');
+          const hasCamera=entry=>Boolean(propertySource(entry)?.components?.camera);
+          const targets = propertyTargets.map(entry=>[entry.id,(hasCamera(entry)?'📷 '+cameraLabel+' · ':'')+sourceName(entry)+' · X '+entry.x+' / Z '+entry.z]);
           if (!object) targets.unshift([action.target,'Objeto indisponível']);
           row.append(renderField('Objeto',action.target,target=>patchAction(index,actionIndex,()=>{
             const entry=propertyTargets.find(item=>item.id===target);
-            return propertyAction(entry,entry.vectorId ? '2d.x' : 'x');
+            return propertyAction(entry,entry.vectorId ? '2d.x' : 'x',action);
           },true),targets));
           const field = objectProperty(action.property);
           if (object && field) {
-            const fields = propertyOptions(object).map(([key,entry])=>[key,entry.group+' · '+entry.label]);
-            if (!fields.some(([key])=>key===action.property)) fields.unshift([action.property,field.label]);
-            row.append(renderField('Propriedade',action.property,property=>patchAction(index,actionIndex,()=>propertyAction(object,property),true),fields));
-            const input = field.options ? Object.entries(field.options) : field.type==='boolean' ? [['true','Sim'],['false','Não']]
-              : field.type==='number' ? {type:'number',min:field.min,max:field.max,step:field.integer ? '1' : 'any'}
-              : {type:field.type,maxLength:field.max ?? 7,optional:field.value===''};
-            row.append(renderField('Novo valor',action.value,value=>patchAction(index,actionIndex,current=>({...current,
-              value:field.type==='boolean' ? value==='true' : value ?? ''
-            })),input));
+            const groups=new Map();
+            for(const [key,entry] of propertyOptions(object)){
+              if(reading&&!readableProperty(entry))continue;
+              if(!groups.has(entry.group))groups.set(entry.group,[]);
+              groups.get(entry.group).push([key,entry.label]);
+            }
+            const sections=[...groups];
+            const cameraIndex=sections.findIndex(([group])=>group==='Câmera');
+            const shortcuts=new Map();
+            if(cameraIndex>=0){
+              sections.unshift(...sections.splice(cameraIndex,1));
+            }else{
+              // Show an explicit target for each camera when another object is selected.
+              for(const mount of propertyTargets.filter(hasCamera)){
+                const options=[];
+                for(const [key,entry] of propertyOptions(mount)){
+                  if(entry.group!=='Câmera'||(reading&&!readableProperty(entry)))continue;
+                  const id=mount.id+':'+key;
+                  shortcuts.set(id,{mount,key});
+                  options.push([id,translate(entry.label)+' → '+sourceName(mount)]);
+                }
+                sections.push(['📷 '+cameraLabel+' · '+sourceName(mount)+' · X '+mount.x+' / Z '+mount.z,options]);
+              }
+            }
+            const picker=renderEventPicker('Propriedade','propriedade',action.property,property=>{
+              const shortcut=shortcuts.get(property);
+              patchAction(index,actionIndex,()=>propertyAction(shortcut?.mount??object,shortcut?.key??property,action),true);
+            },sections);
+            picker.querySelector('.event-timing-selection').textContent=translate(field.group)+' · '+translate(field.label);
+            row.append(picker);
+            if(reading){
+              row.append(renderField('Variável',action.name,name=>patchAction(index,actionIndex,current=>({...current,name})),{...variableInput,optional:true,placeholder:'Opcional'}));
+            }else{
+              const input = field.options ? Object.entries(field.options) : field.type==='boolean' ? [['true','Sim'],['false','Não']]
+                : field.type==='number' ? {type:'number',min:Number.isFinite(field.min)?field.min:'',max:Number.isFinite(field.max)?field.max:'',step:field.integer ? '1' : 'any'}
+                : {type:field.type,maxLength:field.max ?? 7,optional:field.value===''};
+              row.append(renderField('Novo valor',action.value,value=>patchAction(index,actionIndex,current=>({...current,
+                value:field.type==='boolean' ? value==='true' : value ?? ''
+              })),input));
+            }
           }
         } else if (action.action==='teleportPlayer') {
           for (const axis of ['x','y','z']) {
             row.append(renderField('Destino '+axis.toUpperCase(),action[axis],value=>patchAction(index,actionIndex,current=>({...current,[axis]:value})),
               {type:'number',step:'any',min:axis==='y'?0:-80,max:axis==='y'?40:80}));
           }
-        } else if (!['unequipWeapon','startObjectives','completeMission'].includes(action.action) && !usesDoor(action.action)) {
+        } else if (!['quitGame','unequipWeapon','startObjectives','completeMission'].includes(action.action) && !usesDoor(action.action)) {
           row.append(
             renderField('Canal',action.channel,value=>patchAction(index,actionIndex,current=>({...current,channel:value})),{type:'text',maxLength:40}),
             renderField('Alvos',action.execution,value=>patchAction(index,actionIndex,current=>({...current,execution:value})),targeting)
@@ -581,7 +630,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       }),true));
       addAction.disabled = rule.actions.length>=12;
       footer.append(addAction,button('Remover evento',()=>{
-        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>[r.graph?.next,r.graph?.no,r.graph?.input].includes(rule.eventId)||r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
+        const ref=[undefined,...sources()].flatMap(owner=>rulesFor(owner)).find(r=>[r.graph?.next,r.graph?.no,r.graph?.input,...Object.values(r.graph?.inputs??{})].includes(rule.eventId)||r.actions.some(a=>a.action==='chainEvent'&&a.eventId===rule.eventId));
         if(ref){alert('Remova primeiro a ligação em '+eventName(ref)+'.');return}
         const current = currentZone();
         if(focusId)dialog.close();

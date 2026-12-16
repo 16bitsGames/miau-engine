@@ -18,6 +18,9 @@ const element = z.object({
   fill:color,stroke:color,alpha:z.number().min(0).max(1).optional(),fillAlpha:z.number().min(0).max(1).optional(),strokeAlpha:z.number().min(0).max(1).optional(),strokeWidth:z.number().min(0).max(32),
   text:z.string().max(160),fontSize:z.number().min(8).max(100),
   points:z.array(z.tuple([coordinate,coordinate])).max(256).optional(),
+  smooth:z.boolean().optional(),
+  gradient:z.object({color,direction:z.enum(['vertical','horizontal','diagonal'])}).optional(),
+  cuts:z.array(z.object({width:z.number().min(1).max(32),points:z.array(z.tuple([z.number().min(-8192).max(8192),z.number().min(-8192).max(8192)])).min(2).max(256)})).max(128).optional(),
   closed:z.boolean().optional(),
   pivotX:coordinate.optional(),
   pivotY:coordinate.optional(),
@@ -49,7 +52,7 @@ const animation = z.object({
 export const createVectorSceneSchema = eventRule=>z.object({
   mode:z.enum(['hud','2d']),
   animations:z.array(animation).max(8).optional(),
-  elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).max(24).optional()}))).max(96)
+  elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).max(24).optional()}))).max(512)
 }).refine(data=>new Set(data.elements.map(item=>item.id)).size===data.elements.length,'IDs de elementos vetoriais repetidos.')
   .refine(data=>{
     const clips=data.animations ?? [];

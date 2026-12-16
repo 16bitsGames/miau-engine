@@ -368,6 +368,7 @@ body:not(.playing) #viewport.editing-vector>canvas{visibility:hidden}
 #scene-preview-navigation:active{cursor:grabbing}
 #viewport.previewing-scene #hint{z-index:6}
 #viewport.previewing-scene > :is(canvas,#vector-game-stage),#viewport.previewing-scene #vector-game-stage *{pointer-events:none}
+#scene-camera-overlay{position:absolute;inset:0;z-index:1;pointer-events:none}
 #vector-game-stage{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .vector-game-button{pointer-events:auto;cursor:pointer}
 .vector-game-button:hover,.vector-game-button:focus-visible{filter:brightness(1.18)}
@@ -376,7 +377,12 @@ body:not(.playing) #viewport.editing-vector>canvas{visibility:hidden}
 #vector-editor{position:absolute;inset:0;z-index:5;overflow:auto;padding:64px clamp(12px,2vw,24px) 20px;background:#1a1725}
 #vector-heading{font-size:1.3rem}
 .vector-toolbar{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin-bottom:12px}
-#vector-order{display:flex;flex-wrap:wrap;gap:5px}
+.vector-order{display:grid;grid-template-columns:auto minmax(48px,1fr) auto;gap:6px;align-items:center}
+#vector-z{min-width:0;margin:0;padding:5px}
+#vector-z-total{font-size:12px;color:var(--muted)}
+.vector-item-actions{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.vector-z-buttons{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.vector-order .vector-z-buttons button{font-size:17px;padding:4px}
 #vector-select-tool,.vector-order button{padding:6px 9px;font-size:.82rem}
 #vector-select-tool[aria-pressed=true],#catalog-2d [aria-pressed=true]{color:#20162e;background:#c9afff}
 #vector-surface{display:block;width:100%;aspect-ratio:16/9;touch-action:none;user-select:none;cursor:crosshair;border:1px solid #625779;border-radius:8px;background-color:#25223a;background-image:linear-gradient(#ffffff11 1px,transparent 1px),linear-gradient(90deg,#ffffff11 1px,transparent 1px);background-size:24px 24px}
@@ -623,6 +629,9 @@ body.shared #script-console,html[data-html5-game] #script-console{display:none}
 #graph-editor .node-test :is(input,select){padding:5px 3px}
 .yes-label,.no-label{position:absolute;right:13px;top:48px;color:#9cdcff;font-size:11px}
 .no-label{top:auto;bottom:14px;color:#ffaea7}
+#graph-editor .node-bar .camera-action-mode{min-width:0;flex:1;padding:3px 5px;font-size:12px;font-weight:600;cursor:pointer}
+.graph-node.action .node-delay{margin-top:5px;font-size:12px}
+.graph-node.action .node-delay input{min-width:0;flex:1}
 .node-delay{display:flex;align-items:center;gap:10px}
 #graph-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:360px;text-align:center;line-height:1.6;color:#bec7d6}
 #graph-empty strong{font-size:18px;color:white}
@@ -694,3 +703,38 @@ body.playing #export-project{display:none}
 #player-options{margin:0;padding:0;border:0;min-width:0}
 #player-options:disabled{opacity:.5}
 body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-ready,#race-board,#score,#player-progress,#open-inventory,#current-objective,#health,#flashlight-hud,#checkpoint-status,#interaction,#crosshair,#hint){display:none!important}
+
+#catalog-2d{container-type:inline-size}
+.paint-tools,#paint-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#catalog-2d .paint-tools button{font-size:12px;padding:6px 3px;gap:3px;overflow-wrap:anywhere;line-height:1.2}
+#catalog-2d .paint-tools span{width:17px;flex:none}
+#catalog-2d .paint-tools button:last-child{grid-column:1/-1}
+#paint-palette{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:3px 0}
+#paint-palette button{min-width:0;aspect-ratio:1;padding:0;border-radius:4px;border:1px solid #ffffff35}
+#paint-palette button:hover,#paint-palette button:focus-visible{outline:2px solid var(--accent)}
+#paint-colors input{width:100%;height:29px;padding:2px}
+#catalog-2d input[type=range]{display:block;width:100%;padding:0;margin:4px 0;accent-color:var(--accent)}
+#catalog-2d output{float:right;font-variant-numeric:tabular-nums}
+#paint-tip{color:var(--muted);font-size:12px;line-height:1.45}
+#vector-surface[data-paint=sample],#vector-surface[data-paint=bucket]{cursor:copy}
+#vector-surface[data-paint=erase]{cursor:cell}
+@container (max-width:180px){.paint-tools{grid-template-columns:1fr}}
+
+#game-ended{text-align:center}
+#game-ended::backdrop{background:#17191d}
+
+#graph-editor .graph-number{display:grid;grid-template-columns:minmax(0,1fr) 92px;align-items:center;gap:5px;margin:5px 0 0 4px;font-size:12px}
+#graph-editor .graph-number input{min-width:0;width:100%;padding:4px}
+#graph-editor .graph-node input:disabled{color:#91f7cc;border-color:#367c66;opacity:1}
+#graph-editor .graph-port.value-out{bottom:auto;top:47px}
+
+#graph-editor .graph-port.property-output{top:auto;bottom:18px}
+
+#graph-lines .boolean{stroke:#d2a1ff}
+#graph-editor .graph-port.boolean{border-color:#d2a1ff;bottom:auto;top:78px}
+#graph-editor .graph-port.boolean.value-out{top:47px}
+#graph-editor .graph-port.boolean.linked{background:#cf96ff}
+.node-boolean,.node-condition{color:#e0c1ff;font-size:12px;padding:6px}
+.node-boolean{text-align:right}
+.node-condition{margin-bottom:6px;min-height:30px}
+.graph-node.test .node-test[hidden]{display:none}

@@ -1,10 +1,11 @@
+import {resolveNumbers} from './public/graph-numbers.js';
 import {createEventFlow,ensureEventIds} from './public/event-flow.js';
 import {tryActions} from './public/zone-events.js';
 import { vectorClipsForObject } from './public/vector-animation.js';
 import { vectorEventSources } from './public/vector-collision.js';
 import {dialogueDistance,dialogueLine,dialoguePresentation,replyAllowed} from './public/dialogue.js';
 import { appearanceSchema } from './appearance-schema.js';
-import {applyObjectProperty,objectProperty,validPropertyValue} from './public/object-properties.js';
+import {propertyNumber,readPropertyVariable,applyObjectProperty,objectProperty,validPropertyValue} from './public/object-properties.js';
 import { defaultPlayerSettings,damageObject,damageObjectByAmount } from './public/object-health.js';
 import {roomScripts} from './room-scripts.js';
 import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './public/punch-hit.js';
@@ -441,6 +442,18 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   function changeRoomProperty(room,action) {
     const {target,property,value} = action;
     const field=objectProperty(property),object=room.objects.get(target);
+    if(!object&&field?.vector){
+      const item=room.vector?.elements.find(entry=>entry.id===target&&entry.layer!=='world');
+      if(!item||!validPropertyValue(field,value))return false;
+      if(property==='2d.enabled'){
+        if(value)room.disabled.delete(target);
+        else room.disabled.add(target);
+      }else if(!applyObjectProperty(item,property,value,true))return false;
+      room.propertyChanges.set(target+':'+property,action);
+      room.revision++;
+      room.dirty=true;
+      return true;
+    }
     if (!object || !validPropertyValue(field,value) || Boolean(object.vectorId)!==field.vector) return false;
     const key=target+':'+property;
     if (property==='enabled' || property==='2d.enabled') {
@@ -493,6 +506,10 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     room.dirty=true;
     return true;
   }
+  function roomPropertyNumber(room,action){
+    const item=room.vector?.elements.find(entry=>entry.id===action.target);
+    return propertyNumber(item??room.objects.get(action.target),room.disabled,action,Boolean(item));
+  }
   function roomActions(room) {
     const channelTargets = (channel,enabled)=>[...room.objects.values()].filter(object=>
       activationSpec(object)?.channel===channel && room.disabled.has(object.id)===enabled && !room.collected.has(object.id) && !room.consumed.has(object.id));
@@ -515,6 +532,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     room.flow=createEventFlow(entries,({owner,rule},context)=>{
       const peer=context?.peer;
       if(peer && (peer.epoch!==context.epoch||!room.peers.has(context.socket)))return false;
+      rule=resolveNumbers(rule,peer?.effect??broadcast,true);
       if(peer && 100*peer.health/peer.maxHealth>(rule.maxHealth??100))return false;
       const object=room.objects.get(owner);
       const setDoor=object?.behavior==='door'?open=>changeSharedDoor(room,object,open,room.sources.get(owner)):undefined;
@@ -524,6 +542,12 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(room.scripts)(context?.peer.effect??broadcast)({action:'eventComplete',name});
     });
     room.flow.tick(performance.now()/1000);
+    broadcast.number=(id,cache)=>room.flow.number(id,(key,action)=>{
+      if(key==='variable')return room.variables.get(action)??0;
+      if(key==='property')return roomPropertyNumber(room,action);
+      const peer=room.peers.values().next().value;
+      return key==='health'?peer?.health:key==='maxHealth'?peer?.maxHealth:peer?.progress.points;
+    },cache);
     broadcast.defer=room.flow.defer;
     broadcast.complete=(rule,pass)=>room.flow.complete(rule,undefined,pass);
     room.broadcast=broadcast;
@@ -654,6 +678,10 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536)socket.send(JSON.stringify({type:'dialogue',presentation}));
       },
       effect(action) {
+        if(action.action==='readProperty'){
+          const item=room.vector?.elements.find(entry=>entry.id===action.target);
+          return readPropertyVariable(item??room.objects.get(action.target),room.disabled,room.variables,action,Boolean(item));
+        }
         if (action.action==='changeProperty') return changeRoomProperty(room,action);
         if(action.action==='alertPursuer')return peer.canAct() && room.pursuit.alert(action.target,peer.id);
         if(action.action==='changeScene'){
@@ -679,6 +707,14 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         }
         if(effect && !room.playerSettings.flashlight && !accessoryLights(peer.state?.appearance).some(light=>light.type==='spot'))return false;
         if (action.action==='punchPlayer') return startRoomPunch(room,peer,action);
+        if(action.action==='cameraOn'||action.action==='cameraOff'){
+          if(!room.objects.get(action.target)?.components?.camera)return false;
+          const packet=JSON.stringify({type:'eventEffect',action});
+          for(const connection of room.peers.keys()){
+            if(connection.readyState===WebSocket.OPEN&&connection.bufferedAmount<65536)connection.send(packet);
+          }
+          return true;
+        }
         if(action.action==='playTween'||action.action==='stopTween'){
           const slot=action.slot==='tween2'?'tween2':'tween';
           if(!room.objects.get(action.target)?.components?.[slot]&&!room.vector?.elements.some(item=>item.id===action.target&&item[slot]))return false;
@@ -786,6 +822,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
+    peer.effect.number=(id,cache)=>room.flow.number(id,(key,action)=>key==='variable'?(room.variables.get(action)??0):key==='property'?roomPropertyNumber(room,action):key==='health'?peer.health:key==='maxHealth'?peer.maxHealth:peer.progress.points,cache);
     peer.effect.defer=(delay,callback)=>{
       const epoch=peer.epoch;
       return room.flow.defer(delay,()=>{

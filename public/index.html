@@ -287,9 +287,27 @@ if(document.documentElement.dataset.gameLoading){
   <h1 id="catalog-2d-heading">Catálogo 2D</h1>
   <div class="vector-catalog-group" role="group" aria-label="Formas e desenho">
     <h2>Formas e desenho</h2>
+    <div class="paint-tools">
     <button type="button" data-tool="rect"><span aria-hidden="true">▭</span> Retângulo</button>
     <button type="button" data-tool="ellipse"><span aria-hidden="true">◯</span> Elipse</button>
     <button type="button" data-tool="path"><span aria-hidden="true">✎</span> Lápis</button>
+    <button type="button" data-tool="brush"><span aria-hidden="true">🖌︎</span> Pincel</button>
+    <button type="button" data-tool="line"><span aria-hidden="true">╱</span> Linha</button>
+    <button type="button" data-tool="silhouette"><span aria-hidden="true">◒</span> Silhueta</button>
+    <button type="button" data-tool="bucket"><span aria-hidden="true">◩</span> Balde</button>
+    <button type="button" data-tool="sample"><span aria-hidden="true">⊙</span> Conta-gotas</button>
+    <button type="button" data-tool="erase"><span aria-hidden="true">◫</span> Borracha</button>
+    </div>
+    <div id="paint-colors">
+      <label>Cor<input type="color" id="paint-color" value="#ff902b"></label>
+      <label>Cor final<input type="color" id="paint-end" value="#ffe65c"></label>
+    </div>
+    <div id="paint-palette"></div>
+    <label class="feature-check"><input type="checkbox" id="paint-gradient"> Degradê</label>
+    <label id="paint-direction" hidden>Direção<select id="paint-angle"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option><option value="diagonal">Diagonal</option></select></label>
+    <label>Espessura <output id="paint-size-value">6 px</output><input id="paint-size" type="range" min="1" max="32" value="6"></label>
+    <label>Opacidade <output id="paint-alpha-value">100%</output><input id="paint-alpha" type="range" min="1" max="100" value="100"></label>
+    <small id="paint-tip"></small>
   </div>
   <div class="vector-catalog-group" role="group" aria-label="Interface">
     <h2>Interface</h2>
@@ -300,7 +318,7 @@ if(document.documentElement.dataset.gameLoading){
 </section>
 <button id="open-sounds" type="button">Biblioteca de sons</button>
 </aside>
-<section id="viewport" aria-label="Cena do jogo"><svg id="vector-game-stage" hidden></svg><div id="scene-preview-navigation" role="region" aria-label="Navegação do preview" tabindex="0" hidden></div><div class="viewport-editor-tabs" role="group" aria-label="Modo do editor">
+<section id="viewport" aria-label="Cena do jogo"><div id="scene-camera-overlay" aria-hidden="true" hidden></div><svg id="vector-game-stage" hidden></svg><div id="scene-preview-navigation" role="region" aria-label="Navegação do preview" tabindex="0" hidden></div><div class="viewport-editor-tabs" role="group" aria-label="Modo do editor">
   <button id="show-editor-3d" type="button" aria-pressed="true" disabled>Editor 3D</button>
   <button id="open-vector-editor" type="button" aria-pressed="false" aria-controls="vector-editor" disabled>Editor 2D</button>
   <button id="show-scene-preview" type="button" aria-pressed="false" disabled>Preview</button>
@@ -346,7 +364,7 @@ if(document.documentElement.dataset.gameLoading){
       <span id="vector-pose-status" role="status"></span>
     </div>
   </div>
-    <svg id="vector-surface" viewBox="0 0 960 540" aria-label="Área de desenho"></svg>
+    <svg id="vector-surface" tabindex="-1" viewBox="0 0 960 540" aria-label="Área de desenho"></svg>
   <div id="vector-timeline-mount"></div>
   <div class="vector-toolbar vector-footer">
     <button id="vector-undo" type="button">Desfazer</button><button id="vector-redo" type="button">Refazer</button>
@@ -362,7 +380,19 @@ if(document.documentElement.dataset.gameLoading){
   <div class="object-inspector-content">
 <section id="vector-inspect" aria-labelledby="vector-selected-name" hidden>
       <div class="vector-order">
-        <button type="button" id="vector-front">Para frente</button><button type="button" id="vector-back">Para trás</button><button type="button" id="vector-delete">Excluir</button>
+        <label for="vector-z">Z-order</label>
+        <input id="vector-z" type="number" min="1" step="1" required>
+        <span id="vector-z-total"></span>
+        <div class="vector-item-actions">
+          <button type="button" id="vector-duplicate" aria-keyshortcuts="Control+d Meta+d">Duplicar</button>
+          <button type="button" id="vector-delete">Excluir</button>
+        </div>
+        <div class="vector-z-buttons">
+          <button type="button" id="vector-bottom" title="Enviar ao fundo" aria-label="Enviar ao fundo">⤓</button>
+          <button type="button" id="vector-back" title="Recuar uma posição" aria-label="Recuar uma posição">↓</button>
+          <button type="button" id="vector-front" title="Avançar uma posição" aria-label="Avançar uma posição">↑</button>
+          <button type="button" id="vector-top" title="Trazer ao topo" aria-label="Trazer ao topo">⤒</button>
+        </div>
       </div>
       <div class="vector-property-heading">
         <h3 id="vector-selected-name">Propriedades do desenho</h3>
@@ -385,7 +415,6 @@ if(document.documentElement.dataset.gameLoading){
           <label>Tamanho do texto <input data-field="fontSize" type="number" min="8" max="100" required></label>
         </div>
         <label>Âncora <select data-field="anchor"><option value="top-left">Superior esquerda</option><option value="top-right">Superior direita</option><option value="bottom-left">Inferior esquerda</option><option value="bottom-right">Inferior direita</option><option value="center">Centro</option></select></label>
-        <label>Ação ao clicar <select data-field="action"><option value="none">Nenhuma</option><option value="restart">Reiniciar jogo</option></select></label>
   <label class="vector-checkbox"><input id="vector-tween-enabled" type="checkbox"> Tween</label>
   <div id="vector-tween-settings" hidden>
     <label>Tipo de Tween<select id="vector-tween-type">
@@ -420,7 +449,7 @@ if(document.documentElement.dataset.gameLoading){
 </section>
 <section id="inspect" hidden>
 <h3 id="selection-heading" hidden></h3><form id="rename-group" hidden><label>Nome do grupo<input id="group-name" maxlength="60" required></label><button type="submit">Salvar nome</button></form><button id="toggle-selection-group" type="button" hidden>Agrupar</button><div id="single-properties"><button id="attach-script" type="button">＋ Scripts</button><label>Nome da peça<input id="object-name" maxlength="60"></label><div id="object-color-field" class="fields"><label id="object-color-label">Cor<input id="object-color" type="color"></label><button id="reset-object-color" type="button">Restaurar cor</button></div><label id="behavior-field">Comportamento<select id="behavior"><option value="solid">Sólido</option><option value="decor">Decoração</option><option value="hazard">Perigo</option><option value="collect">Colecionável</option><option value="goal">Objetivo final</option><option value="spawn">Ponto inicial</option><option id="door-behavior" value="door">Porta interativa</option></select></label>
-<div class="fields"><label>X<input id="x" type="number" min="-80" max="80" step=".25"></label><label>Altura<input id="y" type="number" min="-8" max="40" step=".25"></label><label>Z<input id="z" type="number" min="-80" max="80" step=".25"></label><label>Giro X °<input id="rotationX" type="number" min="-360" max="360" step="any"></label><label>Giro Y °<input id="rotation" type="number" min="-360" max="360" step="any"></label><label>Giro Z °<input id="rotationZ" type="number" min="-360" max="360" step="any"></label><label>Escala X<input id="scale" type="number" min="0" max="5" step="any"></label><label>Escala Y<input id="scaleY" type="number" min="0" max="5" step="any"></label><label>Escala Z<input id="scaleZ" type="number" min="0" max="5" step="any"></label></div>
+<div class="fields"><label>X<input id="x" type="number" min="-80" max="80" step=".25"></label><label>Altura<input id="y" type="number" min="-8" max="40" step=".25"></label><label>Z<input id="z" type="number" min="-80" max="80" step=".25"></label><label>Giro X °<input id="rotationX" type="number" min="-360" max="360" step="any"></label><label>Giro Y °<input id="rotation" type="number" min="-360" max="360" step="any"></label><label>Giro Z °<input id="rotationZ" type="number" min="-360" max="360" step="any"></label><label>Escala X<input id="scale" type="number" min="0" step="any"></label><label>Escala Y<input id="scaleY" type="number" min="0" step="any"></label><label>Escala Z<input id="scaleZ" type="number" min="0" step="any"></label></div>
 <button id="edit-scene-character" type="button" hidden>Editar visual do personagem</button><button id="open-object-events" type="button">Eventos do objeto</button><button id="open-dialogue-editor" type="button">Diálogo do objeto</button><section id="object-activation" hidden>
   <label class="feature-check"><input id="activation-disabled" type="checkbox"> Iniciar desativado</label>
   <label>Canal de ativação<input id="activation-channel" maxlength="40" placeholder="Sem canal"></label>
@@ -491,6 +520,15 @@ if(document.documentElement.dataset.gameLoading){
     <label>Cor da luz local<input id="point-light-color" type="color"></label>
     <label>Intensidade da luz local<input id="point-light-intensity" type="number" min=".1" max="120" step=".1"></label>
     <label>Alcance da luz local<input id="point-light-range" type="number" min="1" max="30" step=".1"></label>
+  </div>
+  <label class="feature-check"><input id="scene-camera-enabled" type="checkbox"> Câmera</label>
+  <div id="scene-camera-settings" hidden>
+    <label>Campo de visão (°)<input type="number" id="scene-camera-fov" min="10" max="120" step="any"></label>
+    <label>Cor<input type="color" id="scene-camera-color"></label>
+    <label>Alpha (0–1)<input type="number" id="scene-camera-alpha" min="0" max="1" step="0.01"></label>
+    <label class="feature-check"><input type="checkbox" id="scene-camera-off"> Começar desligada</label>
+    <button type="button" id="scene-camera-copy">Usar visão do editor</button>
+    <small id="scene-camera-hint">A câmera do jogador tem prioridade.</small>
   </div>
   <label class="feature-check"><input id="tween-enabled" type="checkbox"> Tween</label>
   <div id="tween-settings" hidden>
@@ -609,6 +647,10 @@ if(document.documentElement.dataset.gameLoading){
 <p id="collaborators-status" role="status"></p><ul id="collaborators-list"></ul>
 </dialog>
 <button id="open-game-exit" type="button" aria-label="Opções do jogo" aria-haspopup="dialog" aria-controls="game-exit-menu" hidden><span aria-hidden="true">⋯</span></button>
+<dialog id="game-ended" aria-labelledby="game-ended-title">
+  <h2 id="game-ended-title">Jogo encerrado</h2>
+  <button type="button" class="primary">Reiniciar jogo</button>
+</dialog>
 <dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
   <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
   <select data-language translate="no" aria-label="Language / Idioma"></select>

@@ -122,7 +122,9 @@ try{
  await p.click('#play');
  await p.waitForSelector(sel(title)+'[opacity="1"] text[fill="#ff0000"]');
  const background=vectorElement(uid(),'rect',{x:1,y:2,w:957,h:538,fill:'#000000'});
- const intro={id:uid(),title:'Intro',objects:[],vector:{mode:'2d',elements:[background,{...title,alpha:0,tween:fadeIn,tween2:fadeOut,eventRules:[]}]}};
+ const hill=vectorElement(uid(),'path',{closed:true,points:[[0,360],[640,132],[960,345],[960,430],[0,430]],w:960,h:430});
+ const water=vectorElement(uid(),'rect',{x:0,y:430,w:960,h:110});
+ const intro={id:uid(),title:'Intro',objects:[],vector:{mode:'2d',elements:[background,hill,water,{...title,alpha:0,tween:fadeIn,tween2:fadeOut,eventRules:[]}]}};
  await p.evaluate(d=>localStorage.setItem('mundo-lab.project.'+d.id,JSON.stringify(d)),intro);
  await p.goto(base+'?rascunho='+intro.id);
  await p.waitForSelector('#open-graph:enabled');
@@ -132,13 +134,17 @@ try{
  }
  for(const [width,height] of [[1920,850],[800,1000],[1280,720]]){
    await p.setViewportSize({width,height});
-   await p.waitForFunction(([bg,text])=>{
+   await p.waitForFunction(([bg,text,hill,water,width])=>{
      const stage=document.querySelector('#vector-game-stage').getBoundingClientRect();
      const rect=document.querySelector(bg+' rect').getBoundingClientRect();
      const matrix=document.querySelector(text+' text').getScreenCTM();
-     return stage.width>0 && ['left','right','top','bottom'].every(k=>Math.abs(rect[k]-stage[k])<1)
+     const land=document.querySelector(hill+' path').getBoundingClientRect();
+     const sea=document.querySelector(water+' rect').getBoundingClientRect();
+     return window.innerWidth===width && Math.abs(land.right-stage.right)<1 && Math.abs(land.left-stage.left)<1
+       && Math.abs(land.bottom-sea.top)<1 && Math.abs(sea.right-stage.right)<1 && Math.abs(sea.bottom-stage.bottom)<1
+       && ['left','right','top','bottom'].every(k=>Math.abs(rect[k]-stage[k])<1)
        && Math.abs(matrix.a-matrix.d)<.001;
-   },[sel(background),sel(title)]);
+   },[sel(background),sel(title),sel(hill),sel(water),width]);
  }
  assert.deepEqual(errors,[]);
  console.log('2D / UI Tween OK');

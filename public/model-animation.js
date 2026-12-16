@@ -57,6 +57,7 @@ export function createModelPlayback(){
     anchor.visible=mesh.visible;
     if(!mesh.visible)return;
     if(anchor.parent!==mesh.parent)mesh.parent?.add(anchor);
+    mesh.updateMatrix();
     anchor.matrix.copy(mesh.matrix);
     anchor.matrixWorldNeedsUpdate=true;
     const elapsed=Math.max(0,now-started);
@@ -72,5 +73,5 @@ export function createModelPlayback(){
   function clear(){
     for(const mesh of states.keys())stop(mesh);
   }
-  return {play,update,stop,clear};
+  return {play,update,stop,clear,rootFor:mesh=>states.get(mesh)?.root??mesh};
 }

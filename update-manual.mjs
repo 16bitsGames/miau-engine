@@ -15,7 +15,7 @@ for(const dimension of ['3D','2D']){
     if(f.vector!==(dimension==='2D'))continue;
     const group=f.group.replace(/(Ponto|Assento) \d+/,'$1 N');
     const path=key.replace(/\.(points|seats)\.\d+\./,'.$1.i.');
-    const format=f.options?Object.values(f.options).join(', '):f.type==='number'?[f.min,f.max].join(' a '):({text:'texto',color:'cor hexadecimal',boolean:'ativado ou desativado'})[f.type];
+    const format=f.options?Object.values(f.options).join(', '):f.type==='number'?(f.max===Infinity?'≥ '+f.min:[f.min,f.max].join(' a ')):({text:'texto',color:'cor hexadecimal',boolean:'ativado ou desativado'})[f.type];
     if(!groups.has(group))groups.set(group,new Set());
     groups.get(group).add('<tr><td>'+f.label+'</td><td><code>'+path+'</code></td><td>'+format+'</td></tr>');
   }

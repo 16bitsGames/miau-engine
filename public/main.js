@@ -1,3 +1,4 @@
+import {createSceneCamera} from './scene-camera.js';
 import {setupComponentPicker,tweenSlots} from './component-picker.js';
 import {createTweens,tweenDefaults,axes as tweenAxes} from './tween.js';
 import {t as translate} from './i18n.js';
@@ -54,7 +55,7 @@ import { createPlayerProgress, updatePlayerProgress } from './player-progress.js
 import {defaultVision,seesPlayer} from './vision.js';
 import { createEncounters, isEncounterMarker } from './encounters.js';
 import { setupSoundLibrary } from './sound-library.js';
-import {applyObjectProperty,objectProperty,validPropertyValue} from './object-properties.js';
+import {propertyNumber,readPropertyVariable,applyObjectProperty,objectProperty,validPropertyValue} from './object-properties.js';
 import {setupScripts,log as editorLog} from './game-scripts.js';
 import { setupEventSheet } from './event-sheet.js';
 import { connectRoom } from './multiplayer.js';
@@ -151,6 +152,16 @@ function disposeItem(group) {
   if (!group.userData.loadedModel) for (const child of group.children) child.material.dispose();
 }
 const {scene,camera,renderer,ambient,sun} = setup($('viewport'));
+const sceneCamera=createSceneCamera(scene);
+const cameraOverlay=$('scene-camera-overlay');
+let lastOverlay;
+function updateCameraOverlay({color='#000000',alpha=0}={}){
+  if(lastOverlay?.color===color && lastOverlay.alpha===alpha)return;
+  lastOverlay={color,alpha};
+  cameraOverlay.hidden=alpha===0;
+  cameraOverlay.style.backgroundColor=color;
+  cameraOverlay.style.opacity=String(alpha);
+}
 const particles=createParticles(scene);
 const sceneSpotlightGuide=createSpotlightGuide();
 scene.add(sceneSpotlightGuide.guide);
@@ -1368,6 +1379,14 @@ function showObjectComponents(object) {
   $('object-health-hide').checked = health?.hide ?? defaultObjectHealth.hide;
   for (const [id,weapon] of Object.entries(weapons)) $('damage-'+id).value = health?.damage?.[id] ?? weapon.damage;
   const light = object?.components?.light;
+  const lens=object?.components?.camera;
+  $('scene-camera-enabled').checked=Boolean(lens);
+  $('scene-camera-settings').hidden=!lens;
+  $('scene-camera-fov').value=lens?.fov??48;
+  $('scene-camera-color').value=lens?.color??'#000000';
+  $('scene-camera-alpha').value=lens?.alpha??0;
+  $('scene-camera-off').checked=Boolean(lens?.startsOff);
+  $('scene-camera-hint').hidden=playerSettings.enabled===false;
   $('point-light-enabled').checked = Boolean(light);
   $('point-light-settings').hidden = !light;
   $('point-light-starts-off').checked=Boolean(light?.startsOff);
@@ -1514,6 +1533,7 @@ function setObjectComponent(object,name,value) {
 }
 for (const [id,component,initial] of [
   ['pursue-enabled','pursue',{}],
+  ['scene-camera-enabled','camera',{fov:48}],
   ['point-light-enabled','light',defaultPointLight],
   ['particles-enabled','particles',defaultParticles],
   ['object-health-enabled','health',defaultObjectHealth],
@@ -1554,6 +1574,29 @@ for(const slot of tweenSlots){
     };
   }
 }
+$('scene-camera-fov').onchange=e=>editScene(()=>updateComponentField('camera','fov',componentNumber(e.target,48)));
+$('scene-camera-color').onchange=e=>editScene(()=>{
+  const [object]=selection;
+  const lens=object?.components?.camera;
+  if(selection.length===1&&lens)setObjectComponent(object,'camera',{alpha:1,...lens,color:e.target.value});
+});
+$('scene-camera-alpha').onchange=e=>editScene(()=>updateComponentField('camera','alpha',componentNumber(e.target,0)));
+$('scene-camera-off').onchange=e=>editScene(()=>updateComponentField('camera','startsOff',e.target.checked));
+$('scene-camera-copy').onclick=()=>{
+  const [object]=selection;
+  if(selection.length!==1||!object.components?.camera||playing||previewingScene)return;
+  editScene(()=>{
+    const position=camera.position.clone().clamp(positionMin,positionMax);
+    const rotation=new T.Euler().setFromQuaternion(camera.quaternion,'XYZ');
+    for(const axis of ['x','y','z']){
+      object[axis]=position[axis];
+      object[rotationFields[axis]]=T.MathUtils.radToDeg(rotation[axis]);
+    }
+    object.components.camera.fov=camera.fov;
+    syncMesh(object);
+    setSelection([object]);
+  });
+};
 function updateComponentField(component,field,value) {
   const [object] = selection;
   const current = object?.components?.[component];
@@ -1666,6 +1709,7 @@ $('player-settings-form').onsubmit = event=>{
       ...(playerSettings.flashlight ? {flashlight:playerSettings.flashlight} : {}),
       punchDamage:Math.round(componentNumber($('player-punch-damage'),defaultPlayerSettings.punchDamage)),
       punchRange:componentNumber($('player-punch-range'),defaultPlayerSettings.punchRange)};
+    $('scene-camera-hint').hidden=!usesPlayer();
   });
   playerDialog.close();
 };
@@ -1942,7 +1986,7 @@ for (const field of fields) $(field).onchange = event=>editScene(()=>{
   if (field==='behavior') selected[field]=input.value;
   else {
     const value = input.valueAsNumber;
-    if (Number.isFinite(value)) selected[field]=T.MathUtils.clamp(value,Number(input.min),Number(input.max));
+    if (Number.isFinite(value)) selected[field]=T.MathUtils.clamp(value,Number(input.min),input.max===''?Infinity:Number(input.max));
     input.value=selected[field];
   }
   syncMesh(selected);
@@ -2082,9 +2126,7 @@ function applyGroup(group,mode,value) {
   }
   if (mode==='scale') {
     const axis = transform.axis.toLowerCase();
-    const sizes = group.entries.map(entry=>entry.scale[axis]);
-    const largest=Math.max(...sizes);
-    change[axis] = T.MathUtils.clamp(change[axis],0,largest>0 ? objectProperty('scale').max/largest : Infinity);
+    change[axis] = Math.max(0,change[axis]);
   }
   const positions = group.entries.map(({position})=>{
     if (mode==='translate') return position.clone().add(change);
@@ -2102,7 +2144,7 @@ function applyGroup(group,mode,value) {
       orientation.setFromQuaternion(rotation.clone().premultiply(change));
       for (const axis of axes) object[rotationFields[axis]] = T.MathUtils.radToDeg(orientation[axis]);
     } else if (mode==='scale') {
-      for (const axis of axes) object[scaleFields[axis]] = T.MathUtils.clamp(scale[axis]*change[axis],objectProperty('scale').min,5);
+      for (const axis of axes) object[scaleFields[axis]] = Math.max(0,scale[axis]*change[axis]);
     }
     syncMesh(object);
   }
@@ -2129,9 +2171,8 @@ transform.addEventListener('objectChange',()=>{
     const axis = transform.axis.toLowerCase();
     if (transform.mode==='scale') {
       const field = scaleFields[axis];
-      const input = $(field);
       const value = Math.round(transform.object.scale[axis]*100)/100;
-      selected[field] = T.MathUtils.clamp(value,Number(input.min),Number(input.max));
+      selected[field] = Math.max(0,value);
       showField(selected,field);
     } else {
       selected[axis] = Math.round(transform.object.position[axis]*100)/100;
@@ -2674,6 +2715,7 @@ function syncRuntimeObject(object,property) {
   if (!property || property==='color') applyObjectColor(mesh,object.color,mesh.userData.characterModel);
   if (!property || property==='component.light' || property.startsWith('components.light.')) syncPointLight(object);
   if (!property || property==='component.particles' || property.startsWith('components.particles.')) particles.set(mesh,object.components?.particles);
+  if(property==='components.camera.startsOff'&&!usesPlayer())sceneCamera.switchCamera(object.id,!object.components.camera.startsOff);
   if (property==='components.light.startsOff' || property==='components.particles.startsOff') {
     const component = objectProperty(property).path[1];
     setEffectEnabled(disabledEffects[component],object.id,!object.components[component].startsOff);
@@ -2694,11 +2736,10 @@ function changeRuntimeProperty({target,property,value},fromRoom=false) {
   const field = objectProperty(property);
   if (!playing || !validPropertyValue(field,value)) return false;
   if (field.vector) {
-    if (vectorLayout?.mode!=='2d') return false;
-    const index=vectorLayout.elements.findIndex(item=>item.id===target && item.layer==='world');
+    const index=vectorLayout?.elements.findIndex(item=>item.id===target && (item.layer!=='world'||vectorLayout.mode==='2d'))??-1;
     if (index<0) return false;
     if (property==='2d.enabled' || property==='2d.startsDisabled') {
-      if (!fromRoom) setObjectEnabled(vectorMeshes.get(target)?.userData.object ?? {id:target,vectorId:target},
+      if (!fromRoom || vectorLayout.elements[index].layer!=='world') setObjectEnabled(vectorMeshes.get(target)?.userData.object ?? {id:target,vectorId:target},
         property==='2d.enabled' ? value : !value);
       if (property==='2d.enabled') return true;
     }
@@ -2743,7 +2784,37 @@ function restoreRuntimeProperties() {
     runtimeOriginalVector=undefined;
   }
 }
+let quitRequested=false;
+function requestGameExit(){
+  if(!playing)return false;
+  if(quitRequested)return true;
+  quitRequested=true;
+  // Finish the current event before tearing down its scene.
+  queueMicrotask(()=>{
+    quitRequested=false;
+    if(!playing)return;
+    document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+    if(!shared&&!viewingDraft){exitPlay();return}
+    releaseMouseLock();
+    scriptHost.stop();
+    stopEventSounds();
+    renderer.setAnimationLoop(null);
+    if(!html5Game){
+      location.assign(viewingDraft?'/':$('leave-game').href);
+      return;
+    }
+    if(location.protocol==='miau-engine:'){window.close();return}
+    playing=false;
+    const end=$('game-ended');
+    end.oncancel=e=>e.preventDefault();
+    end.querySelector('button').onclick=()=>location.reload();
+    end.showModal();
+  });
+  return true;
+}
 function presentEventEffect(action) {
+  if(action.action==='quitGame')return requestGameExit();
+  if(action.action==='cameraOn'||action.action==='cameraOff')return !usesPlayer()&&sceneCamera.switchCamera(action.target,action.action==='cameraOn');
   if(action.action==='playTween')return tweens.play(action.target,action.slot);
   if(action.action==='stopTween')return tweens.stop(action.target,action.slot);
   if(action.dataFrom && (action.action==='consoleLog'||action.action==='showMessage')){
@@ -2757,6 +2828,10 @@ function presentEventEffect(action) {
   }
   if(action.action==='eventComplete'){scriptHost.event('*','OnEventComplete',action.name);return true}
   if(action.action==='callScript'){scriptHost.event(action.target,action.method);return true}
+  if(action.action==='readProperty'){
+    const item=vectorLayout?.elements.find(entry=>entry.id===action.target);
+    return readPropertyVariable(item??meshes.get(action.target)?.userData.object,disabledObjectIds,encounters.variables,action,Boolean(item));
+  }
   if (action.action==='changeProperty') return changeRuntimeProperty(action);
   if (action.action==='playerPunch') { playerPunchTime = performance.now(); return true; }
   if (action.action==='punchPlayer') return startCharacterPunch(action);
@@ -2879,7 +2954,7 @@ function recordEventResult(source,index,result) {
 
 function commitSceneChange(){
   const transition=pendingScene;
-  if(!transition || !playing)return;
+  if(!transition || !playing || quitRequested)return;
   pendingScene=undefined;
   const carry={
     health:transition.keepHealth ? health || undefined : undefined,
@@ -3050,6 +3125,7 @@ function reset(keepCheckpoint=false,serverTransition=false) {
       }
     }
     encounters.reset();
+    sceneCamera.reset(objects);
     disabledObjectIds.clear();
     disabledEffects=initialDisabledEffects(objects);
     accessoryLightOverrides.clear();
@@ -3591,6 +3667,11 @@ const encounters = createEncounters({
   eventObjects:()=>[...sceneEventObjects(),...interfaceObjects()],
   doorFor:object=>object?.behavior==='door'?open=>changeDoor(meshes.get(object.id),open):undefined,
   complete:name=>scriptHost.event('*','OnEventComplete',name),
+  playerNumber:(key,action)=>{
+    if(key!=='property')return key==='health'?health:key==='maxHealth'?playerSettings.health:playerProgress.points;
+    const item=vectorLayout?.elements.find(entry=>entry.id===action.target);
+    return propertyNumber(item??meshes.get(action.target)?.userData.object,disabledObjectIds,action,Boolean(item));
+  },
   player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>!usesPlayer() || shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
   triggerZones:()=>!usesPlayer() || shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
   isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
@@ -4042,18 +4123,20 @@ $('save-kit').onsubmit = event=>{
 
 function copyEventRules(original,ids) {
   return original.eventRules?.map(rule=>({...rule,actions:rule.actions.map(action=>
-    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','changeProperty','callScript','playTween','stopTween'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
+    (['collectObject','animateModel','animateCharacter','punchPlayer','alertPursuer','readProperty','changeProperty','callScript','cameraOn','cameraOff','playTween','stopTween'].includes(action.action) || Object.hasOwn(effectSwitches,action.action)) && ids.has(action.target) ? {...action,target:ids.get(action.target)} : action
   )}));
 }
-function relinkCopiedEvents(copies){
+function relinkCopiedEvents(copies,vector){
   const entries=eventEntries({objects:copies});
   const oldIds=entries.map(({rule})=>rule.eventId);
   for(const {rule} of entries){delete rule.eventId;delete rule.eventName}
-  identifyEvents();
+  if(vector)eventSequence=ensureEventIds({eventSequence,sceneRules,playerRules,objects,vector});
+  else identifyEvents();
   const ids=new Map(entries.map(({rule},i)=>[oldIds[i],rule.eventId]));
   for(const {rule} of entries)if(rule.graph){
     const {next,no}=rule.graph;
-    rule.graph={...rule.graph,x:rule.graph.x+32,y:rule.graph.y+32,next:ids.get(next)??next,no:ids.get(no)??no};
+    if(rule.graph.inputs)rule.graph.inputs=Object.fromEntries(Object.entries(rule.graph.inputs).map(([key,id])=>[key,ids.get(id)??id]));
+    rule.graph={...rule.graph,input:ids.get(rule.graph.input)??rule.graph.input,x:rule.graph.x+32,y:rule.graph.y+32,next:ids.get(next)??next,no:ids.get(no)??no};
   }
   for(const {rule} of entries)if(rule.actions)rule.actions=rule.actions.map(action=>
     action.action==='chainEvent'&&ids.has(action.eventId)?{...action,eventId:ids.get(action.eventId)}:action);
@@ -4996,6 +5079,10 @@ function updateGamepad(dt,dialog) {
 }
 const vectorEditor = setupVectorEditor({
   read:()=>vectorLayout,
+  copyRules:(original,copy,layout)=>{
+    copy.eventRules=structuredClone(copyEventRules(original,new Map([[original.id,copy.id]])));
+    relinkCopiedEvents([copy],layout);
+  },
   sceneKey:()=>activeSceneId,
   onViewChange:()=>{ graph.close();setScenePreview(false); finishDrag(); hideCatalogPreview(); },
   onSelectionChange:()=>renderSceneObjects(),
@@ -5068,6 +5155,7 @@ const scriptHost=setupScripts({
   runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value,slot){
+    if(kind==='quitGame')return requestGameExit();
     if(!playing)return;
     if(kind==='playTween'||kind==='stopTween'){
       if(typeof value==='string')presentEventEffect({action:kind,target:value,slot:slot==='tween2'?'tween2':'tween'});
@@ -5201,8 +5289,11 @@ renderer.setAnimationLoop(now=>{
     const object=mesh.userData.object;
     return playing ? !disabledEffects.particles.has(object.id) : !previewingScene && selection.length===1 && selection[0]===object;
   });
-  const view = previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera;
+  const view = sceneCamera.resolve({objects,meshes,playing,preview:previewingScene,player:usesPlayer(),
+    selected:selection.length===1?selection[0]:null,aspect:camera.aspect,rootFor:modelPlayback.rootFor,hidden:previewHidden})
+    ?? (previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera);
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
+  updateCameraOverlay(view.userData.overlay);
   renderer.render(scene,view);
   for (const visual of previewHidden) visual.visible = true;
   renderVectorGame(now,previewingScene ? previewSpawn : null,view);

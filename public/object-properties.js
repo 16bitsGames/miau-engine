@@ -21,7 +21,7 @@ add('Objeto','',{
   behavior:choice('Comportamento',{solid:'Sólido',decor:'Decoração',hazard:'Perigo',collect:'Colecionável',goal:'Objetivo final',spawn:'Ponto inicial'}),
   x:number('X',-80,80),y:number('Altura',-8,40),z:number('Z',-80,80),
   rotationX:number('Giro X',-360,360),rotation:number('Giro Y',-360,360),rotationZ:number('Giro Z',-360,360),
-  scale:number('Escala X',0,5,1),scaleY:number('Escala Y',0,5,1),scaleZ:number('Escala Z',0,5,1)
+  scale:number('Escala X',0,Infinity,1),scaleY:number('Escala Y',0,Infinity,1),scaleZ:number('Escala Z',0,Infinity,1)
 });
 add('Ativação','activation',{channel:text('Canal',40,'principal'),startsDisabled:toggle('Desativado')});
 add('Gatilho','encounter',{
@@ -38,6 +38,19 @@ add('Dano por arma','components.health.damage',{
   pistol:integer('Pistola',0,10000,24),machine:integer('Metralhadora',0,10000,9),
   shotgun:integer('Espingarda',0,10000,42),bazooka:integer('Bazuca',0,10000,95)
 });
+add('Câmera','components.camera',{
+  fov:number('Campo de visão (°)',10,120,48),color:color('Cor','#000000'),alpha:number('Alpha (0–1)',0,1),
+  startsOff:toggle('Começar desligada')
+});
+for(const vector of [false,true])for(const slot of ['tween','tween2']){
+  const prefix=(vector?'':'components.')+slot;
+  add(slot==='tween'?'Tween 1':'Tween 2',prefix,{
+    type:choice('Tipo',{position:'Posição',rotation:'Rotação',scale:'Escala',fade:'Fade'}),
+    duration:number('Duração (s)',0,Infinity,1),delay:number('Atraso (s)',0,Infinity),
+    autoPlay:toggle('Executar ao iniciar'),alpha:number('Alpha (0–1)',0,1),color:color('Cor'),
+    x:number('X',-Infinity,Infinity),y:number('Y',-Infinity,Infinity),z:number('Z',-Infinity,Infinity)
+  },vector);
+}
 add('Luz','components.light',{
   type:choice('Tipo',lightTypes),startsOff:toggle('Luz desligada'),
   ...Object.fromEntries(Object.entries(lightFields).map(([key,field])=>[key,key==='color'
@@ -84,6 +97,8 @@ add('Desenho 2D','',{
   name:text('Nome',60,'Desenho'),enabled:toggle('Habilitado',true),text:text('Texto',160),fontSize:number('Tamanho do texto',8,100,24),
   x:number('X',-4096,4096),y:number('Y',-4096,4096),w:number('Largura',1,1920,120),h:number('Altura',1,1080,40),
   pivotX:number('Pivô X',-4096,4096),pivotY:number('Pivô Y',-4096,4096),
+  alpha:number('Alpha (0–1)',0,1,1),
+  anchor:choice('Âncora',{'top-left':'Superior esquerdo','top-right':'Superior direito','bottom-left':'Inferior esquerdo','bottom-right':'Inferior direito',center:'Centro'}),
   fill:color('Preenchimento'),stroke:color('Contorno'),strokeWidth:number('Espessura do contorno',0,32,2),
   closed:toggle('Fechar caminho'),collision:toggle('Colisão sólida'),spawn:toggle('Ponto inicial'),
   touchDamage:integer('Dano ao tocar',0,1000,0),damageInterval:number('Intervalo do dano',.2,30,1),
@@ -121,11 +136,28 @@ export function availableObjectProperties(object,vector=false) {
     (key!=='behavior' || !['door','trigger','monster-spawn'].includes(object.behavior)) &&
     (key!=='color' || !['trigger','monster-spawn'].includes(object.behavior)) &&
     (!vector || !['2d.text','2d.fontSize'].includes(key) || ['text','button'].includes(object.type)) &&
+    (!vector || object.layer==='world' || !['2d.collision','2d.spawn','2d.touchDamage','2d.damageInterval','2d.receivesDamage','2d.damageMultiplier','2d.maxHealth','2d.channel','2d.startsDisabled'].includes(key)) &&
+    (key!=='2d.anchor'||object.layer==='hud') &&
     (key!=='2d.closed' || object.type==='path') &&
     (!vector || key!=='2d.collision' || ['path','ellipse','rect'].includes(object.type)));
 }
 export function currentPropertyValue(object,field) {
   return field.component ? Boolean(object.components?.[field.component]) : propertyParent(object,field)?.[field.path.at(-1)] ?? field.value;
+}
+export function readableProperty(field){
+  return field?.type==='number'||field?.type==='boolean';
+}
+export function propertyNumber(object,disabled,{property},vector){
+  const field=objectProperty(property);
+  if(!object||!readableProperty(field)||field.vector!==vector||!propertyParent(object,field))return;
+  const value=property==='enabled'||property==='2d.enabled'?!disabled.has(object.id):currentPropertyValue(object,field);
+  return Number.isFinite(Number(value))?Number(value):undefined;
+}
+export function readPropertyVariable(object,disabled,variables,action,vector){
+  const value=propertyNumber(object,disabled,action,vector);
+  if(value===undefined)return false;
+  if(action.name)variables.set(action.name,Math.max(-1000000,Math.min(1000000,value)));
+  return true;
 }
 export function applyObjectProperty(object,key,value,vector=false) {
   const field = objectProperty(key);

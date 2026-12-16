@@ -411,7 +411,7 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Abra Ação e pesquise pelo nome. A lista depende do objeto, dos componentes e dos destinos disponíveis.</p>
 <p><strong>Tween</strong> · Reproduzir Tween · Parar Tween</p>
 <p><strong>Eventos</strong> · Executar Evento quando este terminar</p>
-<p><strong>Cenas</strong> · Trocar de cena</p>
+<p><strong>Cenas</strong> · Trocar de cena · Fechar jogo</p>
 <p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
 <p><strong>Variáveis e pontos</strong> · Definir variável · Somar à variável · Somar pontos</p>
 <p><strong>Iluminação e partículas</strong> · Ligar luz · Desligar luz · Ligar partículas · Desligar partículas · Ligar lanterna · Desligar lanterna</p>
@@ -435,9 +435,9 @@ docker compose --env-file .env.deploy ps</code></pre>
 <tr><td>Giro X</td><td><code>rotationX</code></td><td>-360 a 360</td></tr>
 <tr><td>Giro Y</td><td><code>rotation</code></td><td>-360 a 360</td></tr>
 <tr><td>Giro Z</td><td><code>rotationZ</code></td><td>-360 a 360</td></tr>
-<tr><td>Escala X</td><td><code>scale</code></td><td>0 a 5</td></tr>
-<tr><td>Escala Y</td><td><code>scaleY</code></td><td>0 a 5</td></tr>
-<tr><td>Escala Z</td><td><code>scaleZ</code></td><td>0 a 5</td></tr>
+<tr><td>Escala X</td><td><code>scale</code></td><td>≥ 0</td></tr>
+<tr><td>Escala Y</td><td><code>scaleY</code></td><td>≥ 0</td></tr>
+<tr><td>Escala Z</td><td><code>scaleZ</code></td><td>≥ 0</td></tr>
 </tbody></table>
 <h3>Ativação</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
 <tr><td>Canal</td><td><code>activation.channel</code></td><td>texto</td></tr>

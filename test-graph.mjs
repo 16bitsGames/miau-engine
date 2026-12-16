@@ -146,7 +146,7 @@ try{
   await link(1,'value-out',2,'value-in');
   await link(4,'next',3,'in');
   assert.equal(await p.locator('#graph-lines .data').count(),1);
-  await p.locator('.value-in').click({button:'right'});
+  await nodes.nth(2).locator('.value-in').click({button:'right'});
   assert.equal(await logInput.inputValue(),'Evento executado');
   await p.click('#graph-undo');
   assert.equal(await logInput.inputValue(),'Vida do jogador');

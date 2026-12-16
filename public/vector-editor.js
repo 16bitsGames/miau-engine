@@ -2,9 +2,9 @@ import {setupComponentPicker,tweenSlots} from './component-picker.js';
 import {vectorTweenDefaults} from './tween.js';
 import { setupVectorTimeline } from './vector-timeline.js';
 import { vectorItemPivot, vectorLayerPivot, vectorRootTrack, vectorTransform } from './vector-animation.js';
-import { vectorAlpha, canCollideAsVector, createVectorVisual, simplifyStroke, svgNode, vectorElement, vectorCollisionRect, vectorHeight, vectorWidth, vectorWorldOriginX, vectorWorldOriginY } from './vector-graphics.js';
+import { findPaintRegion, vectorAlpha, canCollideAsVector, createVectorVisual, simplifyStroke, svgNode, vectorElement, vectorCollisionRect, vectorHeight, vectorWidth, vectorWorldOriginX, vectorWorldOriginY } from './vector-graphics.js';
 
-export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEvents,onSelectionChange}) {
+export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewChange,onEvents,onSelectionChange}) {
   const $=id=>document.getElementById(id);
   const panel=$('vector-editor'), surface=$('vector-surface'), inspector=$('vector-inspect'), properties=$('vector-properties');
   const layer=$('vector-layer');
@@ -26,11 +26,48 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   }
   for (const button of poseTools) button.onclick=()=>selectPoseTool(button.dataset.poseTool);
 
+  const ink=$('paint-color'),size=$('paint-size'),opacity=$('paint-alpha');
+  const paintTools=['rect','ellipse','line','brush','path','silhouette','bucket','sample','erase'];
+  for(const hex of ['#ffffff','#dce3ec','#838a99','#322016','#12121a','#000000','#763c25',
+    '#f84833','#ff902b','#ffe65c','#46ba86','#5cb4bd','#2766c9','#9653c9']){
+    const swatch=document.createElement('button');
+    swatch.type='button';swatch.style.background=hex;swatch.title=hex;
+    swatch.setAttribute('aria-label',hex);
+    swatch.onclick=()=>{ink.value=hex};
+    $('paint-palette').append(swatch);
+  }
+  size.oninput=()=>$('paint-size-value').value=size.value+' px';
+  opacity.oninput=()=>$('paint-alpha-value').value=opacity.value+'%';
+  $('paint-gradient').onchange=()=>$('paint-direction').hidden=!$('paint-gradient').checked;
+  function applyPaint(item){
+    const open=item.type==='path'&&!item.closed;
+    item[open?'stroke':'fill']=ink.value;
+    item.alpha=opacity.valueAsNumber/100;
+    if($('paint-gradient').checked)item.gradient={color:$('paint-end').value,direction:$('paint-angle').value};
+    else delete item.gradient;
+  }
+  function compact(points){
+    const path=simplifyStroke(points,.7);
+    if(path.length<=256)return path;
+    return Array.from({length:256},(_,i)=>path[Math.round(i*(path.length-1)/255)]);
+  }
   function updateToolbar() {
+    surface.dataset.paint=tool;
+    $('paint-tip').textContent=tool==='erase'?'Arraste sobre um desenho para apagar partes dele.':tool==='bucket'?'Clique em um desenho para aplicar a cor ou o degradê.':tool==='silhouette'?'Desenhe à mão livre. Solte para fechar e preencher.':tool==='line'||tool==='ellipse'||tool==='rect'?'Segure Shift para restringir a forma ou a direção.':'';
     for (const button of shapeTools) button.setAttribute('aria-pressed',String(button.dataset.tool===tool));
     $('vector-undo').disabled=!undo.length;
     $('vector-redo').disabled=!redo.length;
-    for (const id of ['vector-delete','vector-front','vector-back']) $(id).disabled=!selection();
+    const item=selection();
+    $('vector-delete').disabled=$('vector-duplicate').disabled=!item;
+    if(item){
+      const stack=layout.elements.filter(o=>o.layer===item.layer);
+      const z=stack.indexOf(item)+1;
+      $('vector-z').max=stack.length;
+      $('vector-z').value=z;
+      $('vector-z-total').textContent='/ '+stack.length;
+      $('vector-back').disabled=$('vector-bottom').disabled=z===1;
+      $('vector-front').disabled=$('vector-top').disabled=z===stack.length;
+    }
   }
 
   function paint() {
@@ -59,7 +96,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
       return;
     }
     const item=selection();
-    if (!item) return;
+    if (!item || tool!=='select') return;
     surface.append(svgNode('rect',{
       x:item.x,y:item.y,width:item.w,height:item.h,fill:'none',stroke:'#e7d5ff','stroke-dasharray':'5 4','pointer-events':'none'
     }));
@@ -122,7 +159,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
         || (field==='damageInterval' && !item.touchDamage)
         || (['damageMultiplier','maxHealth'].includes(field) && !item.receivesDamage)
         || (field==='startsDisabled' && !item.channel) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
-        || (field==='action' && (item.type!=='button' || item.layer!=='hud')) || (['w','h'].includes(field) && item.type==='path');
+        || (['w','h'].includes(field) && item.type==='path');
       if (input.type==='checkbox') input.checked=Boolean(item[field]);
       else if(field==='alpha') input.value=vectorAlpha(item);
       else input.value=item[field] ?? (field==='touchDamage' ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
@@ -177,6 +214,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     render();
   }
   function setView(vector) {
+    pendingInspector=undefined;
     if (vector && !canOpen()) return;
     panel.hidden=!vector;
     viewport.classList.toggle('editing-vector',vector);
@@ -217,23 +255,86 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
   layer.onchange=()=>{selected=undefined;timeline.stopPreview();render();};
   $('vector-undo').onclick=()=>restore(undo,redo);
   $('vector-redo').onclick=()=>restore(redo,undo);
+  function duplicateDrawing(){
+    const item=selection();
+    if(!item||drag)return;
+    const message=$('vector-editor-message');
+    if(layout.elements.length>=512){message.textContent='A cena já tem 512 elementos.';return}
+    const clips=layout.animations??[];
+    const tracks=clips.flatMap(clip=>clip.tracks);
+    const total=tracks.reduce((n,track)=>n+track.keys.length*(track.part===item.id?2:1),0);
+    if(total>400||clips.some(c=>c.tracks.length>=97&&c.tracks.some(t=>t.part===item.id))){
+      message.textContent='Limite de quadros atingido.';return;
+    }
+    const copy=structuredClone(item);
+    copy.id=crypto.randomUUID();
+    const base=item.name.replace(/ \(\d+\)$/,'');
+    const names=new Set(layout.elements.map(o=>o.name));
+    for(let i=2;;i++){
+      const suffix=' ('+i+')';
+      copy.name=base.slice(0,60-suffix.length)+suffix;
+      if(!names.has(copy.name))break;
+    }
+    const dx=item.x+item.w+16>vectorWidth?-16:16;
+    const dy=item.y+item.h+16>vectorHeight?-16:16;
+    copy.x=Math.max(-4096,Math.min(4096,item.x+dx));
+    copy.y=Math.max(-4096,Math.min(4096,item.y+dy));
+    for(const tween of [copy.tween,copy.tween2]){
+      if(tween?.type==='position'){tween.x+=dx;tween.y+=dy}
+    }
+    message.textContent='';
+    change(()=>{
+      layout.elements.splice(layout.elements.indexOf(item)+1,0,copy);
+      if(item.eventRules?.length)copyRules(item,copy,layout);
+      for(const clip of clips){
+        const track=clip.tracks.find(t=>t.part===item.id);
+        if(track)clip.tracks.push({...structuredClone(track),part:copy.id});
+      }
+      selected=copy.id;
+      tool='select';
+    });
+    if(timeline.isActive())timeline.choose(copy.id);
+    $('object-inspector').hidden=false;
+  }
+  $('vector-duplicate').onclick=duplicateDrawing;
+  window.addEventListener('keydown',event=>{
+    if(panel.hidden||!canOpen()||!selection()||event.isComposing||event.altKey||event.shiftKey||
+      !(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='d'||
+      document.querySelector('dialog[open]')||event.target.matches('textarea,input,select,[contenteditable=true]'))return;
+    event.preventDefault();
+    if(!event.repeat)duplicateDrawing();
+  });
   $('vector-delete').onclick=()=>change(()=>{
     layout.elements=layout.elements.filter(item=>item.id!==selected);
     for (const clip of layout.animations ?? []) clip.tracks=clip.tracks.filter(track=>track.part!==selected);
     selected=undefined;
   });
-  for (const [id,front] of [['vector-front',true],['vector-back',false]]) $(id).onclick=()=>change(()=>{
-    const index=layout.elements.findIndex(item=>item.id===selected);
-    if (index<0) return;
-    const [item]=layout.elements.splice(index,1);
-    if (front) layout.elements.push(item);
-    else layout.elements.unshift(item);
-  });
+  function moveToZ(position){
+    const item=selection();
+    if(!item)return;
+    const stack=layout.elements.filter(o=>o.layer===item.layer);
+    const from=stack.indexOf(item);
+    const to=Math.max(0,Math.min(stack.length-1,Math.round(position)-1));
+    if(!Number.isFinite(to)||from===to){updateToolbar();return}
+    change(()=>{
+      stack.splice(from,1);
+      stack.splice(to,0,item);
+      let index=0;
+      layout.elements=layout.elements.map(o=>o.layer===item.layer?stack[index++]:o);
+    });
+  }
+  const zOrder=$('vector-z');
+  zOrder.onchange=()=>moveToZ(zOrder.valueAsNumber);
+  zOrder.onkeydown=e=>{if(e.key==='Enter')zOrder.blur()};
+  $('vector-back').onclick=()=>moveToZ(zOrder.valueAsNumber-1);
+  $('vector-front').onclick=()=>moveToZ(zOrder.valueAsNumber+1);
+  $('vector-bottom').onclick=()=>moveToZ(1);
+  $('vector-top').onclick=()=>moveToZ(Number(zOrder.max));
   for (const button of shapeTools) button.onclick=()=>{
     if (button.dataset.tool!=='select' && timeline.isActive()) timeline.setActive(false);
     tool=button.dataset.tool;
-    paint();
-    updateToolbar();
+    if(paintTools.includes(tool))selected=undefined;
+    render();
   };
   properties.onsubmit=event=>event.preventDefault();
   properties.onchange=event=>{
@@ -280,9 +381,18 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     const {x,y}=new DOMPoint(event.clientX,event.clientY).matrixTransform(surface.getScreenCTM().inverse());
     return [Math.round(Math.max(0,Math.min(vectorWidth,x))),Math.round(Math.max(0,Math.min(vectorHeight,y)))];
   }
+  let pendingInspector;
+  function checkInspectorExit(target){
+    if(!pendingInspector||drag)return;
+    if(target?.closest('[data-vector-id]')?.dataset.vectorId===pendingInspector||target?.hasAttribute('data-vector-point'))return;
+    if(selected===pendingInspector&&!panel.hidden&&canOpen())$('object-inspector').hidden=false;
+    pendingInspector=undefined;
+  }
+  surface.addEventListener('pointerleave',()=>checkInspectorExit(null));
   surface.addEventListener('pointerdown',event=>{
     if (drag || event.button!==0) return;
-    $('object-inspector').hidden=false;
+    surface.focus({preventScroll:true});
+    pendingInspector=undefined;
     $('vector-editor-message').textContent='';
     const [x,y]=point(event);
     if (timeline.isActive()) {
@@ -290,7 +400,7 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
       timeline.choose(id ?? vectorRootTrack);
       const base=timeline.poseFor(id ?? vectorRootTrack);
       if (!base) return;
-      if (id) selected=id;
+      if (id){selected=id;$('object-inspector').hidden=true;}
       render();
       const item=id ? selection() : undefined;
       const parent=item ? surface.querySelector('[data-vector-drawing-layer]') : surface;
@@ -298,8 +408,46 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
       const pointer=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix);
       const [px,py]=item ? vectorItemPivot(item) : vectorLayerPivot(layer.value);
       const pivot={x:(item?.x ?? 0)+px+base.x,y:(item?.y ?? 0)+py+base.y};
-      drag={id:event.pointerId,pointer,base,matrix,pivot,mode:poseTool,animation:true,moved:false};
+      drag={id:event.pointerId,pointer,base,matrix,pivot,mode:poseTool,animation:true,moved:false,inspected:id};
       surface.setPointerCapture(event.pointerId);
+      return;
+    }
+    if(['sample','bucket','erase'].includes(tool)){
+      const id=event.target.closest('[data-vector-id]')?.dataset.vectorId;
+      const item=layout.elements.find(o=>o.id===id);
+      if(tool==='bucket'){
+        const region=findPaintRegion(layout.elements,layer.value,item,x,y);
+        if(region?.item){
+          change(()=>{region.item.closed=true;applyPaint(region.item)});
+        }else if(region){
+          if(layout.elements.length>=512){$('vector-editor-message').textContent='A cena já tem 512 elementos.';return}
+          const xs=region.points.map(p=>p[0]),ys=region.points.map(p=>p[1]);
+          const left=Math.min(...xs),top=Math.min(...ys);
+          const fill=vectorElement(crypto.randomUUID(),'path',{layer:layer.value,closed:true,strokeWidth:0,
+            x:left,y:top,w:Math.max(1,Math.max(...xs)-left),h:Math.max(1,Math.max(...ys)-top),
+            points:compact(region.points.map(([u,v])=>[u-left,v-top]))});
+          applyPaint(fill);
+          change(()=>layout.elements.splice(region.index,0,fill));
+        }else if(item)change(()=>applyPaint(item));
+        return;
+      }
+      if(!item)return;
+      if(tool==='sample'){
+        ink.value=item.type==='path'&&!item.closed?item.stroke:item.fill;
+        opacity.value=Math.max(1,Math.round(vectorAlpha(item)*100));opacity.oninput();
+        $('paint-gradient').checked=!!item.gradient;
+        if(item.gradient){$('paint-end').value=item.gradient.color;$('paint-angle').value=item.gradient.direction}
+        $('paint-gradient').onchange();
+
+      }else{
+        if(item.cuts?.length>=128){$('vector-editor-message').textContent='Limite de borracha atingido.';return}
+        const before=structuredClone(layout);
+        const cut={width:size.valueAsNumber,points:[[x-item.x,y-item.y],[x-item.x+.01,y-item.y]]};
+        (item.cuts??=[]).push(cut);
+        drag={id:event.pointerId,item,cut,before};
+        surface.setPointerCapture(event.pointerId);
+        paint();
+      }
       return;
     }
     const before=structuredClone(layout);
@@ -307,19 +455,26 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
       const handle=event.target.dataset.vectorPoint;
       if (handle===undefined) selected=event.target.closest('[data-vector-id]')?.dataset.vectorId;
       const item=selection();
+      if(item)$('object-inspector').hidden=true;
       render();
       if (!item) return;
       drag={id:event.pointerId,x,y,item,before,handle,from:[item.x,item.y]};
     } else {
-      if (layout.elements.length>=96) {
-        $('vector-editor-message').textContent='A cena já tem 96 elementos.';
+      if (layout.elements.length>=512) {
+        $('vector-editor-message').textContent='A cena já tem 512 elementos.';
         return;
       }
-      const item=vectorElement(crypto.randomUUID(),tool,{layer:layer.value,x,y});
-      if (tool==='path') Object.assign(item,{w:1,h:1,points:[[0,0],[0,0]],stroke:'#e0baff'});
+      const type=['brush','line','silhouette'].includes(tool)?'path':tool;
+      const item=vectorElement(crypto.randomUUID(),type,{layer:layer.value,x,y});
+      if(type==='path')Object.assign(item,{w:1,h:1,points:[[0,0],[.01,0]],smooth:tool==='brush'||tool==='silhouette',
+        closed:tool==='silhouette',strokeWidth:tool==='silhouette'?0:tool==='path'?1:size.valueAsNumber});
+      if(paintTools.includes(tool)){
+        item.name=shapeTools.find(b=>b.dataset.tool===tool).lastChild.textContent.trim();
+        applyPaint(item);
+      }
       layout.elements.push(item);
-      selected=item.id;
-      drag={id:event.pointerId,x,y,item,before,drawing:true};
+      selected=paintTools.includes(tool)?undefined:item.id;
+      drag={id:event.pointerId,x,y,item,before,drawing:true,tool};
       paint();
     }
     surface.setPointerCapture(event.pointerId);
@@ -357,8 +512,39 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     timeline.updatePose(pose);
   }
   surface.addEventListener('pointermove',event=>{
+    if(!drag)checkInspectorExit(event.target);
     if (drag?.id!==event.pointerId) return;
-    const [x,y]=point(event), {item}=drag;
+    let [x,y]=point(event);
+    const {item}=drag;
+    if(drag.cut){
+      const points=drag.cut.points,last=points.at(-1);
+      if(event.shiftKey){
+        const [sx,sy]=points[0],dx=x-item.x-sx,dy=y-item.y-sy;
+        const angle=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4;
+        const distance=Math.hypot(dx,dy);
+        drag.cut.points=[points[0],[sx+Math.cos(angle)*distance,sy+Math.sin(angle)*distance]];
+        paintStroke(item);
+        return;
+      }
+      const next=[x-item.x,y-item.y];
+      if(Math.hypot(next[0]-last[0],next[1]-last[1])>=1){
+        points.push(next);
+        if(points.length>1024)drag.cut.points=compact(points);
+        paintStroke(item);
+      }
+      return;
+    }
+    if(drag.drawing&&event.shiftKey){
+      const dx=x-drag.x,dy=y-drag.y;
+      if(drag.tool==='line'){
+        const angle=Math.round(Math.atan2(dy,dx)*4/Math.PI)*Math.PI/4;
+        x=drag.x+Math.round(Math.hypot(dx,dy)*Math.cos(angle));
+        y=drag.y+Math.round(Math.hypot(dx,dy)*Math.sin(angle));
+      }else if(['ellipse','rect'].includes(drag.tool)){
+        const side=Math.max(Math.abs(dx),Math.abs(dy));
+        x=drag.x+Math.sign(dx||1)*side;y=drag.y+Math.sign(dy||1)*side;
+      }
+    }
     if (drag.animation) {
       dragAnimatedPose(event);
       return;
@@ -370,14 +556,27 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     } else if (item.type==='path') {
       const next=[x-drag.x,y-drag.y];
       const last=item.points.at(-1);
-      if (item.points.length<1024 && Math.hypot(next[0]-last[0],next[1]-last[1])>=3) item.points.push(next);
+      if(drag.tool==='line')item.points[1]=next;
+      else if(Math.hypot(next[0]-last[0],next[1]-last[1])>=1){
+        item.points.push(next);
+        if(item.points.length>1024)item.points=compact(item.points);
+      }
     } else {
       if (!drag.resized && Math.hypot(x-drag.x,y-drag.y)<4) return;
       drag.resized=true;
       Object.assign(item,{x:Math.min(x,drag.x),y:Math.min(y,drag.y),w:Math.max(1,Math.abs(x-drag.x)),h:Math.max(1,Math.abs(y-drag.y))});
     }
-    paint();
+    if(drag.drawing)paintStroke(item);
+    else paint();
   });
+  function paintStroke(item){
+    const current=surface.querySelector('[data-vector-id="'+CSS.escape(item.id)+'"]');
+    if(!current || vectorCollisionRect(item)){paint();return}
+    const visual=createVectorVisual(item);
+    visual.root.setAttribute('transform','translate('+item.x+' '+item.y+')');
+    visual.update(samples);
+    current.replaceWith(visual.root);
+  }
   function finish(event,cancel) {
     if (drag?.id!==event.pointerId) return;
     if (drag.animation) {
@@ -390,15 +589,13 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     if (cancel) layout=drag.before;
     else {
       const item=drag.item;
-      if (item.type==='path') {
-        if (drag.drawing) {
-          const points=simplifyStroke(item.points);
-          item.points=points.length>256 ? points.filter((_,index)=>index%Math.ceil(points.length/255)===0 || index===points.length-1) : points;
-          if (!item.points.some(([x,y])=>x || y)) layout.elements=layout.elements.filter(entry=>entry!==item);
-        }
+      if(drag.cut)drag.cut.points=compact(drag.cut.points);
+      else if (item.type==='path') {
+        if (drag.drawing) item.points=compact(item.points);
         const xs=item.points.map(([x])=>x), ys=item.points.map(([,y])=>y);
         const left=Math.min(...xs), top=Math.min(...ys);
         item.points=item.points.map(([x,y])=>[x-left,y-top]);
+        for(const cut of item.cuts??[])cut.points=cut.points.map(([x,y])=>[x-left,y-top]);
         item.x+=left;item.y+=top;
         item.w=Math.max(1,Math.max(...xs)-left);
         item.h=Math.max(1,Math.max(...ys)-top);
@@ -409,7 +606,15 @@ export function setupVectorEditor({read,sceneKey,apply,canOpen,onViewChange,onEv
     if (!selection()) selected=undefined;
     render();
   }
-  surface.addEventListener('pointerup',event=>finish(event,false));
+  surface.addEventListener('pointerup',event=>{
+    if(drag?.id!==event.pointerId)return;
+    const inspect=drag.animation?drag.inspected:!drag.cut&&drag.item?.id;
+    const created=drag.drawing;
+    finish(event,false);
+    if(!inspect||inspect!==selected)return;
+    pendingInspector=inspect;
+    checkInspectorExit(created||event.pointerType!=='mouse'?null:document.elementFromPoint(event.clientX,event.clientY));
+  });
   surface.addEventListener('pointercancel',event=>finish(event,true));
   function selectDrawing(id) {
     setView(true);

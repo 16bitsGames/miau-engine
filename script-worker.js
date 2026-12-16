@@ -56,6 +56,7 @@ function environment(){
     getKeyDown:k=>Input.getKey(k)&&!previous.includes(k.toLowerCase()),
     getKeyUp:k=>!Input.getKey(k)&&previous.includes(k.toLowerCase())
   };
+  const Game={quit:()=>send('effect','quitGame',true)};
   const UI={message:text=>send('effect','message',String(text)),addScore:n=>send('effect','score',n)};
   const Audio={play:name=>send('effect','sound',name)};
   const Scene={load:name=>send('effect','scene',name),find:name=>scene.find(o=>o.name===name||o.id===name),get player(){return scene[0]}};
@@ -200,7 +201,7 @@ function environment(){
     if(updates.size){commands.push(...updates.values());updates.clear()}
     return JSON.stringify(commands);
   }
-  return {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console};
+  return {register,tick,Component,Network,Time,Scene,Game,Input,Events,UI,Audio,console};
 }
 self.onmessage=async({data})=>{
   let file='Scripts';
@@ -209,7 +210,7 @@ self.onmessage=async({data})=>{
       vm=(await engine).newContext();
       vm.runtime.setMemoryLimit(16*1024*1024);
       vm.runtime.setMaxStackSize(256*1024);
-      evaluate('const {register,tick,Component,Network,Time,Scene,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file,1000);
+      evaluate('const {register,tick,Component,Network,Time,Scene,Game,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file,1000);
       for(const script of data.scripts){
         file=script.name;
         const source=script.code.trim().replace(/^export\s+default\s+/,'').replace(/;\s*$/,'');

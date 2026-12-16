@@ -1,3 +1,4 @@
+import {resolveNumbers} from './graph-numbers.js';
 import * as T from 'three';
 import {defaultVision} from './vision.js';
 import { effectSwitches } from './effect-switches.js';
@@ -23,7 +24,7 @@ export function zoneRules(object,defaults) {
   return [{...object.triggerEvent,event,chance,interval,actions:[{action:action==='disable' ? 'disable' : 'enable',channel,execution}]}];
 }
 
-const isVariableAction = action=>action.action==='setVariable' || action.action==='addVariable';
+const isVariableAction = action=>action.action==='createVariable' || action.action==='setVariable' || action.action==='addVariable';
 const compare = {eq:(a,b)=>a===b,gte:(a,b)=>a>=b,lte:(a,b)=>a<=b};
 
 export function runZoneEvents({zones,position,health,states,variables,isTouching,clock,rulesFor,channelTargets,setEnabled,effect,diagnose,items,distanceTo,canSee}) {
@@ -32,7 +33,8 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
     const touching = object.behavior==='trigger'
       ? insideTrigger(mesh,position)
       : isTouching(mesh);
-    for (const [index,rule] of rulesFor(object).entries()) {
+    for (const [index,raw] of rulesFor(object).entries()) {
+      const rule=resolveNumbers(raw,effect,true);
       if (!['enter','exit','while','near','seePlayer'].includes(rule.event)) continue;
       const nearby = rule.event==='near';
       const inside = rule.event==='seePlayer' ? Boolean(canSee?.(mesh,{range:rule.distance ?? defaultVision.range,angle:rule.visionAngle ?? defaultVision.angle}))
@@ -59,10 +61,11 @@ export function runZoneEvents({zones,position,health,states,variables,isTouching
 
 const isDoorAction = action=>action.action==='openDoor' || action.action==='closeDoor';
 
-const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['playTween','stopTween','callScript','changeScene','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
+const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['quitGame','cameraOn','cameraOff','playTween','stopTween','callScript','changeScene','readProperty','changeProperty','alertPursuer','showMessage','consoleLog','playSound','collectObject','healPlayer','damagePlayer','teleportPlayer','giveItem','removeItem','addScore','completeObjective','completeMission','startObjectives','equipWeapon','unequipWeapon','animateModel','animateCharacter','punchPlayer'].includes(action.action);
 
 export function tryActions(rule,options) {
   const {variables,channelTargets,setDoor,effect,report,items}=options;
+  rule=resolveNumbers(rule,effect);
   const item = rule.itemCondition;
   if (item && (items?.get(item.item) ?? 0)<item.amount) {
     report?.('Item necessário no inventário');
@@ -87,12 +90,16 @@ export function tryActions(rule,options) {
 function executeActions(rule,{variables,channelTargets,setEnabled,setDoor,effect,report,items}){
   let applied = Boolean(rule.graph);
   const test=rule.graph?.test;
-  const pass=!test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);
+  const predicate=rule.graph?.inputs?.predicate;
+  const pass=test&&predicate ? effect?.number?.(predicate)===true : !test || compare[test.comparison]((test.source==='item'?items:variables)?.get(test.name)??0,test.value);
   for (const action of rule.actions) {
     if(action.action==='chainEvent'){applied=true;continue}
     if (isEffect(action)) {
-      const value=(action.action==='consoleLog'||action.action==='showMessage') && rule.graph?.input && action===rule.actions[0]
-        ? {...action,dataFrom:rule.graph.input} : action;
+      let value=action;
+      if((action.action==='consoleLog'||action.action==='showMessage')&&rule.graph?.input&&action===rule.actions[0]){
+        const n=effect?.number?.(rule.graph.input);
+        value=Number.isFinite(n)?{...action,text:String(n)}:{...action,dataFrom:rule.graph.input};
+      }
       applied = (effect?.(value)!==false && Boolean(effect)) || applied;
       continue;
     }
@@ -101,6 +108,7 @@ function executeActions(rule,{variables,channelTargets,setEnabled,setDoor,effect
       continue;
     }
     if (isVariableAction(action)) {
+      if(action.action==='createVariable'&&variables.has(action.name)){applied=true;continue}
       const next = action.action==='addVariable' ? (variables.get(action.name) ?? 0)+action.value : action.value;
       variables.set(action.name,Math.max(-1000000,Math.min(1000000,next)));
       applied = true;
@@ -128,9 +136,11 @@ export function runSceneEvents({rules,clock,states,variables,channelTargets,setE
       if(clock<=0 || states.get(index)===clock)continue;
       states.set(index,clock);
     }else{
+      if(!states.has(index)&&rule.event==='timer'&&rule.graph?.inputs?.interval)states.set(index,resolveNumbers(rule,effect,true).interval);
       const next = states.get(index) ?? (rule.event==='start' ? 0 : rule.interval);
       if (clock<next) continue;
-      states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/rule.interval)+1)*rule.interval);
+      const interval=resolveNumbers(rule,effect,true).interval;
+      states.set(index,rule.event==='start' ? Infinity : next+(Math.floor((clock-next)/interval)+1)*interval);
     }
     tryActions(rule,{variables,channelTargets,setEnabled,effect,report:diagnose && (result=>diagnose(null,index,result))});
   }
@@ -158,7 +168,9 @@ export function runMovementEvents(event,state,clock,options) {
 }
 
 export function runPlayerEvent({event,pathPoint,inventoryItem,dialogueReply,inputKey,rules,health,variables,channelTargets,setEnabled,setDoor,effect,report,items,shouldRun}) {
-  for (const [index,rule] of rules.entries()) {
+  for (const [index,raw] of rules.entries()) {
+    if(raw.event!==event)continue;
+    const rule=resolveNumbers(raw,effect,true);
     if (rule.event!==event || (event==='pathArrival' && rule.pathPoint && rule.pathPoint!==pathPoint) ||
         (event.startsWith('inventory') && rule.inventoryItem && rule.inventoryItem!==inventoryItem) ||
         (event==='keyPressed' && (rule.inputKey ?? 'q')!==inputKey) ||

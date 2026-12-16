@@ -15,7 +15,7 @@ import { weapons,canonicalWeaponId,normalizeWeaponDamage,registerWeaponCopy,weap
 import { maxSeats } from './public/seats.js';
 import { maxPathPoints } from './public/motion-path.js';
 import { terrainGrid,terrainPaintGrid,terrainPaintPalette } from './public/terrain.js';
-import {objectProperty,validPropertyValue} from './public/object-properties.js';
+import {readableProperty,objectProperty,validPropertyValue} from './public/object-properties.js';
 import { movementEvents } from './public/zone-events.js';
 import { characterAnimations } from './public/character-animations.js';
 import {localLightSchema} from './light-schema.js';
@@ -107,7 +107,7 @@ For buildings, establish a grounded main volume, a roof with visible eaves, and 
 For animals, use ellipsoids, capsules and tapered limbs. Join legs, shoulders, neck and head. For requested feathered wings use mirrored wing_right and wing_left attached at the shoulders. For a unicorn put the horn base inside the forehead. Prioritize all features explicitly requested.`;
 
 const behavior = z.enum(['solid','decor','hazard','collect','goal','spawn','door','trigger','monster-spawn']);
-const scale = z.number().min(objectProperty('scale').min).max(objectProperty('scale').max);
+const scale = z.number().finite().min(objectProperty('scale').min);
 const encounter = z.object({
   channel:z.string().trim().min(1).max(40),event:z.enum(['enter','exit','while']).optional(),
   action:z.enum(['chase','enable','disable']).optional(),execution:z.enum(['one','all']).optional(),chance:z.number().min(0).max(100).optional(),
@@ -119,7 +119,7 @@ const pursueComponent = z.object({
   vision:z.object({range:z.number().min(2).max(20),angle:z.number().min(20).max(360)}).optional()
 });
 const variableName = z.string().trim().min(1).max(40);
-const variableValue = z.number().int().min(-1000000).max(1000000);
+const variableValue = z.number().min(-1000000).max(1000000);
 const baseWeaponId = z.enum(Object.keys(weapons));
 const weaponId = z.preprocess(canonicalWeaponId,z.string().refine(id=>Boolean(weaponById(id)||importedWeapon(id))));
 const weaponCopy = z.object({
@@ -134,7 +134,12 @@ const eventIdentity={
 const eventRule = z.object({
   ...eventIdentity,
   graph:z.object({
-    data:z.enum(['health','maxHealth','points']).optional(),
+    custom:z.boolean().optional(),
+    data:z.enum(['health','maxHealth','points','random','variable','add','subtract','multiply','divide','eq','ne','gt','lt','gte','lte']).optional(),
+    a:z.number().finite().optional(),b:z.number().finite().optional(),
+    variable:variableName.optional(),
+    min:z.number().finite().optional(),max:z.number().finite().optional(),
+    inputs:z.record(z.string().regex(/^[a-zA-Z0-9.]{1,32}$/),z.number().int().positive()).optional(),
     input:z.number().int().positive().optional(),
     x:z.number().finite(),y:z.number().finite(),
     next:z.number().int().positive().optional(),no:z.number().int().positive().optional(),
@@ -153,24 +158,26 @@ const eventRule = z.object({
   maxHealth:z.number().int().min(0).max(100).optional(),
   itemCondition:z.object({item:variableName,amount:z.number().int().min(1).max(999)}).optional(),
   variableCondition:z.object({
-    name:variableName,comparison:z.enum(['eq','gte','lte']),value:variableValue
+    name:variableName,comparison:z.enum(['eq','gte','lte']),value:z.number().min(-1000000).max(1000000)
   }).optional(),
   actions:z.array(z.union([
     z.object({action:z.enum(['enable','disable']),channel:z.string().trim().min(1).max(40),execution:z.enum(['one','all'])}),
-    z.object({action:z.enum(['setVariable','addVariable']),name:variableName,value:variableValue}),
+    z.object({action:z.enum(['createVariable','setVariable','addVariable']),name:variableName,value:variableValue}),
     z.object({action:z.enum(['openDoor','closeDoor'])}),
     z.object({action:z.enum(['showMessage','consoleLog']),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
-    z.object({action:z.literal('chainEvent'),eventId:z.number().int().positive(),delay:z.number().nonnegative()}),
+    z.object({action:z.literal('chainEvent'),customOnly:z.boolean().optional(),eventId:z.number().int().positive(),delay:z.number().nonnegative()}),
     z.object({action:z.literal('callScript'),target:z.union([z.literal('player'),z.uuid()]),method:z.string().regex(/^[a-zA-Z_]\w{0,39}$/)}),
+    z.object({action:z.literal('readProperty'),target:z.uuid(),property:z.string().max(80),name:variableName.optional()})
+      .refine(({property})=>readableProperty(objectProperty(property))),
     z.object({action:z.literal('changeProperty'),target:z.uuid(),property:z.string().max(80),
       value:z.union([z.number(),z.boolean(),z.string().max(160)])})
       .refine(({property,value})=>validPropertyValue(objectProperty(property),value),'Propriedade ou valor inválido.'),
     z.object({action:z.enum(['giveItem','removeItem']),item:variableName,amount:z.number().int().min(1).max(999)}),
-    z.object({action:z.literal('addScore'),amount:variableValue}),
+    z.object({action:z.literal('addScore'),amount:variableValue.int()}),
     z.object({action:z.literal('punchPlayer'),target:z.uuid(),amount:z.number().int().min(1).max(1000),range:z.number().min(.1).max(10)}),
-    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff','playTween','stopTween']),target:z.uuid(),slot:z.enum(['tween','tween2']).optional()}),
+    z.object({action:z.enum(['lightOn','lightOff','particlesOn','particlesOff','cameraOn','cameraOff','playTween','stopTween']),target:z.uuid(),slot:z.enum(['tween','tween2']).optional()}),
     z.object({action:z.enum(['flashlightOn','flashlightOff'])}),
     z.object({action:z.literal('changeScene'),scene:z.union([z.literal('initial'),z.uuid()]),arrival:z.uuid().optional(),
       keepHealth:z.boolean(),keepInventory:z.boolean(),keepScore:z.boolean()}),
@@ -180,7 +187,7 @@ const eventRule = z.object({
     z.object({action:z.literal('equipWeapon'),weapon:weaponId}),
     z.object({action:z.literal('unequipWeapon')}),
     z.object({action:z.literal('completeObjective'),target:z.uuid()}),
-    z.object({action:z.enum(['startObjectives','completeMission'])}),
+    z.object({action:z.enum(['startObjectives','completeMission','quitGame'])}),
     z.object({action:z.enum(['healPlayer','damagePlayer']),amount:z.number().int().min(1).max(100)}),
     z.object({action:z.literal('teleportPlayer'),x:z.number().min(-80).max(80),y:z.number().min(0).max(40),z:z.number().min(-80).max(80)})
   ])).max(12)
@@ -205,6 +212,7 @@ const placement = z.object({
   activation:z.object({channel:z.string().trim().min(1).max(40),startsDisabled:z.boolean().optional()}).optional(),
   features:z.object({pursue:pursueComponent.optional()}).optional(),
   components:z.object({
+    camera:z.object({fov:z.number().min(10).max(120),color:partColor.optional(),alpha:z.number().min(0).max(1).optional(),startsOff:z.boolean().optional()}).optional(),
     tween:tweenSchema.optional(),tween2:tweenSchema.optional(),
     pursue:pursueComponent.optional(),
     checkpoint:z.object({}).optional(),

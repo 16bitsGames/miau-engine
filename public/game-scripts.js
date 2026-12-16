@@ -49,6 +49,7 @@ function loadEditor(){
         interface LabTween {play():void;stop():void;readonly duration:number;readonly delay:number;readonly type:string}
         interface LabObject {id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
         declare class Component {id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
+        declare const Game:{quit():void};
         declare const Scene:{find(name:string):LabObject;player:LabObject;load(name:string):void};
         interface RemotePlayer {id:string;position:number[]}
         declare const Network:{isServer:boolean;isClient:boolean;sender:RemotePlayer;localPlayer:RemotePlayer;players:RemotePlayer[];server(method:string,...args:any[]):void;all(method:string,...args:any[]):void;others(method:string,...args:any[]):void;send(player:RemotePlayer|string,method:string,...args:any[]):void};

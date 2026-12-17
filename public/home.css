@@ -1,3 +1,5 @@
+body.start-page{background:#100f1b}
+body.start-page:has(>#start-screen[hidden])> :is(header,footer){visibility:hidden}
 #start-screen{display:block;min-width:0;overflow:auto;background:#100f1b;color:#f6f2ff}
 #start-screen[hidden],#home-nav[hidden],.start-card[hidden]{display:none}
 #home-nav{display:flex;gap:6px;margin-right:auto}

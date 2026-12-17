@@ -26,6 +26,13 @@ html[data-game-loading="pending"] #game-loading a{display:none}
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
+<script>
+{
+  const query = new URLSearchParams(location.search);
+  const home = !['jogo','projeto','editar','rascunho','contaProjeto','colaboracao','exemplo','novo'].some(key=>query.has(key));
+  if (home && !document.documentElement.hasAttribute('data-html5-game')) document.body.classList.add('start-page');
+}
+</script>
 <div id="game-loading" role="status"><span>Carregando...</span><a href="">Tentar novamente</a></div>
 <script>
 if(document.documentElement.dataset.gameLoading){
@@ -1077,9 +1084,8 @@ import {initLanguages} from "./i18n.js";
 await initLanguages();
 document.getElementById('open-main-menu').onclick = () => document.getElementById('main-menu').showModal();
 const query = new URLSearchParams(location.search);
-const home = !['jogo','projeto','editar','rascunho','contaProjeto','colaboracao','exemplo','novo'].some(key=>query.has(key));
+const home = document.body.classList.contains('start-page');
 if (home) {
-  document.body.classList.add('start-page');
   const learning = query.has('aprender');
   const explore = query.has('explorar');
   const nav = document.getElementById('home-nav');

@@ -277,3 +277,4 @@ export const notes={
   27:'forma1 → lua → forma2 → sol → forma3 → liberto',
   28:'Abertura → Menu principal → Prólogo · A longa noite → Vila do Amanhecer\nCréditos → Menu principal'
 };
+export const chapters=shots.map((_,i)=>i===28?16:Math.max(0,i-13));

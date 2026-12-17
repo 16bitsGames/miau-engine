@@ -1,7 +1,7 @@
 import {initLanguages,t} from '../i18n.js';
-const costa=document.body.dataset.guide==='costa';
-const game=costa?'costa':'lumina';
-const {lessons,shots,notes,eventParts}=await (costa?import('./costa.js'):import('./lumina.js'));
+const game=document.body.dataset.guide||'lumina';
+const {lessons,shots,notes,eventParts,chapters}=await import(`./${game}.js`);
+const gameTitle=document.querySelector('header strong').textContent;
 
 const $=s=>document.querySelector(s);
 function render(){
@@ -10,8 +10,8 @@ function render(){
   const [back,title,edit,prev,next,play,zoom]=labels;
   const n=Math.max(0,Math.min(steps.length-1,(Number(location.hash.slice(1))||1)-1)|0);
   const [heading,...items]=steps[n];
-  const shot=shots[n],chapter=n===28?16:Math.max(0,n-13);
-  document.title=heading+' · '+(costa?'Costa Veloz':'Lumina');
+  const shot=shots[n],chapter=chapters?.[n];
+  document.title=heading+' · '+gameTitle;
   $('#back').textContent='← '+back;
   $('h1').textContent=title;
   $('progress').max=steps.length;
@@ -30,12 +30,12 @@ function render(){
     $('#jump').add(new Option((i+1)+' · '+name,i+1,false,n===i));
   });
   $('#count').textContent=(n+1)+' / '+steps.length;
-  $('#editor').href='/?exemplo='+game+(costa?'':'&capitulo='+chapter);
+  $('#editor').href='/?exemplo='+game+(chapter==null?'':'&capitulo='+chapter);
   $('#editor').textContent=edit+' ↗';
   $('#events').hidden=!eventParts[n];
   if(eventParts[n]){
     $('#events').textContent='⚡ '+t('Eventos')+' ↗';
-    $('#events').href=$('#editor').href+'&evento='+eventParts[n];
+    $('#events').href=$('#editor').href+'&evento='+encodeURIComponent(eventParts[n]);
   }
   $('h2').textContent=heading;
   $('ol').replaceChildren(...items.map(text=>{const li=document.createElement('li');li.textContent=text;return li}));

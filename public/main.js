@@ -6024,7 +6024,7 @@ async function initialize() {
       }
       $('title').value = demo.title;
       loadProjectScenes(demo);
-      if(id==='lumina' && !playExample && pageQuery.has('capitulo')){
+      if(['lumina','kiko'].includes(id) && !playExample && pageQuery.has('capitulo')){
         const chapter=Number(pageQuery.get('capitulo'));
         if(Number.isInteger(chapter) && chapter>0 && chapter<=demo.scenes.length)
           openSceneInEditor(demo.scenes[chapter-1].id);
@@ -6088,6 +6088,11 @@ async function initialize() {
       accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
       if(pageQuery.get('exemplo')==='graph')graph.open();
+      if(pageQuery.get('exemplo')==='kiko' && pageQuery.has('evento')){
+        const target=pageQuery.get('evento');
+        const drawing=vectorLayout?.elements.find(item=>item.name===target && item.eventRules?.length);
+        if(drawing)openEventSheet(drawing.id,true);
+      }
       if(pageQuery.get('exemplo')==='costa' && pageQuery.get('evento')==='scene')openEventSheet();
       if(pageQuery.get('exemplo')==='lumina' && pageQuery.has('evento')){
         const target=pageQuery.get('evento');

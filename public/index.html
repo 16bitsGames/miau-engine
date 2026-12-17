@@ -203,6 +203,12 @@ if(document.documentElement.dataset.gameLoading){
       </div>
     </div>
     <div class="start-cards">
+      <article class="start-card" data-genre="platform">
+        <a href="/?exemplo=kiko" aria-labelledby="card-kiko">
+          <img loading="lazy" src="/examples/kiko.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Aventura 2D</p><h2 id="card-kiko">Kiko e as Três Luas</h2><p>Salte pelos santuários e reúna as chamas perdidas de três luas.</p><span>Abrir exemplo ↗</span></div>
+        </a>
+      </article>
       <article class="start-card port-card" data-genre="action">
         <a href="/?exemplo=porto" aria-labelledby="card-porto">
           <img loading="lazy" src="/examples/porto.png" width="960" height="540" alt="">
@@ -241,11 +247,12 @@ if(document.documentElement.dataset.gameLoading){
           <div class="start-card-copy"><p class="start-genre">Plataforma lateral</p><h2 id="card-travessia">Travessia dos Cristais</h2><p>Corra pelas plataformas, salte sobre a lava e leve três cristais até a bandeira.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
         </a>
       </article>
-      <article class="start-card" data-genre="action">
+      <article class="start-card port-card" data-genre="action">
         <a href="/?exemplo=estacao" aria-labelledby="card-estacao">
           <img loading="lazy" src="/examples/estacao.webp" width="760" height="430" alt="">
           <div class="start-card-copy"><p class="start-genre">Terror e exploração</p><h2 id="card-estacao">Estação 17</h2><p>Explore uma instalação abandonada, restaure a energia e escape da criatura.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
         </a>
+        <div class="port-actions"><a href="/?exemplo=estacao&amp;desarmado=1">Estação 17 · Sem arma</a></div>
       </article>
       <article class="start-card" data-genre="action">
         <a href="/?exemplo=arena" aria-labelledby="card-arena">
@@ -260,10 +267,6 @@ if(document.documentElement.dataset.gameLoading){
         </a>
       </article>
       <article class="start-card" data-genre="platform">
-        <a href="/?exemplo=kiko" aria-labelledby="card-kiko">
-          <img loading="lazy" src="/examples/kiko.webp" width="760" height="430" alt="">
-          <div class="start-card-copy"><p class="start-genre">Aventura 2D</p><h2 id="card-kiko">Kiko e as Três Luas</h2><p>Salte pelos santuários e reúna as chamas perdidas de três luas.</p><span>Abrir exemplo ↗</span></div>
-        </a>
         <a href="/?exemplo=farol-2d" aria-labelledby="card-farol-2d">
           <img loading="lazy" src="/examples/farol-2d.webp" width="760" height="430" alt="">
           <div class="start-card-copy"><p class="start-genre">Plataforma 2D vetorial</p><h2 id="card-farol-2d">Farol de Papel</h2><p>Salte pelas ilhas até o farol em um cenário desenhado dentro do editor.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>

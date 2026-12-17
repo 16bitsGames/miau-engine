@@ -6093,6 +6093,10 @@ async function initialize() {
         const drawing=vectorLayout?.elements.find(item=>item.name===target && item.eventRules?.length);
         if(drawing)openEventSheet(drawing.id,true);
       }
+      if(pageQuery.get('exemplo')==='porto' && pageQuery.has('script')){
+        const script=sceneScripts.find(s=>s.name===pageQuery.get('script'));
+        if(script?.bindings.length)scriptHost.open(script.bindings[0].target);
+      }
       if(pageQuery.get('exemplo')==='costa' && pageQuery.get('evento')==='scene')openEventSheet();
       if(pageQuery.get('exemplo')==='lumina' && pageQuery.has('evento')){
         const target=pageQuery.get('evento');

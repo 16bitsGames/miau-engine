@@ -1,6 +1,6 @@
 import {initLanguages,t} from '../i18n.js';
 const game=document.body.dataset.guide||'lumina';
-const {lessons,shots,notes,eventParts,chapters}=await import(`./${game}.js`);
+const {lessons,shots,notes,eventParts,chapters,scripts}=await import(`./${game}.js`);
 const gameTitle=document.querySelector('header strong').textContent;
 
 const $=s=>document.querySelector(s);
@@ -32,7 +32,19 @@ function render(){
   $('#count').textContent=(n+1)+' / '+steps.length;
   $('#editor').href='/?exemplo='+game+(chapter==null?'':'&capitulo='+chapter);
   $('#editor').textContent=edit+' ↗';
-  $('#events').hidden=!eventParts[n];
+  const script=scripts?.[n];
+  const source=$('#source');
+  if(source){
+    source.hidden=!script;
+    source.open=false;
+    source.querySelector('summary').textContent=script?.name||'';
+    source.querySelector('pre').textContent=script?.code||'';
+  }
+  $('#events').hidden=!eventParts[n]&&!script;
+  if(script){
+    $('#events').textContent='</> '+script.name+' ↗';
+    $('#events').href=$('#editor').href+'&script='+encodeURIComponent(script.name);
+  }
   if(eventParts[n]){
     $('#events').textContent='⚡ '+t('Eventos')+' ↗';
     $('#events').href=$('#editor').href+'&evento='+encodeURIComponent(eventParts[n]);

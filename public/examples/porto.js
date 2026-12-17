@@ -100,6 +100,8 @@ const beacon=`export default class Chave extends Component {
   }
 }`;
 
+export {beacon,watch,round};
+
 export function portExample(makeId){
   const objects=[],guards=[],cards=[];
   function add(id,x,z,extra={}){

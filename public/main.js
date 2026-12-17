@@ -6088,6 +6088,7 @@ async function initialize() {
       accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
       if(pageQuery.get('exemplo')==='graph')graph.open();
+      if(pageQuery.get('exemplo')==='costa' && pageQuery.get('evento')==='scene')openEventSheet();
       if(pageQuery.get('exemplo')==='lumina' && pageQuery.has('evento')){
         const target=pageQuery.get('evento');
         const source=target==='player'?playerSource:objects.find(o=>o.assetId==='dawn-'+target && o.eventRules?.length);

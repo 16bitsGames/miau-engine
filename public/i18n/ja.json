@@ -1,4 +1,4 @@
-{
+{"Tutorial":"チュートリアル",
  "Criar sala multiplayer": "マルチプレイルームを作成",
  "Copiar link da sala": "ルームのリンクをコピー",
  "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "キャラクターまたはプレイヤーを追跡するオブジェクトを選択し、プロパティの「キャラクターの外見」でカタログの外見と色を適用します。名前、コンポーネント、イベント、Graph、スクリプトは保持されます。Ctrl+Z で元に戻せます。",

@@ -6024,6 +6024,11 @@ async function initialize() {
       }
       $('title').value = demo.title;
       loadProjectScenes(demo);
+      if(id==='lumina' && !playExample && pageQuery.has('capitulo')){
+        const chapter=Number(pageQuery.get('capitulo'));
+        if(Number.isInteger(chapter) && chapter>0 && chapter<=demo.scenes.length)
+          openSceneInEditor(demo.scenes[chapter-1].id);
+      }
       frameObjects();
       if(playExample){
         viewingDraft=true;
@@ -6083,6 +6088,11 @@ async function initialize() {
       accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
       if(pageQuery.get('exemplo')==='graph')graph.open();
+      if(pageQuery.get('exemplo')==='lumina' && pageQuery.has('evento')){
+        const target=pageQuery.get('evento');
+        const source=target==='player'?playerSource:objects.find(o=>o.assetId==='dawn-'+target && o.eventRules?.length);
+        if(source)openEventSheet(source.id,true);
+      }
     }
     status(viewingDraft?'Rascunho em modo de leitura.':shared?'Jogo carregado.':vectorLayout?.mode==='2d'
       ? 'Desenhe o cenário e configure as propriedades dos objetos 2D.'

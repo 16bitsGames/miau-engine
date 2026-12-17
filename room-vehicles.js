@@ -3,6 +3,7 @@ import {colliderBounds} from './room-pursuit.js';
 import {terrainHeight} from './public/terrain.js';
 import {freeSeat,objectSeats,seatPosition} from './public/seats.js';
 import {createRaceSession} from './public/race-session.js';
+import {circuit,circuitStep,manualStep,driveMode} from './public/circuit.js';
 import {raceRoute} from './public/vehicle-components.js';
 
 const standing=.62;
@@ -22,6 +23,7 @@ export function setupRoomVehicles(room,terrain,emit) {
       radius:MathUtils.clamp(Math.min(size.x,size.z)*.48,.35,1.4),height:Math.max(.5,size.y),exitDistance:Math.hypot(size.x,size.z)/2+.55});
   }
   let route=raceRoute([...room.objects.values()]) ?? [];
+  let guide=circuit(route);
   let race=route.length?createRaceSession(route):null;
   let lastClock,pilotCount=0;
   const driver=peer=>peer.car?.owner===peer.id;
@@ -40,7 +42,7 @@ export function setupRoomVehicles(room,terrain,emit) {
     for(const car of cars.values()){
       if(!car.drivable)continue;
       const {x,y,z,rotation}=car.object;
-      Object.assign(car,{x,y:y+terrainY(x,z),z,yaw:MathUtils.degToRad(rotation),speed:0});
+      Object.assign(car,{pathState:null,x,y:y+terrainY(x,z),z,yaw:MathUtils.degToRad(rotation),speed:0});
     }
     for(const peer of room.peers.values()){
       peer.won=false;
@@ -58,6 +60,7 @@ export function setupRoomVehicles(room,terrain,emit) {
         x+radius>box.min.x && x-radius<box.max.x && z+radius>box.min.z && z-radius<box.max.z))return true;
     }
     for(const [otherId,car] of cars){
+      if(race?.phase==='running' && car.drivable && (!car.owner || !race.isRacing(car.owner)))continue;
       if(otherId!==id && visible(otherId) && (car.drivable || ['solid','door'].includes(car.object.behavior)) && Math.hypot(x-car.x,z-car.z)<radius+car.radius &&
         y+height>car.y && y<car.y+car.height)return true;
     }
@@ -119,6 +122,8 @@ export function setupRoomVehicles(room,terrain,emit) {
     refresh(object,property,transform){
       if (property.startsWith('components.raceGate.')) {
         route=raceRoute([...room.objects.values()]) ?? [];
+        guide=circuit(route);
+        for(const car of cars.values())car.pathState=null;
         race=route.length ? createRaceSession(route) : null;
       }
       const car=cars.get(object.id);
@@ -160,8 +165,14 @@ export function setupRoomVehicles(room,terrain,emit) {
             const target=brake ? 0 : throttle*config.maxSpeed*(throttle<0?.45:1);
             const change=config.acceleration*(brake?3:1)*dt;
             car.speed+=MathUtils.clamp(target-car.speed,-change,change);
-            const yaw=car.yaw+steer*config.steering*dt*MathUtils.clamp(car.speed/3,-1,1);
-            const x=car.x+Math.sin(yaw)*car.speed*dt, z=car.z+Math.cos(yaw)*car.speed*dt, y=terrainY(x,z)+car.object.y;
+            if(guide && driveMode(config)==='assisted'){
+              car.pathState??=guide.nearest(car.x,car.z);
+              Object.assign(car,circuitStep(guide,car.pathState,config,car.speed,steer,dt));
+              continue;
+            }
+            const {x,z,yaw,speed}=manualStep(guide,car,car.yaw,config,car.speed,steer,dt);
+            car.speed=speed;
+            const y=terrainY(x,z)+car.object.y;
             if(Math.abs(x)>78 || Math.abs(z)>78 || blockers(car.object.id,x,y,z,car.radius,car.height)){car.speed=0;break;}
             car.x=x;car.y=y;car.z=z;car.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
           }

@@ -209,6 +209,12 @@ if(document.documentElement.dataset.gameLoading){
           <div class="start-card-copy"><p class="start-genre">Aventura 2D</p><h2 id="card-kiko">Kiko e as Três Luas</h2><p>Salte pelos santuários e reúna as chamas perdidas de três luas.</p><span>Abrir exemplo ↗</span></div>
         </a>
       </article>
+      <article class="start-card" data-genre="racing">
+        <a href="/?exemplo=costa" aria-labelledby="card-costa">
+          <img loading="lazy" src="/examples/costa.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Corrida 3D</p><h2 id="card-costa">Costa Veloz</h2><p>Dispute o Grande Prêmio em duas voltas pela orla tropical.</p><span>Abrir exemplo ↗</span></div>
+        </a>
+      </article>
       <article class="start-card port-card" data-genre="action">
         <a href="/?exemplo=porto" aria-labelledby="card-porto">
           <img loading="lazy" src="/examples/porto.png" width="960" height="540" alt="">
@@ -518,7 +524,9 @@ if(document.documentElement.dataset.gameLoading){
     <button id="seat-add" type="button">Adicionar assento</button>
   </div>
   <label class="feature-check"><input id="vehicle-enabled" type="checkbox"> Veículo dirigível</label>
-  <div id="vehicle-settings" hidden><label>Velocidade máxima<input id="vehicle-maxSpeed" type="number" min="3" max="35" step=".1"></label><label>Aceleração<input id="vehicle-acceleration" type="number" min="1" max="30" step=".1"></label><label>Sensibilidade da direção<input id="vehicle-steering" type="number" min=".5" max="4" step=".1"></label><label>Altura do assento padrão<input id="vehicle-seatHeight" type="number" min=".3" max="8" step=".05"></label></div>
+  <div id="vehicle-settings" hidden>
+    <label>Modo de direção<select id="vehicle-driveMode"><option value="manual">Manual</option><option value="assisted">Assistido</option><option value="cpu">CPU</option></select></label>
+    <small>Assistido e CPU precisam de um circuito com pelo menos quatro pontos. Em salas, carros da CPU ficam disponíveis para pilotagem manual.</small><label>Velocidade máxima<input id="vehicle-maxSpeed" type="number" min="3" max="35" step=".1"></label><label>Aceleração<input id="vehicle-acceleration" type="number" min="1" max="30" step=".1"></label><label>Sensibilidade da direção<input id="vehicle-steering" type="number" min=".5" max="4" step=".1"></label><label>Largura entre barreiras (0 = sem barreiras)<input id="vehicle-trackWidth" type="number" min="0" max="24" step=".5"></label><label>Velocidade da CPU (0 = máxima)<input id="vehicle-botSpeed" type="number" min="0" max="35" step=".5"></label><label>Altura do assento padrão<input id="vehicle-seatHeight" type="number" min=".3" max="8" step=".05"></label></div>
   <label class="feature-check"><input id="race-gate-enabled" type="checkbox"> Ponto de corrida</label>
   <div id="race-gate-settings" hidden><label>Ordem na pista<input id="race-order" type="number" min="1" max="30"></label><label>Raio de passagem<input id="race-radius" type="number" min=".5" max="12" step=".1"></label><label class="feature-check"><input id="race-vehicleOnly" type="checkbox"> Exigir veículo</label><label class="feature-check"><input id="race-finish" type="checkbox"> Linha de chegada</label><label id="race-countdown-field">Contagem da largada (s)<input id="race-countdown" type="number" min="1" max="15"></label><label id="race-laps-field">Voltas para vencer<input id="race-laps" type="number" min="1" max="10"></label></div>
   <label class="feature-check"><input id="checkpoint-enabled" type="checkbox"> Checkpoint ao tocar</label><label class="feature-check"><input id="touch-heal-enabled" type="checkbox"> Curar ao tocar</label>

@@ -1,4 +1,4 @@
-export const defaultVehicle = Object.freeze({maxSpeed:16,acceleration:10,steering:2,seatHeight:1.05});
+export const defaultVehicle = Object.freeze({driveMode:'manual',maxSpeed:16,acceleration:10,steering:2,seatHeight:1.05,trackWidth:0,botSpeed:0});
 export const defaultRaceGate = Object.freeze({order:1,finish:false,laps:1,radius:2,vehicleOnly:true,countdown:3});
 
 export function raceRoute(objects) {

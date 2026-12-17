@@ -118,4 +118,5 @@ starter.push(
 
 import {dawnKit} from './public/examples/dawn-kit.js';
 import {portKit} from './public/examples/porto-kit.js';
-starter.push(...dawnKit,...portKit);
+import {coastKit} from './public/examples/costa.js';
+starter.push(...dawnKit,...portKit,...coastKit);

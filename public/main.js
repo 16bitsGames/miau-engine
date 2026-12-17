@@ -41,6 +41,8 @@ import { compilePath,pathArrivals,pathPosition } from './motion-path.js';
 import { defaultWater,waterCurrent } from './water.js';
 import { createRaceSession } from './race-session.js';
 import { renderRace } from './race-ui.js';
+import {circuitPanel} from './circuit-panel.js';
+import {circuit,circuitStep,driveMode,manualStep} from './circuit.js';
 import { defaultVehicle,defaultRaceGate,raceRoute } from './vehicle-components.js';
 import { accessorySlots } from './accessory-slots.js';
 import { proportions } from './avatar-proportions.js';
@@ -1701,6 +1703,7 @@ function showVehicleComponents(object) {
   const vehicle=object?.components?.vehicle, gate=object?.components?.raceGate;
   $('vehicle-enabled').checked=Boolean(vehicle);
   $('vehicle-settings').hidden=!vehicle;
+  $('vehicle-botSpeed').closest('label').hidden=driveMode(vehicle)!=='cpu';
   $('vehicle-seatHeight').disabled=Boolean(object?.components?.seats);
   $('race-gate-enabled').checked=Boolean(gate);
   $('race-gate-settings').hidden=!gate;
@@ -1709,7 +1712,8 @@ function showVehicleComponents(object) {
   for(const [prefix,settings,defaults] of [['vehicle',vehicle,defaultVehicle],['race',gate,defaultRaceGate]]){
     for(const [field,fallback] of Object.entries(defaults)){
       const input=$(prefix+'-'+field);
-      if(input.type==='checkbox')input.checked=settings?.[field] ?? fallback;
+      if(field==='driveMode')input.value=driveMode(settings);
+      else if(input.type==='checkbox')input.checked=settings?.[field] ?? fallback;
       else input.value=settings?.[field] ?? fallback;
     }
   }
@@ -1718,6 +1722,12 @@ for (const [prefix,component,defaults] of [['vehicle','vehicle',defaultVehicle],
   for (const [field,fallback] of Object.entries(defaults)) {
     const input=$(prefix+'-'+field);
     input.onchange=()=>editScene(()=>{
+      if(field==='driveMode'){
+        const object=selection[0],vehicle=object.components.vehicle;
+        const trackWidth=input.value!=='manual' && !(vehicle.trackWidth>2)?11:vehicle.trackWidth;
+        setObjectComponent(object,'vehicle',{...vehicle,driveMode:input.value,trackWidth});
+        return;
+      }
       const value=input.type==='checkbox'?input.checked:componentNumber(input,fallback);
       updateComponentField(component,field,['order','laps','countdown'].includes(field)?Math.round(value):value);
     });
@@ -3532,7 +3542,9 @@ function hasInteraction(object) {
 let driving;
 let vehicleSpeed=0;
 const movedVehicles=new Set();
-let race,roomRace;
+const instruments=circuitPanel($('viewport'));
+let race,roomRace,guide;
+const gridBots=[],drivers=new Map();
 let roomVehicles=new Map();
 let roomCar=null,roomSeat=null,roomDriver=false;
 let soloSeat=-1;
@@ -3547,8 +3559,14 @@ function placeSeatedPlayer(mesh,index,dt,driver,speed){
   setPlayerPose({seatPose:driver?'driver':'passenger',halfHeight});
   if(driver && !cameraDrag){
     const difference=yaw+Math.PI-playCameraYaw;
-    playCameraYaw+=Math.atan2(Math.sin(difference),Math.cos(difference))*(1-Math.exp(-5*dt));
+    playCameraYaw+=Math.atan2(Math.sin(difference),Math.cos(difference))*(1-Math.exp(-(mesh.userData.object.components?.vehicle?.trackWidth>2?10:5)*dt));
   }
+  const config=mesh.userData.object.components?.vehicle;
+  if(config?.trackWidth>2 && roomId && !guide)guide=circuit(raceRoute(objects)??[]);
+  if(config?.trackWidth>2 && guide && !won){
+    const other=objects.filter(o=>o.components?.vehicle&&o.id!==mesh.userData.object.id).map(o=>meshes.get(o.id).position);
+    instruments.draw(guide,other,mesh.position,speed,config.maxSpeed,eventAudio);
+  }else instruments.hide();
   $('vehicle-hud').hidden=false;
   $('vehicle-hud').textContent=driver ? Math.round(Math.abs(speed)*3.6)+' km/h · Espaço freia · E sai' :
     (seat.role==='passenger'?'Passageiro':'Assento do motorista')+' · E sai';
@@ -3605,8 +3623,9 @@ function clearVehicles(){
   vehicleSpeed=0;
   for(const object of movedVehicles)if(meshes.has(object.id))syncMesh(object);
   movedVehicles.clear();
-  $('vehicle-hud').hidden=true;
+  $('vehicle-hud').hidden=true;instruments.hide();
   renderRace(null);
+  gridBots.length=0;drivers.clear();guide=null;
   race=roomRace=undefined;
 }
 function enterVehicle(object,index){
@@ -3634,7 +3653,7 @@ function leaveVehicle(){
     const wasDriver=isSoloDriver();
     driving=undefined;soloSeat=-1;vehicleSpeed=0;velocity=0;
     avatar.position.set(x,feet+standingHalfHeight,z);
-    $('vehicle-hud').hidden=true;
+    $('vehicle-hud').hidden=true;instruments.hide();
     if(wasDriver)encounters.objectEvent('vehicleExit',object);
     return;
   }
@@ -3643,7 +3662,7 @@ function leaveVehicle(){
 function driveVehicle(dt){
   if(!driving)return false;
   const object=driving, mesh=meshes.get(object.id), config=object.components.vehicle;
-  if(!mesh.visible){driving=undefined;vehicleSpeed=0;$('vehicle-hud').hidden=true;return false;}
+  if(!mesh.visible){driving=undefined;vehicleSpeed=0;$('vehicle-hud').hidden=true;instruments.hide();return false;}
   if(!isSoloDriver())return placeSeatedPlayer(mesh,soloSeat,dt,false,0);
   if(race && !race.isRacing('solo'))return placeSeatedPlayer(mesh,soloSeat,dt,true,0);
   const {x:sideways,y:backward} = movementInput();
@@ -3651,8 +3670,17 @@ function driveVehicle(dt){
   const target=brake ? 0 : throttle*config.maxSpeed*(throttle<0?.45:1);
   const change=(brake ? config.acceleration*3 : config.acceleration)*dt;
   vehicleSpeed+=T.MathUtils.clamp(target-vehicleSpeed,-change,change);
-  const yaw=mesh.rotation.y+steer*config.steering*dt*T.MathUtils.clamp(vehicleSpeed/3,-1,1);
-  let x=mesh.position.x+Math.sin(yaw)*vehicleSpeed*dt,z=mesh.position.z+Math.cos(yaw)*vehicleSpeed*dt;
+  if(guide && driveMode(config)==='assisted'){
+    if(!drivers.has(object.id))drivers.set(object.id,guide.nearest(mesh.position.x,mesh.position.z));
+    const p=circuitStep(guide,drivers.get(object.id),config,vehicleSpeed,steer,dt);
+    vehicleSpeed=p.speed;
+    syncMesh({...object,x:p.x,z:p.z,rotation:T.MathUtils.radToDeg(p.yaw)});
+    return placeSeatedPlayer(mesh,soloSeat,dt,true,vehicleSpeed);
+  }
+  const p=manualStep(guide,mesh.position,mesh.rotation.y,config,vehicleSpeed,steer,dt);
+  const {yaw}=p;
+  let {x,z}=p;
+  vehicleSpeed=p.speed;
   let y=terrainHeight(terrain,x,z)+object.y;
   const own=mesh.userData.bounds;
   const radius=Math.min(1.4,Math.max(.35,Math.min(own.max.x-own.min.x,own.max.z-own.min.z)*.48));
@@ -3670,22 +3698,52 @@ function driveVehicle(dt){
 }
 function resetRace(){
   race=null;
-  const route=roomId?[]:raceRoute(objects);
+  const route=raceRoute(objects);
   if(route===null){presentEventEffect({action:'showMessage',text:'Corrida: numere os pontos em ordem e marque apenas o último como chegada.'});return;}
+  gridBots.length=0;drivers.clear();guide=circuit(route);
+  if(roomId)return;
   if(route.length)race=createRaceSession(route);
+  if(guide)for(const car of objects){
+    const config=car.components?.vehicle;
+    if(driveMode(config)!=='cpu')continue;
+    const state=guide.nearest(car.x,car.z);
+    gridBots.push({id:car.id,name:car.name||'CPU '+(gridBots.length+1),order:gridBots.length+2,car,config,state:{...state,line:state.lane},speed:0});
+  }
 }
 function syncSoloRace(){
   if(!race)return;
   const driverRequired=race.view('solo').driversOnly;
   const eligible=health && (isSoloDriver() || !driverRequired);
-  race.sync(performance.now()/1000,eligible?[{id:'solo',name:'Você',order:1}]:[]);
+  const clock=performance.now()/1000;
+  const entries=eligible?[{id:'solo',name:'Você',order:1},...gridBots.filter(b=>b.id!==driving?.id)]:[];
+  race.sync(clock,entries);
+  if(race.phase==='waiting'&&eligible)for(const bot of entries.slice(1)){
+    if(!race.view(bot.id).ready)race.toggle(bot.id);
+  }
 }
-function updateRace(){
+function updateRace(dt){
   if(!race)return;
+  for(const rival of gridBots){
+    if(!race.isRacing(rival.id))continue;
+    const {car,config,state}=rival;
+    rival.speed=Math.min(config.maxSpeed,config.botSpeed||config.maxSpeed,rival.speed+dt*config.acceleration);
+    const p=circuitStep(guide,state,config,rival.speed,0,dt,true);
+    movedVehicles.add(car);
+    syncMesh({...car,x:p.x,z:p.z,rotation:T.MathUtils.radToDeg(p.yaw)});
+    if(!meshes.get(car.id).visible)race.retire(car.id);
+    else race.advance(car.id,[p.x,car.y,p.z],true,id=>meshes.get(id).visible);
+  }
   const result=race.advance('solo',avatar.position.toArray(),isSoloDriver(),id=>meshes.get(id).visible);
   if(result){
     encounters.objectEvent('racePass',result.gate);
-    if(result.finished){won=true;vehicleSpeed=0;score();}
+    if(result.finished){
+      instruments.hide();
+      $('vehicle-hud').hidden=true;
+      // Keep timing the remaining drivers until they cross the line.
+      won=true;
+      vehicleSpeed=0;
+      score();
+    }
   }
   renderRace(race.view('solo'));
 }
@@ -3709,6 +3767,7 @@ function nearbyInteraction(matches=()=>true) {
   let best = 2.1;
   for (const object of sceneEventObjects()) {
     const mesh = eventMesh(object);
+    if (gridBots.some(bot=>bot.id===object.id))continue;
     if (!matches(object) || !mesh.visible || (object.behavior!=='door' && !object.dialogue && !hasInteraction(object) && !object.eventRules?.some(rule=>rule.event==='keyPressed') && availableSeat(object)<0)) continue;
     if (object.behavior==='door' && activeChaserIds.has(object.id) && !hasInteraction(object)) continue;
     const distance = mesh.userData.bounds.distanceToPoint(avatar.position);
@@ -4066,6 +4125,14 @@ function renderElevated(view){
   }
 }
 function followAvatar(dt) {
+  const car=meshes.get(roomCar??driving?.id);
+  if(car?.userData.object.components?.vehicle?.trackWidth>2 && !cameraDrag && !isFirstPerson()){
+    const speed=Math.abs(roomCar?roomVehicles.get(roomCar)?.speed??0:vehicleSpeed);
+    const distance=7.5+speed*.034;
+    camera.position.copy(car.position).add(playCameraOffset.set(Math.sin(playCameraYaw)*distance,3.55+speed*.025,Math.cos(playCameraYaw)*distance));
+    camera.lookAt(playCameraAim.copy(car.position).add(playCameraOffset.set(-Math.sin(playCameraYaw)*3,1.95,-Math.cos(playCameraYaw)*3)));
+    return;
+  }
   if(elevated()){
     playCameraYaw=0;
     playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*8));
@@ -4328,6 +4395,10 @@ function simulate(dt,elapsed=dt) {
     return;
   }
   if (won) {
+    if(gridBots.length && race?.phase==='running' && race.view('solo').finished){
+      syncSoloRace();
+      updateRace(dt);
+    }
     // Finish queued sequences without restarting simulation or firing new triggers.
     if(!roomId)encounters.advancePending(elapsed);
     if(roomCar)driveRoomVehicle(dt);
@@ -4359,7 +4430,7 @@ function simulate(dt,elapsed=dt) {
   followAvatar(dt);
   encounters.update(dt,elapsed,health && !drivingNow && !roomId ? playerPose.movement : undefined);
   if (deathTime!==null || won) return;
-  updateRace();
+  updateRace(dt);
   if (won) return;
   if (roomId) {
     updateDoorHint();
@@ -5015,7 +5086,7 @@ function applyRoomSelf(state) {
     }else{
       if(state.exit)avatar.position.fromArray(state.exit);
       velocity=0;
-      $('vehicle-hud').hidden=true;
+      $('vehicle-hud').hidden=true;instruments.hide();
     }
   }
   roomRace=state.race;
@@ -5924,6 +5995,9 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if(id==='costa'){
+        const {coastExample}=await import('./examples/costa.js');
+        demo=coastExample(makeId);
       } else if (id==='kiko') {
         const {kikoExample}=await import('./examples/kiko.js');
         demo=kikoExample(makeId);

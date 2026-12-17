@@ -817,3 +817,11 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 #duel-status:not([hidden]){position:absolute;z-index:12;top:18%;left:50%;transform:translateX(-50%);display:grid;text-align:center;gap:5px;padding:14px 28px;background:#101f32ed;border-top:3px solid #ffb339;border-radius:4px;color:#fff;pointer-events:none;min-width:min(330px,80%)}
 #duel-status strong{font-size:clamp(18px,2vw,30px);color:#ffcc6b}
 #duel-status span{font-size:14px}
+
+#circuit-panel{height:auto;position:absolute;pointer-events:none;right:18px;bottom:22px;width:clamp(136px,19vw,225px);z-index:2}
+.guided-race #vehicle-hud{display:none}
+.guided-race #race-hud{top:16px;border-left:4px solid #ffce32;background:#07142fe8;font-weight:bold}
+.guided-race #race-ready{top:62px}
+.guided-race #race-board{top:82px;background:#07142fd9;border:none}
+.touch-playing #circuit-panel{top:52px;bottom:auto;right:5px;width:120px}
+@media(max-width:720px){.guided-race #race-board{display:none}.guided-race #race-hud{max-width:65%;font-size:11px}}

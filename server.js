@@ -211,7 +211,7 @@ const placement = z.object({
       y:z.number().min(.3).max(8),z:z.number().min(-8).max(8)})).min(1).max(maxSeats)
       .refine(seats=>seats.filter(seat=>seat.role==='driver').length<=1).optional(),
     vehicle:z.object({maxSpeed:z.number().min(3).max(35),acceleration:z.number().min(1).max(30),
-      steering:z.number().min(.5).max(4),seatHeight:z.number().min(.3).max(8)}).optional(),
+      driveMode:z.enum(['manual','assisted','cpu']).optional(),trackWidth:z.number().min(0).max(24).optional(),botSpeed:z.number().min(0).max(35).optional(),steering:z.number().min(.5).max(4),seatHeight:z.number().min(.3).max(8)}).optional(),
     path:z.object({speed:z.number().min(.2).max(20),repeat:z.enum(['once','loop','pingpong']),startPause:z.number().min(0).max(60),
       points:z.array(z.object({x:z.number().min(-80).max(80),y:z.number().min(-40).max(40),z:z.number().min(-80).max(80),
         pause:z.number().min(0).max(60)})).min(1).max(maxPathPoints)}).optional(),

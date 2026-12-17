@@ -5924,6 +5924,9 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if (id==='kiko') {
+        const {kikoExample}=await import('./examples/kiko.js');
+        demo=kikoExample(makeId);
       } else if (id==='farol-2d') {
         const {lighthouseVectorExample} = await import('./vector-demos.js');
         demo = lighthouseVectorExample(makeId);

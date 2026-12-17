@@ -158,11 +158,11 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
         || (['pivotX','pivotY'].includes(field) && !timeline.isActive())
         || (field==='damageInterval' && !item.touchDamage)
         || (['damageMultiplier','maxHealth'].includes(field) && !item.receivesDamage)
-        || (field==='startsDisabled' && !item.channel) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
+        || (field==='startsDisabled' && !item.channel) || (field==='parallax' && (item.layer!=='world'||item.collision||item.spawn||item.touchDamage||item.eventRules?.length)) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
         || (['w','h'].includes(field) && item.type==='path');
       if (input.type==='checkbox') input.checked=Boolean(item[field]);
       else if(field==='alpha') input.value=vectorAlpha(item);
-      else input.value=item[field] ?? (field==='touchDamage' ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
+      else input.value=item[field] ?? (['parallax','touchDamage'].includes(field) ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
     }
     refreshComponents();
   }

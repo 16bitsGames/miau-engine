@@ -24,6 +24,7 @@ const element = z.object({
   closed:z.boolean().optional(),
   pivotX:coordinate.optional(),
   pivotY:coordinate.optional(),
+  parallax:z.number().min(0).max(1).optional(),
   collision:z.boolean().optional(),
   channel:z.string().trim().max(40).optional(),
   startsDisabled:z.boolean().optional(),

@@ -63,6 +63,13 @@ export function setupVectorStage(svg,onAction,poses=new Map()) {
           else paint.setAttribute('fill',pose?.fill??item.fill);
         }
         let placement=`translate(${item.x} ${item.y})`;
+        if(projection && item.layer==='world' && item.parallax && !item.collision && !item.spawn && !item.touchDamage && !item.eventRules?.length){
+          const {origin,unitX,unitY}=projection;
+          // Offset scenery relative to the starting camera, never move physical geometry.
+          const dx=(width/2-origin[0])/unitX[0]-160;
+          const dy=(height/2-origin[1])/unitY[1]-300;
+          placement='translate('+dx*item.parallax+' '+dy*item.parallax+') '+placement;
+        }
         if(background){
           placement=`scale(${vectorWidth/item.w} ${vectorHeight/item.h})`;
         }else if(item.layer==='hud'&&['text','button','bar'].includes(item.type)){

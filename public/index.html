@@ -260,6 +260,10 @@ if(document.documentElement.dataset.gameLoading){
         </a>
       </article>
       <article class="start-card" data-genre="platform">
+        <a href="/?exemplo=kiko" aria-labelledby="card-kiko">
+          <img loading="lazy" src="/examples/kiko.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Aventura 2D</p><h2 id="card-kiko">Kiko e as Três Luas</h2><p>Salte pelos santuários e reúna as chamas perdidas de três luas.</p><span>Abrir exemplo ↗</span></div>
+        </a>
         <a href="/?exemplo=farol-2d" aria-labelledby="card-farol-2d">
           <img loading="lazy" src="/examples/farol-2d.webp" width="760" height="430" alt="">
           <div class="start-card-copy"><p class="start-genre">Plataforma 2D vetorial</p><h2 id="card-farol-2d">Farol de Papel</h2><p>Salte pelas ilhas até o farol em um cenário desenhado dentro do editor.</p><span>Abrir exemplo <b aria-hidden="true">↗</b></span></div>
@@ -453,6 +457,7 @@ if(document.documentElement.dataset.gameLoading){
     <label class="vector-checkbox"><input type="checkbox" id="vector-tween-autoplay"> Executar ao iniciar</label>
   </div>
         <label class="vector-checkbox"><input data-field="closed" type="checkbox"> Fechar caminho e preencher</label>
+        <label>Paralaxe (0–1)<input data-field="parallax" type="number" min="0" max="1" step="0.05"></label>
         <label class="vector-checkbox"><input data-field="collision" type="checkbox"> Colisão sólida</label>
         <label class="vector-checkbox"><input data-field="spawn" type="checkbox"> Ponto inicial do jogador</label>
         <label class="vector-checkbox"><input data-field="receivesDamage" type="checkbox"> Recebe dano</label>

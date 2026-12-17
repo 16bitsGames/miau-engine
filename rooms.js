@@ -43,6 +43,7 @@ const playerState = z.object({
   appearance:appearanceSchema, vehicleInput:vehicleInput.optional()
 });
 const roomQuery = z.object({world:z.uuid(),room:z.uuid()});
+import {eliminationRound} from './room-elimination.js';
 const maxPlayers = 16;
 
 export function attachRooms(server,loadWorld,publicOrigin) {
@@ -50,7 +51,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   const sockets = new WebSocketServer({noServer:true,maxPayload:16384,perMessageDeflate:false});
 
   function broadcast(room) {
-    const players = [...room.peers.values()].filter(peer=>peer.state).map(peer=>({id:peer.id,...peer.state,weapon:peer.progress.weapon,shot:peer.shot,punch:peer.punch}));
+    const players = [...room.peers.values()].filter(peer=>peer.state && (!room.elimination || peer.inRound && peer.health>0)).map(peer=>({id:peer.id,...peer.state,weapon:peer.progress.weapon,shot:peer.shot,punch:peer.punch}));
     const snapshot = {type:'snapshot',sync:room.scripts?.snapshot(),players,count:room.peers.size,sceneScoped:room.sceneScoped,actors:room.pursuit.snapshot(),vehicles:room.vehicles.snapshot(),pathTime:room.paths.time,drops:[...room.drops.values()],
       world:{revision:room.revision,doors:[...room.doors],collected:[...room.collected],
         disabled:[...room.disabled],consumed:[...room.consumed],
@@ -60,7 +61,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
           consumed:[...room.consumed,...peer.pickups]} : snapshot.world;
-        socket.send(JSON.stringify({...snapshot,world,self:{...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        socket.send(JSON.stringify({...snapshot,world,self:{duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
       }
     }
   }
@@ -335,6 +336,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       return;
     }
     if (action.type==='respawn') {
+      if(room.elimination)return;
       if (peer.awaitingPosition || (!peer.health && room.playerSettings.restartOnDeath)) return;
       room.vehicles.release(peer,true);
       peer.dialogue=null;
@@ -624,6 +626,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     if (!room) {
       ensureEventIds(world);
       room = buildRoom(world);
+      if(project.eliminationSpawns)room.elimination=eliminationRound(room,project.eliminationSpawns);
       setupRoomFlow(room);
       room.scripts=roomScripts(room,world,changeRoomProperty);
       room.projectKey=projectKey;
@@ -681,7 +684,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
   function join(socket,projectKey,project) {
     const siblings=()=>[...rooms.values()].filter(room=>room.projectKey===projectKey);
-    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=maxPlayers) {
+    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=(project.eliminationSpawns?.length??maxPlayers)) {
       socket.close(1008,'Sala cheia');
       return;
     }
@@ -795,7 +798,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         socket.send(JSON.stringify({type:'eventEffect',action}));
         return true;
       },
-      canAct() { return room.playerSettings.enabled!==false && this.health>0 && !this.won && !this.awaitingPosition; },
+      canAct() { return (!room.elimination || room.elimination.canPlay(peer)) && room.playerSettings.enabled!==false && this.health>0 && !this.won && !this.awaitingPosition; },
       restartMatch(){
         pickupsByScene.clear();
         peer.pendingScene=undefined;
@@ -855,6 +858,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       });
     };
     peer.effect.complete=(rule,pass)=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch},pass);
+    room.elimination?.seat(peer);
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
     room.dirty = true;
@@ -886,6 +890,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       const parsed = playerState.safeParse(data);
       if (!parsed.success) return;
       const {vehicleInput,...state}=parsed.data;
+      if(room.elimination && !room.elimination.accept(peer,state))return;
       if(peer.car){
         peer.jumpCount=0;
         runMovementEvents(undefined,peer.movementState,0);
@@ -948,6 +953,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     for (const room of rooms.values()) {
       if(!room.peers.size)continue;
       for (const peer of room.peers.values()) if (refreshWeapon(peer.progress,clock*1000)) room.dirty = true;
+      room.elimination?.tick(clock);
       room.paths.update(clock);
       room.vehicles.update(clock);
       updateRoomEvents(room,clock);

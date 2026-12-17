@@ -813,3 +813,7 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 #room-menu button,#room-url{width:100%;min-width:0}
 #room-feedback:empty{display:none}
 #room-feedback,#room-status{color:#81dabd;font-size:13px}
+
+#duel-status:not([hidden]){position:absolute;z-index:12;top:18%;left:50%;transform:translateX(-50%);display:grid;text-align:center;gap:5px;padding:14px 28px;background:#101f32ed;border-top:3px solid #ffb339;border-radius:4px;color:#fff;pointer-events:none;min-width:min(330px,80%)}
+#duel-status strong{font-size:clamp(18px,2vw,30px);color:#ffcc6b}
+#duel-status span{font-size:14px}

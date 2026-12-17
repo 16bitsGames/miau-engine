@@ -1,6 +1,6 @@
 // One adaptive score per scene. Decoded buffers are reused across transitions.
 export const musicFiles=['dawn','grove','siege'];
-export const effectFiles=['pickup','chime','alert','swing','strike','hurt','vanish'];
+export const effectFiles=['pickup','chime','alert','swing','strike','hurt','vanish','rifle'];
 
 export function createScore(){
   const buffers=new Map(),voices=new Set();

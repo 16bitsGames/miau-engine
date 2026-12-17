@@ -94,3 +94,10 @@ for name,f in [('strike',81),('hurt',54),('swing',0)]:
     if f:y=y*.3+instrument('drum',40 if f==81 else 33,.07)+noise(t,1000,7200)*np.exp(-54*t)
     place(x,0,y,1,0)
     save(name,room(x))
+# A short mechanical transient, low body and reflected crack for automatic fire.
+t=time(.46)
+shot=noise(t,450,11500)*np.exp(-46*t)+.64*np.sin(2*np.pi*95*t+15*(1-np.exp(-105*t)))*np.exp(-30*t)
+shot+=noise(t,1400,7400)*np.exp(-((t-.059)/.008)**2)*.22
+x=np.zeros((R,2))
+for at,gain,pan in [(0,1,0),(.075,.16,-.6),(.144,.08,.7)]:place(x,at,shot,gain,pan)
+save('rifle',room(x),.92)

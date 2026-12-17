@@ -136,3 +136,10 @@
 #explore-status{color:#d0c7df}
 #explore-pagination{display:flex;justify-content:center;gap:12px;margin-top:24px}
 @media(max-width:760px){#explore-filters{grid-template-columns:repeat(2,minmax(0,1fr))}#explore-filters label:first-of-type{grid-column:1/-1}}
+
+.port-card{display:flex;flex-direction:column}
+.port-card>a{height:auto;flex:1}
+.port-actions{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+.port-actions a{background:#373049;color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:700;font-size:.85rem}
+.port-actions a:last-child{background:#ffcd73;color:#221726}
+.port-actions a:hover{filter:brightness(1.15)}

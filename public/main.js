@@ -1,4 +1,5 @@
 import {exampleIds,exampleWorld} from './example-rooms.js';
+import {createRifle} from './first-person-rifle.js';
 import {createScore,effectFiles} from './game-audio.js';
 import {maxProjectScenes} from './project-limits.js';
 import {objectHealthBars} from './health-bars.js';
@@ -46,7 +47,7 @@ import { proportions } from './avatar-proportions.js';
 import { defaultPlayerSettings,defaultObjectHealth,damageObject,damageObjectByAmount } from './object-health.js';
 import { punchHitsPlayer,playerPunchTarget,punchImpactMs,punchDurationMs } from './punch-hit.js';
 import { createShotVisuals } from './shot-visuals.js';
-import { resolveWeaponShot,blastTargets,shotTravelSeconds } from './shot-target.js';
+import { shotTarget,resolveWeaponShot,blastTargets,shotTravelSeconds } from './shot-target.js';
 import { weapons,weaponById,refreshWeapon,spendShot,normalizeWeaponScene,weaponEntries,registerWeaponCopy } from './weapons.js';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -181,6 +182,7 @@ fist.rotation.z = -.2;
 fist.renderOrder = 30;
 fist.visible = false;
 camera.add(fist);
+const drawRifle=createRifle(camera);
 scene.add(camera);
 const defaultLighting = {shadows:false,sky:'#313c58',ambient:2.5,sun:2.2,sunColor:'#fff0cc',fog:true,visibility:110};
 const flashlightDirection=new T.Vector3(),lightDirection=new T.Vector3();
@@ -233,6 +235,16 @@ const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 const exampleKey=pageQuery.get('exemplo');
 const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
+const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
+const showInvite=portMatch && pageQuery.has('arena');
+if(showInvite){
+  roomId ||= T.MathUtils.generateUUID().toLowerCase();
+  const url=new URL(location.href);
+  url.searchParams.set('sala',roomId);
+  url.searchParams.delete('arena');
+  history.replaceState(null,'',url);
+}
+let duel=null;
 let multiplayer, multiplayerWorld, roomActors = [];
 let roomRespawns = 0, awaitingRoomRespawn = false;
 let checkpoint = null;
@@ -2665,7 +2677,7 @@ function applyEventDamage(amount,hit=false) {
   if(amount>0 && playerSettings.meleeAssist)scoreAudio.effect('hurt',.65);
   if(amount>0 && amount<health)reactToHit(avatar);
   setHealth(Math.max(0,health-amount));
-  if(playerSettings.meleeAssist && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if((playerSettings.meleeAssist || isFirstPerson()) && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     const flash=document.createElement('div');
     flash.className='combat-flash';
     $('viewport').append(flash);
@@ -2697,7 +2709,8 @@ function playShot(id) {
   const weapon = weaponById(id);
   if (!playing || !weapon) return;
   shotTime = performance.now();
-  presentEventEffect({action:'playSound',sound:weapon.sound});
+  if(id==='machine'||weapon.base==='machine')scoreAudio.effect('rifle',.48);
+  else presentEventEffect({action:'playSound',sound:weapon.sound});
 }
 function attackDirection() {
   return isFirstPerson() ? camera.getWorldDirection(new T.Vector3()) : avatar.getWorldDirection(new T.Vector3());
@@ -2729,6 +2742,7 @@ function usePlayerAttack() {
   },punchImpactMs);
 }
 function fireEquippedWeapon() {
+  if(portMatch && duel?.phase!=='active')return;
   const weapon = weaponById(playerProgress.weapon);
   if (!weapon || !health || won || deathTime!==null) return;
   const now = performance.now();
@@ -2823,6 +2837,9 @@ function enemyDeathBurst(mesh){
 }
 function showObjectDamage(hit,damage,isShot=false) {
   const victim=meshes.get(hit.id);
+  if(isShot && damage && victim?.visible && isFirstPerson()){
+    particles.burst(victim.userData.bounds.getCenter(new T.Vector3()),{color:'#ffca62',size:.13,speed:1.6,spread:1.8,gravity:-7,lifetime:.26},10);
+  }
   if(damage && hit.components?.pursue && playerSettings.meleeAssist){
     scoreAudio.effect('strike',.67);
     if(!damage.health)scoreAudio.effect('vanish');
@@ -3293,8 +3310,10 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  if(portMatch && multiplayer && !serverTransition)return;
   touchInput.reset();
   touchInput.setShortcuts(playerRules);
+  scriptHud.clear();
   vectorStage.reset();
   const transition=keepCheckpoint && checkpoint ? undefined : sceneEntry;
   pendingScene=undefined;
@@ -4275,6 +4294,11 @@ function updatePaths(dt){
   pathClock=next;
 }
 function simulate(dt,elapsed=dt) {
+  if(portMatch && (duel?.phase!=='active'||!health)){
+    if(!health && deathTime!==null)deathTime=Math.min(deathDuration,deathTime+dt);
+    followAvatar(dt);
+    return;
+  }
   tweens.update(elapsed);
   syncTweenBounds();
   updatePaths(dt);
@@ -4936,6 +4960,38 @@ function updateRemoteChasers(dt) {
       T.MathUtils.lerp(actor.position.y,y,smoothing),state.moving);
   }
 }
+function showDuel(next){
+  const {phase,number,round,spawn,seconds,alive,winner,late,victories}=next;
+  if(!duel || duel.round!==round){
+    const [x,z]=spawn;
+    avatar.position.set(x,.615,z);
+    playCameraYaw=Math.atan2(x,z);
+    firstPersonPitch=0;
+    velocity=0;grounded=true;jumping=false;jumpRequested=false;
+    deathTime=null;halfHeight=standingHalfHeight;crouchPose=0;
+    setPlayerPose();
+    updateAvatarBox();
+    keys.clear();
+    automaticMousePress=null;
+    shotVisuals.clear();
+    $('score').hidden=true;
+  }
+  duel=next;
+  scriptHud.set('rodada',round);
+  scriptHud.set('vivos',alive);
+  scriptHud.set('duelo','JOGADOR '+(number+1)+'    /    '+victories+' VIT.');
+  const banner=$('duel-status');
+  const title=phase==='waiting'?'Aguardando adversários':
+    phase==='countdown'?'Início em '+seconds:
+    phase==='finished'?(winner===null?'Empate':winner===number&&!late?'Vitória!':'Jogador '+(winner+1)+' venceu'):
+    late?'Partida em andamento':!health?'Eliminado':'';
+  banner.hidden=!title;
+  banner.dataset.phase=phase;
+  banner.firstElementChild.textContent=title;
+  banner.lastElementChild.textContent=phase==='waiting'?'Use ⋯ para copiar o link da sala':
+    phase==='finished'?'Próxima rodada em '+seconds+' s':
+    phase==='countdown'?'Vence o último sobrevivente':'Aguarde a próxima rodada';
+}
 function applyRoomSelf(state) {
   if (!state) {
     clearVehicles();
@@ -4971,7 +5027,10 @@ function applyRoomSelf(state) {
   }
   setCheckpoint(state.checkpoint);
   if (health!==state.health) setHealth(state.health);
-  if (!state.health && deathTime===null) beginDeath('Você ficou sem vida.');
+  if(state.duel){
+    showDuel(state.duel);
+    if(!state.health && deathTime===null)deathTime=0;
+  }else if (!state.health && deathTime===null) beginDeath('Você ficou sem vida.');
   if (won!==state.won) {
     won = state.won;
     score();
@@ -5036,6 +5095,11 @@ $('open-room').onclick = ()=>{
     restoreRuntimeProperties();
     roomId = T.MathUtils.generateUUID().toLowerCase();
     const address = new URL(location.href);
+    if(exampleKey==='porto' && playExample){
+      address.searchParams.set('arena','1');
+      location.replace(address);
+      return;
+    }
     address.searchParams.set('sala',roomId);
     history.replaceState(null,'',address);
   }
@@ -5050,6 +5114,12 @@ $('copy-room').onclick = async ()=>{
   catch { $('room-feedback').textContent='O link está selecionado para copiar.'; }
 };
 $('leave-room').onclick = ()=>{
+  if(portMatch){
+    const url=new URL(location.href);
+    url.searchParams.delete('sala');
+    location.replace(url);
+    return;
+  }
   disconnectRoom();
   roomId = null;
   reset();
@@ -5311,7 +5381,7 @@ function openGameOptions(fromController=false) {
   releaseMouseLock();
   stopCameraDrag();
   keys.clear();
-  $('restart-gamepad').hidden = !fromController && !touchInput.visible;
+  $('restart-gamepad').hidden = portMatch || (!fromController && !touchInput.visible);
   $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
   $('leave-game').hidden = (!shared && !playExample) || html5Game;
   updateRoomMenu();
@@ -5442,11 +5512,22 @@ function renderVectorGame(now,previewPosition,view) {
   vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
     municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
-    pontos:playerProgress.points,coletados:collected.size,objetivo:objectives[playerProgress.stage]?.title??(won?translate('Objetivo alcançado!'):''),variables:encounters.variables
+    pontos:playerProgress.points,coletados:collected.size,objetivo:objectives[playerProgress.stage]?.title??(won?translate('Objetivo alcançado!'):''),variables:scriptHud.size?new Map([...encounters.variables,...scriptHud]):encounters.variables
   },projection,new Set([...disabledObjectIds,...consumedHealing]),playerPose.movement,now);
 }
 let lastFrame;
 document.addEventListener('visibilitychange',()=>{ lastFrame = undefined; });
+const scriptHud=new Map();
+function sightToPlayer(mesh,targets=localShotTargets()){
+  if(!mesh?.visible || !usesPlayer() || !health || won || !mesh.userData.bounds)return;
+  const box=mesh.userData.bounds;
+  const origin=box.getCenter(new T.Vector3());
+  origin.y=box.min.y+(box.max.y-box.min.y)*.73;
+  const direction=avatar.position.clone().sub(origin);
+  const range=direction.length();
+  const cover=targets.filter(t=>t.object.id!==mesh.userData.object.id);
+  if(range && !shotTarget(origin,direction.normalize(),cover,range).blocked)return origin;
+}
 const scriptHost=setupScripts({
   read:()=>playing&&!usesPlayer()?sceneScripts.map(s=>({...s,bindings:s.bindings.filter(b=>b.target!=='player')})):sceneScripts,
   rpc:(key,method,args)=>multiplayer?.rpc(key,method,args),
@@ -5466,6 +5547,19 @@ const scriptHost=setupScripts({
     if(roomId&&!['message','sound'].includes(kind))return;
     if(kind==='message'&&typeof value==='string')presentEventEffect({action:'showMessage',text:value.slice(0,160)});
     if(kind==='sound'&&['chime','alert','pickup'].includes(value))presentEventEffect({action:'playSound',sound:value});
+    if(kind==='hudValue' && typeof value==='string' && value.length<=48 && (scriptHud.has(value)||scriptHud.size<64)){
+      if(typeof slot==='string'||Number.isFinite(slot))scriptHud.set(value,String(slot).slice(0,80));
+    }
+    if(kind==='completeMission')presentEventEffect({action:'completeMission'});
+    if(kind==='damagePlayer' && !won && Number.isFinite(value) && value>0)applyEventDamage(Math.min(value,10000),true);
+    if(kind==='fireAtPlayer' && Number.isFinite(slot) && slot>0){
+      const origin=sightToPlayer(meshes.get(value));
+      if(origin){
+        shotVisuals.add({weapon:'pistol',origin:origin.toArray(),end:avatar.position.toArray()});
+        scoreAudio.effect('hurt',.65);
+        applyEventDamage(Math.min(slot,10000),true);
+      }
+    }
     if(kind==='score'&&Number.isSafeInteger(value)&&Math.abs(value)<=10000)presentEventEffect({action:'addScore',amount:value});
     if(kind==='scene'&&typeof value==='string'){
       const scene=[...projectScenes].find(([id,entry])=>id===value||entry.name===value)?.[0];
@@ -5516,6 +5610,8 @@ function scriptInputKeys(){
   return input;
 }
 function scriptObjects(){
+  const sightSources=new Set(sceneScripts.flatMap(s=>s.bindings.map(b=>b.target)));
+  const targets=sightSources.size&&!roomId?localShotTargets():null;
   const rows=[{id:'player',name:'Jogador',enabled:usesPlayer(),health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
   for(const obj of [...sceneEventObjects(),...interfaceObjects()]){
     const mesh=eventMesh(obj);
@@ -5528,7 +5624,8 @@ function scriptObjects(){
       components[key]=Object.fromEntries(Object.entries(settings).filter(([,v])=>['number','string','boolean'].includes(typeof v)));
       if(key==='light'||key==='particles')components[key].enabled=!disabledEffects[key].has(id);
     }
-    rows.push({id,components,name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
+    const life=objectHealthStates.get(id)??obj.components?.health?.health;
+    rows.push({id,components,health:life,canSeePlayer:Boolean(targets && sightSources.has(id) && sightToPlayer(mesh,targets)),name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
       trigger:obj.behavior==='trigger',enabled:!disabledObjectIds.has(id),touch:usesPlayer()&&(obj.behavior==='trigger'?insideTrigger(mesh,avatar.position):!!mesh?.userData.bounds&&touchesPlayer(obj,mesh))});
   }
   return rows;
@@ -5607,6 +5704,9 @@ renderer.setAnimationLoop(now=>{
     ?? (previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera);
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   updateCameraOverlay(view.userData.overlay);
+  const equipped=playerProgress.weapon;
+  drawRifle(playing && isFirstPerson() && health>0 && (equipped==='machine'||weaponById(equipped)?.base==='machine'),
+    animationTime,shotTime,playerProgress.reloadUntil||0,['walk','run'].includes(playerPose.movement));
   const draw=playing && usesPlayer() && elevated()?renderElevated:renderStandard;
   if(playing && hitReactions.size)renderHits(draw,view,animationTime);
   else draw(view);
@@ -5812,7 +5912,10 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = roomWorld ? exampleIds(roomWorld) : ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if(id==='lumina'){
+      if(id==='porto'){
+        const {portExample,portArena}=await import('./examples/porto.js');
+        demo=(portMatch?portArena:portExample)(makeId);
+      } else if(id==='lumina'){
         const {dawnVillage}=await import('./examples/lumina.js');
         demo=dawnVillage(makeId);
       } else if(id==='graph'){
@@ -5853,6 +5956,7 @@ async function initialize() {
         $('open-game-exit').onclick=()=>openGameOptions();
         enterPlay();
         joinRoom();
+        if(showInvite)openGameOptions();
         revealGame=true;
       }
     } else if (pageQuery.has('novo')) {

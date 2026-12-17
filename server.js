@@ -26,6 +26,8 @@ import { Box3,Vector3 } from 'three';
 import { attachModels } from './models.js';
 import { attachSounds } from './sounds.js';
 import { attachAccounts, accountFor, sameOrigin } from './accounts.js';
+import {exampleWorld} from './public/example-rooms.js';
+import {portSpawns} from './public/examples/porto.js';
 import {exampleProject} from './example-worlds.js';
 import { attachRooms } from './rooms.js';
 import express from 'express';
@@ -642,7 +644,11 @@ try {
   });
   roomServer = attachRooms(server,async id=>{
     const example=await exampleProject(id);
-    if(example)return world.parse(example);
+    if(example){
+      const project=world.parse(example);
+      if(id===exampleWorld('porto'))project.eliminationSpawns=portSpawns;
+      return project;
+    }
     const {rows} = await loadVisibleWorld(id);
     const data = rows[0]?.data;
     if (!data) return null;

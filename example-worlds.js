@@ -5,6 +5,10 @@ export async function exampleProject(world){
   const unarmed=id==='estacao-desarmado';
   const makeId=exampleIds(world);
   let demo;
+  if(id==='porto'){
+    const {portArena}=await import('./public/examples/porto.js');
+    return portArena(makeId);
+  }
   if(id==='lumina'){
     const {dawnVillage}=await import('./public/examples/lumina.js');
     demo=dawnVillage(makeId);

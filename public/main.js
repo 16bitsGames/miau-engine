@@ -1,3 +1,4 @@
+import {createScore,effectFiles} from './game-audio.js';
 import {maxProjectScenes} from './project-limits.js';
 import {objectHealthBars} from './health-bars.js';
 import {createSceneCamera} from './scene-camera.js';
@@ -2581,14 +2582,15 @@ canvas.addEventListener('wheel',event=>{
 },{passive:false});
 
 let cameraReturn;
-const eventSounds = {dawn:[262,392,494,587,659,587,494,392,220,330,392,494,523,494,392,330],chime:[523,659,784],alert:[440,330,220],pickup:[660,880]};
+const scoreAudio=createScore();
 let eventAudio, messageTimer, soundRound = 0;
 const decodedSounds = new Map();
 const playingSounds = new Set();
 
 const pendingBlasts = new Set();
 const pendingPunches = new Map();
-function stopEventSounds() {
+function stopEventSounds(keepMusic=false) {
+  scoreAudio.stop(keepMusic);
   automaticMousePress = null;
   stopCameraDrag();
   for (const timer of pendingBlasts) clearTimeout(timer);
@@ -2625,10 +2627,17 @@ function playUploadedSound(id) {
 }
 const eventResults = new Map();
 
+function battleActive(){
+  for(const id of activeChaserIds){
+    if(meshes.get(id)?.visible && encounters.isAlerted(id))return true;
+  }
+  return false;
+}
 function unlockEventAudio() {
   if (!playing && !shared && this!==$('play')) return;
   if (gameMuted || !window.AudioContext) return;
   eventAudio ??= new AudioContext();
+  scoreAudio.unlock(eventAudio);
   if (eventAudio.state==='suspended') eventAudio.resume().catch(()=>{});
 }
 $('play').addEventListener('click',unlockEventAudio);
@@ -2650,6 +2659,7 @@ function teleportPlayer(action) {
 let dispatchingDamage = false;
 function applyEventDamage(amount,hit=false) {
   if (!health || dispatchingDamage) return false;
+  if(amount>0 && playerSettings.meleeAssist)scoreAudio.effect('hurt',.65);
   if(amount>0 && amount<health)reactToHit(avatar);
   setHealth(Math.max(0,health-amount));
   if(playerSettings.meleeAssist && !matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -2707,6 +2717,7 @@ function usePlayerAttack() {
     return;
   }
   playerPunchTime = performance.now();
+  if(playerSettings.meleeAssist)scoreAudio.effect('swing',.32);
   playerPunchTimer = setTimeout(()=>{
     if (!playing || !health || won || playerProgress.weapon) return;
     const target = playerPunchTarget(avatar.position.clone().add(new T.Vector3(0,.3,0)),
@@ -2809,6 +2820,10 @@ function enemyDeathBurst(mesh){
 }
 function showObjectDamage(hit,damage,isShot=false) {
   const victim=meshes.get(hit.id);
+  if(damage && hit.components?.pursue && playerSettings.meleeAssist){
+    scoreAudio.effect('strike',.67);
+    if(!damage.health)scoreAudio.effect('vanish');
+  }
   if(damage?.health===0 && victim?.visible && hit.components?.pursue)enemyDeathBurst(victim);
   if(damage?.health>0 && (hit.components?.pursue || meshes.get(hit.id)?.userData.characterModel))reactToHit(meshes.get(hit.id));
   if (damage?.health>0 && !hit.components?.health?.showBar) presentEventEffect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
@@ -3120,22 +3135,11 @@ function presentEventEffect(action) {
     message.hidden = false;
     clearTimeout(messageTimer);
     messageTimer = setTimeout(()=>{ message.hidden = true; },3500);
-  } else if (action.action==='playSound' && eventAudio?.state==='running') {
-    if (!Object.hasOwn(eventSounds,action.sound)) { playUploadedSound(action.sound); return true; }
-    for (const [index,frequency] of eventSounds[action.sound].entries()) {
-      const soft=action.sound==='dawn';
-      const start = eventAudio.currentTime+index*(soft?.5:.12);
-      const tone = eventAudio.createOscillator();
-      const volume = eventAudio.createGain();
-      tone.frequency.value = frequency;
-      volume.gain.setValueAtTime(.001,start);
-      volume.gain.exponentialRampToValueAtTime(soft?.028:.075,start+(soft?.18:.02));
-      volume.gain.exponentialRampToValueAtTime(.001,start+(soft?1.8:.18));
-      tone.connect(volume).connect(eventAudio.destination);
-      tone.onended = ()=>{ playingSounds.delete(tone); tone.disconnect(); volume.disconnect(); };
-      tone.start(start);
-      if(soft)playingSounds.add(tone);
-      tone.stop(start+(soft?1.81:.19));
+  } else if (action.action==='playSound') {
+    if(action.sound==='dawn')scoreAudio.start(objects.some(o=>o.components?.pursue));
+    else if(eventAudio?.state==='running'&&!gameMuted){
+      if(effectFiles.includes(action.sound))scoreAudio.effect(action.sound);
+      else playUploadedSound(action.sound);
     }
   }
 }
@@ -3308,7 +3312,10 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   resetSwimming();
   shotTime = -Infinity;
   clearVehicles();
-  stopEventSounds();
+  const continuousMusic=sceneRules.some(rule=>rule.event==='start' && !rule.startDelay &&
+    rule.chance===100 && !rule.variableCondition && !rule.itemCondition &&
+    rule.actions.some(a=>a.action==='playSound' && a.sound==='dawn'));
+  stopEventSounds(continuousMusic);
   if (!serverTransition && multiplayer?.respawn(keepCheckpoint)) awaitingRoomRespawn = true;
   if (!keepCheckpoint) setCheckpoint(null);
   won=false;
@@ -5578,6 +5585,7 @@ renderer.setAnimationLoop(now=>{
       if(item?.animations?.length)modelPlayback.update(meshes.get(object.id),item,animationTime);
     }
   }
+  if(playing)scoreAudio.update(battleActive);
   updateCharacterActions(animationTime);
   updateCurrentIndicator();
   shotVisuals.update(dt);

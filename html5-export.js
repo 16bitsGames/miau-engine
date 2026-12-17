@@ -1,5 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {musicFiles,effectFiles} from './public/game-audio.js';
 import {scriptBundle} from './script-bundle.js';
 import { strToU8, zipSync } from 'three/addons/libs/fflate.module.js';
 
@@ -26,7 +27,7 @@ export function collectResources(value,sounds,weapons) {
 async function runtimeFiles(root) {
   const publicRoot = join(root,'public');
   const paths = (await readdir(publicRoot)).filter(name=>name.endsWith('.js'));
-  paths.push('style.css','miau.svg');
+  paths.push('style.css','miau.svg','examples/lumina-attacks.js');
   const files = await Promise.all(paths.map(async name=>[name,await readFile(join(publicRoot,name))]));
   for(const lang of await readdir(join(publicRoot,'i18n'))){
     if(lang.endsWith('.json'))files.push(['i18n/'+lang,await readFile(join(publicRoot,'i18n',lang))]);
@@ -79,6 +80,11 @@ export async function projectResources({db,starter,scene}) {
 export async function buildGameFiles({root,db,starter,scene}) {
   const {base,custom,weapons,models,sounds}=await projectResources({db,starter,scene});
   const files=await runtimeFiles(root);
+  const music=JSON.stringify(scene).includes('"sound":"dawn"');
+  for(const id of [...effectFiles,...(music?musicFiles:[])]){
+    const path='audio/'+id+'.mp3';
+    files[path]=[await readFile(join(root,'public',path)),{level:0}];
+  }
   if ([scene,...(scene.scenes??[])].some(s=>s.scripts?.length)) files['game-worker.js']=await scriptBundle();
   files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom,...weapons]}));
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;

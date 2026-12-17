@@ -19,7 +19,7 @@ export function book(makeId){
       hud:{health:false,inventory:false,points:false,objectives:false,collectibles:false}});
     if(id!==logo){
       const tune={action:'playSound',sound:'dawn'};
-      rules.push(rule('start',tune),{...rule('timer',tune),interval:8});
+      rules.push(rule('start',tune));
     }
     if(landscape){
       const add=(key,x,z,extra={})=>{

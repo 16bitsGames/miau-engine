@@ -15,6 +15,14 @@ console.log(enemies.length,'attackers');
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
 try{
  const p=await browser.newPage({viewport:{width:800,height:500}});
+ await p.addInitScript(()=>{
+   window.scores=[];
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+     if(this.loop)window.scores.push(Math.round(this.buffer.duration));
+     return start.apply(this,args);
+   };
+ });
  p.on('pageerror',e=>console.log(e.message));
  await p.route('**/main.js*',async r=>{
   const res=await r.fetch();
@@ -37,6 +45,8 @@ try{
  });
  await p.goto('http://localhost:7777/?exemplo=lumina&jogar=1');
  await p.waitForFunction(()=>window.attackTest?.().z===14);
+ await p.keyboard.press('Control');
+ await p.waitForFunction(()=>window.scores.includes(53),null,{timeout:5000});
  await p.keyboard.down('w');
  await p.waitForFunction(()=>window.attackTest().z<10);
  await p.keyboard.up('w');
@@ -58,5 +68,8 @@ try{
  assert.deepEqual(await p.evaluate(()=>window.attackTest().bursts),[24,18]);
  await p.waitForFunction(()=>!window.attackTest().bursts.length,null,{timeout:4000});
  console.log('Death burst OK');
+ const tracks=await p.evaluate(()=>window.scores);
+ assert.deepEqual(tracks.slice(0,2),[53,34]);
+ console.log('Forest and battle music OK');
  console.log('Forest OK, player and enemy recoil',frames.at(-1));
 }finally{await browser.close()}

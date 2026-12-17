@@ -685,7 +685,11 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       socket.close(1008,'Sala cheia');
       return;
     }
-    let room=getSceneRoom(projectKey,project,project.startScene ?? 'initial');
+    // Skip solo title screens when the main scene is playable.
+    const intro=project.scenes?.find(scene=>scene.id===project.startScene);
+    const entry= intro?.playerSettings?.enabled===false && project.playerSettings?.enabled!==false
+      ? 'initial' : project.startScene ?? 'initial';
+    let room=getSceneRoom(projectKey,project,entry);
     const pickupsByScene=new Map();
     const scenePickups=id=>{
       if(!pickupsByScene.has(id))pickupsByScene.set(id,new Set());
@@ -796,7 +800,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         pickupsByScene.clear();
         peer.pendingScene=undefined;
         peer.respawns++;
-        peer.commitScene({scene:project.startScene ?? 'initial'});
+        peer.commitScene({scene:entry});
       },
       commitScene(action){
         const next=getSceneRoom(projectKey,project,action.scene);

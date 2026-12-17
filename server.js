@@ -26,6 +26,7 @@ import { Box3,Vector3 } from 'three';
 import { attachModels } from './models.js';
 import { attachSounds } from './sounds.js';
 import { attachAccounts, accountFor, sameOrigin } from './accounts.js';
+import {exampleProject} from './example-worlds.js';
 import { attachRooms } from './rooms.js';
 import express from 'express';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
@@ -640,6 +641,8 @@ try {
     listener.once('error',reject);
   });
   roomServer = attachRooms(server,async id=>{
+    const example=await exampleProject(id);
+    if(example)return world.parse(example);
     const {rows} = await loadVisibleWorld(id);
     const data = rows[0]?.data;
     if (!data) return null;

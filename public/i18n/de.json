@@ -1,4 +1,6 @@
 {
+ "Criar sala multiplayer": "Mehrspielerraum erstellen",
+ "Copiar link da sala": "Raumlink kopieren",
  "Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.": "Wähle eine Figur oder ein Objekt mit Spielerverfolgung. Wähle in den Eigenschaften unter Aussehen der Figur ein Modell mit seinen Farben aus dem Katalog. Name, Komponenten, Ereignisse, Graph und Skripte bleiben erhalten. Strg+Z macht die Änderung rückgängig.",
  "Visual do personagem": "Aussehen der Figur",
  "Miau Engine": "Miau Engine",

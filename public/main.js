@@ -1,3 +1,4 @@
+import {exampleIds,exampleWorld} from './example-rooms.js';
 import {createScore,effectFiles} from './game-audio.js';
 import {maxProjectScenes} from './project-limits.js';
 import {objectHealthBars} from './health-bars.js';
@@ -229,7 +230,9 @@ const pageQuery = new URLSearchParams(html5Game ? '' : location.search);
 let revealGame=false;
 const playExample=pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
-let roomId = pageQuery.get('sala');
+const exampleKey=pageQuery.get('exemplo');
+const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
+let roomId = roomWorld ? pageQuery.get('sala') : null;
 let multiplayer, multiplayerWorld, roomActors = [];
 let roomRespawns = 0, awaitingRoomRespawn = false;
 let checkpoint = null;
@@ -3922,8 +3925,8 @@ const encounters = createEncounters({
     const item=vectorLayout?.elements.find(entry=>entry.id===action.target);
     return propertyNumber(item??meshes.get(action.target)?.userData.object,disabledObjectIds,action,Boolean(item));
   },
-  player:avatar,rulesFor:rulesForZone,sceneRules:()=>shared && roomId ? [] : sceneRules,playerRules:()=>!usesPlayer() || shared && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
-  triggerZones:()=>!usesPlayer() || shared && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
+  player:avatar,rulesFor:rulesForZone,sceneRules:()=>roomWorld && roomId ? [] : sceneRules,playerRules:()=>!usesPlayer() || roomWorld && roomId ? [] : playerRules,playerHealth:()=>100*health/playerSettings.health,
+  triggerZones:()=>!usesPlayer() || roomWorld && roomId ? [] : sceneEventObjects().filter(object=>object.behavior==='trigger' || object.eventRules?.length).map(eventMesh),
   isTouching:mesh=>touchesPlayer(mesh.userData.object,mesh),
   distanceTo:mesh=>mesh.visible ? mesh.userData.bounds.distanceToPoint(avatar.position) : Infinity,
   canSee:(mesh,config)=>mesh.visible && Boolean(health) &&
@@ -3932,7 +3935,7 @@ const encounters = createEncounters({
   channelTargets:(channel,enabled)=>sceneEventObjects().filter(object=>disabledObjectIds.has(object.id)===enabled &&
     activationSpec(object)?.channel===channel && !consumedHealing.has(object.id) && !collected.has(object.id)),
   setEnabled:setObjectEnabled,effect:presentEventEffect,diagnose:recordEventResult,items:()=>playerProgress.items,
-  enabledChasers:()=>!usesPlayer() || shared && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
+  enabledChasers:()=>!usesPlayer() || roomWorld && roomId ? [] : objects.filter(object=>isChaseTarget(object) && !disabledObjectIds.has(object.id) &&
     !consumedHealing.has(object.id) && !collected.has(object.id)),
   chaseVision:object=>object.components?.pursue?.vision,
   chaseSpeed:object=>object.components?.pursue?.speed ?? 4.3,
@@ -4975,12 +4978,12 @@ function applyRoomSelf(state) {
   }
 }
 function joinRoom() {
-  if (!shared || !roomId || multiplayer) return;
+  if (!roomWorld || !roomId || multiplayer) return;
   clearVehicles();
   resetPaths();
   encounters.reset();
   multiplayer = connectRoom({
-    scene,usesPlayer,world:shared,room:roomId,onNetwork:scriptHost.network,
+    scene,usesPlayer,world:roomWorld,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
     setStatus:text=>{ $('room-status').textContent = text; },
@@ -5019,7 +5022,13 @@ function disconnectRoom() {
   clearVehicles();
   updateRemoteChasers(0);
 }
-const roomDialog = $('room-dialog');
+function updateRoomMenu(){
+  $('room-menu').hidden=!roomWorld;
+  $('open-room').hidden=Boolean(roomId);
+  $('room-invite').hidden=!roomId;
+  $('room-feedback').textContent='';
+  $('room-url').value=roomId ? location.href : '';
+}
 $('open-room').onclick = ()=>{
   releaseMouseLock();
   keys.clear();
@@ -5032,14 +5041,13 @@ $('open-room').onclick = ()=>{
   }
   if(!multiplayer)scriptHost.start(roomId);
   joinRoom();
-  $('room-url').value = location.href;
-  roomDialog.showModal();
+  updateRoomMenu();
 };
-$('close-room').onclick = ()=>roomDialog.close();
+
 $('copy-room').onclick = async ()=>{
   $('room-url').select();
-  try { await navigator.clipboard.writeText($('room-url').value); status('Convite copiado.'); }
-  catch { status('O link está selecionado para copiar.'); }
+  try { await navigator.clipboard.writeText($('room-url').value); $('room-feedback').textContent='Convite copiado.'; }
+  catch { $('room-feedback').textContent='O link está selecionado para copiar.'; }
 };
 $('leave-room').onclick = ()=>{
   disconnectRoom();
@@ -5048,7 +5056,7 @@ $('leave-room').onclick = ()=>{
   const address = new URL(location.href);
   address.searchParams.delete('sala');
   history.replaceState(null,'',address);
-  roomDialog.close();
+  updateRoomMenu();
 };
 window.addEventListener('pagehide',disconnectRoom);
 window.addEventListener('pageshow',event=>{ if (event.persisted) joinRoom(); });
@@ -5296,7 +5304,7 @@ $('close-share').onclick = ()=>$('share-dialog').close();
 $('copy').onclick = async ()=>{
   $('share-url').select();
   try { await navigator.clipboard.writeText($('share-url').value); status('Link copiado.'); }
-  catch { status('O link está selecionado para copiar.'); }
+  catch { $('room-feedback').textContent='O link está selecionado para copiar.'; }
 };
 const gameOptions = $('game-exit-menu');
 function openGameOptions(fromController=false) {
@@ -5306,6 +5314,7 @@ function openGameOptions(fromController=false) {
   $('restart-gamepad').hidden = !fromController && !touchInput.visible;
   $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
   $('leave-game').hidden = (!shared && !playExample) || html5Game;
+  updateRoomMenu();
   gameOptions.showModal();
 }
 $('restart-gamepad').onclick = ()=>{
@@ -5792,7 +5801,7 @@ async function initialize() {
         enterPlay();
         if (shared) {
           fetch('/api/worlds/'+encodeURIComponent(shared)+'/play',{method:'POST',keepalive:true}).catch(()=>{});
-          $('open-room').hidden=false;
+          updateRoomMenu();
           joinRoom();
           revealGame=true;
         }
@@ -5801,7 +5810,7 @@ async function initialize() {
       }
     } else if (pageQuery.has('exemplo')) {
       const id = pageQuery.get('exemplo');
-      const makeId = ()=>T.MathUtils.generateUUID().toLowerCase();
+      const makeId = roomWorld ? exampleIds(roomWorld) : ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
       if(id==='lumina'){
         const {dawnVillage}=await import('./examples/lumina.js');
@@ -5843,6 +5852,7 @@ async function initialize() {
         $('open-game-exit').hidden=false;
         $('open-game-exit').onclick=()=>openGameOptions();
         enterPlay();
+        joinRoom();
         revealGame=true;
       }
     } else if (pageQuery.has('novo')) {

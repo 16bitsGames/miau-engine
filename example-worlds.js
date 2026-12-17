@@ -1,0 +1,39 @@
+import {exampleIds,exampleName} from './public/example-rooms.js';
+export async function exampleProject(world){
+  const id=exampleName(world);
+  if(!id)return null;
+  const unarmed=id==='estacao-desarmado';
+  const makeId=exampleIds(world);
+  let demo;
+  if(id==='lumina'){
+    const {dawnVillage}=await import('./public/examples/lumina.js');
+    demo=dawnVillage(makeId);
+  } else if(id==='graph'){
+    const {graphExample}=await import('./public/examples/graph.js');
+    demo=graphExample(makeId);
+  } else if(id==='cofre'){
+    const {vaultExample}=await import('./public/examples/cofre.js');
+    demo=vaultExample();
+  } else if (id==='farol-2d') {
+    const {lighthouseVectorExample} = await import('./public/vector-demos.js');
+    demo = lighthouseVectorExample(makeId);
+  } else if (id==='estacao' || unarmed) {
+    const {stationExample} = await import('./public/examples/estacao.js');
+    demo = stationExample(makeId,{unarmed:unarmed});
+  } else if (id==='quarentena') {
+    const {quarantineExample}=await import('./public/examples/quarantine.js');
+    demo=quarantineExample(makeId);
+  } else if (id==='vale') {
+    const {valleyExample}=await import('./public/examples/valley.js');
+    demo=valleyExample(makeId);
+  } else if (id==='corrida' || id==='cidade') {
+    const {raceExample,cityExample} = await import('./public/examples/driving.js');
+    demo = (id==='corrida' ? raceExample : cityExample)(makeId);
+  } else {
+    const {arenaExample,platformExample,sideScrollerExample} = await import('./public/examples/quickstarts.js');
+    const examples = {arena:arenaExample,plataforma:platformExample,travessia:sideScrollerExample};
+    if (!Object.hasOwn(examples,id)) throw new Error('Exemplo não encontrado. Abra a página inicial para escolher outro.');
+    demo = examples[id](makeId);
+  }
+  return demo;
+}

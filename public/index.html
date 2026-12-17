@@ -64,7 +64,7 @@ if(document.documentElement.dataset.gameLoading){
     <div class="toolbar-group toolbar-publication" role="group" aria-labelledby="toolbar-publication-label">
       <span id="toolbar-publication-label" class="toolbar-label">Publicação</span>
       <button id="publish" type="button" aria-haspopup="dialog" aria-controls="publish-page">Publicar</button>
-      <button id="open-room" type="button" hidden>Sala multiplayer</button>
+
       <button id="report-game" type="button" hidden>Denunciar jogo</button>
     </div>
     <div class="toolbar-utilities">
@@ -609,12 +609,8 @@ if(document.documentElement.dataset.gameLoading){
 <div class="editor-splitter" data-splitter="right" role="separator" tabindex="0" aria-label="Largura da lista de objetos" aria-controls="editor-properties" aria-orientation="vertical" aria-valuemin="240"></div>
 </main>
 <div id="catalog-preview" hidden><strong id="catalog-preview-name"></strong><div id="catalog-preview-canvas"></div><small>Arraste a peça para a cena.</small></div>
-<footer><span id="room-status"></span><span id="status" role="status">Carregando catálogo…</span></footer>
-<dialog id="room-dialog" aria-labelledby="room-heading">
-  <div class="dialog-head"><h2 id="room-heading">Sala multiplayer</h2><button id="close-room" type="button" aria-label="Fechar sala">×</button></div>
-  <label>Link da sala<input id="room-url" readonly></label>
-  <div class="avatar-actions"><button id="leave-room" type="button">Sair da sala</button><button id="copy-room" type="button" class="primary">Copiar convite</button></div>
-</dialog>
+<footer><span id="status" role="status">Carregando catálogo…</span></footer>
+
 <dialog id="account-dialog" aria-labelledby="account-heading">
   <div class="dialog-head"><h2 id="account-heading">Minha conta</h2><button id="close-account" type="button" aria-label="Fechar conta">×</button></div>
   <form id="account-form">
@@ -666,6 +662,17 @@ if(document.documentElement.dataset.gameLoading){
 <dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
   <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
   <select data-language translate="no" aria-label="Language / Idioma"></select>
+  <section id="room-menu" hidden>
+    <button id="open-room" class="primary" type="button">Criar sala multiplayer</button>
+    <div id="room-invite" hidden>
+      <strong>Sala multiplayer</strong>
+      <span id="room-status" role="status"></span>
+      <label>Link da sala<input id="room-url" readonly></label>
+      <button id="copy-room" type="button" class="primary">Copiar link da sala</button>
+      <small id="room-feedback" role="status"></small>
+      <button id="leave-room" type="button">Sair da sala</button>
+    </div>
+  </section>
   <button id="restart-gamepad" type="button" hidden>Reiniciar jogo</button>
   <button id="leave-test-gamepad" type="button" hidden>Voltar ao editor</button>
   <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>

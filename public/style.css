@@ -807,3 +807,9 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
   #viewport.touch-playing #current-objective{top:111px;max-width:90%}
   #viewport.touch-playing #player-progress{top:166px}
 }
+
+#game-exit-menu[open],#room-invite:not([hidden]){display:grid;gap:10px}
+#room-menu{border-block:1px solid #505566;padding-block:12px;min-width:0}
+#room-menu button,#room-url{width:100%;min-width:0}
+#room-feedback:empty{display:none}
+#room-feedback,#room-status{color:#81dabd;font-size:13px}

@@ -26,7 +26,7 @@ try{
   p.on('pageerror',e=>{errors.push(e.message);console.log(e.message)});
   await p.route('**/main.js?*',async r=>{
     const res=await r.fetch();
-    await r.fulfill({response:res,body:await res.text()+'\nwindow.observeVillage=()=>[avatar.position.x,avatar.position.z,collected.size,playerProgress.stage,won,renderer.info.render.calls,activeSceneId,health,objects.filter(o=>o.components?.pursue&&meshes.get(o.id).visible).map(o=>[o.assetId,...meshes.get(o.id).position.toArray(),objectHealthStates.get(o.id)]),encounters.variables.get("sombras"),movingPaths.map(({object})=>meshes.get(object.id).position.z),encounters.variables.get("geodas"),encounters.variables.get("aves"),avatar.position.y,encounters.variables.get("guardas")??encounters.variables.get("vigias")??encounters.variables.get("relogio")??encounters.variables.get("estelares")??encounters.variables.get("pecasReais")??encounters.variables.get("ciclos")??encounters.variables.get("ecos")??encounters.variables.get("fundidores")??encounters.variables.get("sentinelas"),encounters.variables.get("instante"),objects.filter(o=>o.assetId==="dawn-veil"&&meshes.get(o.id).visible).length];'});
+    await r.fulfill({response:res,body:await res.text()+'\nwindow.probeVillage=()=>[[0,2],[2.24,6.18],[5,12.2],[3.83,2.73],[0,12.2],[2.7,2]].map(([x,z])=>solidBounds().some(b=>overlapsSideHeight(b,x,z,0)));window.observeVillage=()=>[avatar.position.x,avatar.position.z,collected.size,playerProgress.stage,won,renderer.info.render.calls,activeSceneId,health,objects.filter(o=>o.components?.pursue&&meshes.get(o.id).visible).map(o=>[o.assetId,...meshes.get(o.id).position.toArray(),objectHealthStates.get(o.id)]),encounters.variables.get("sombras"),movingPaths.map(({object})=>meshes.get(object.id).position.z),encounters.variables.get("geodas"),encounters.variables.get("aves"),avatar.position.y,encounters.variables.get("guardas")??encounters.variables.get("vigias")??encounters.variables.get("relogio")??encounters.variables.get("estelares")??encounters.variables.get("pecasReais")??encounters.variables.get("ciclos")??encounters.variables.get("ecos")??encounters.variables.get("fundidores")??encounters.variables.get("sentinelas"),encounters.variables.get("instante"),objects.filter(o=>o.assetId==="dawn-veil"&&meshes.get(o.id).visible).length];'});
   });
   await p.goto(base+'?exemplo=lumina');
   await p.waitForFunction(()=>document.querySelector('#title').value.includes('Lumina'));
@@ -39,6 +39,8 @@ try{
   await button('Começar').click();
   await p.waitForFunction(()=>window.observeVillage()[6]==='initial');
   console.log('start',await state());
+  // Probe the live colliders, including invisible solids after camera occlusion.
+  assert.deepEqual(await p.evaluate(()=>window.probeVillage()),[true,true,true,true,false,false]);
   await p.keyboard.press('e');
   await p.click('#dialogue-replies button:first-child',{timeout:5000});
   await p.click('#dialogue-player-close');
@@ -53,6 +55,10 @@ try{
   await move('a',0,-12);
   await move('d',0,12);
   await move('a',0,0);
+  await move('w',1,5);
+  await move('d',0,2.7);
+  await move('w',1,-.6);
+  await move('a',0,0);
   await move('w',1,-12.4);
   await move('w',1,-14.3);
   await p.keyboard.press('e');
@@ -65,7 +71,7 @@ try{
   await move('a',0,-5);
   assert.equal((await state())[2],3);
   await move('d',0,0);
-  await move('s',1,1.2);
+  await move('s',1,-.4);
   await p.keyboard.up('Shift');
   await p.keyboard.press('e');
   await p.waitForFunction(()=>window.observeVillage()[3]===2,null,{timeout:5000});
@@ -107,7 +113,7 @@ try{
   await move('a',0,0);
   await move('w',1,-7.3);
   await fight(5);
-  await move('w',1,-12.5);
+  await move('w',1,-11.55);
   await p.keyboard.press('e');
   const stage=n=>p.waitForFunction(n=>window.observeVillage()[3]===n,n,{timeout:5000});
   await stage(3);
@@ -145,7 +151,7 @@ try{
   }
   console.log('Kairós',await state());
   await stage(3);
-  await move('w',1,-15.5);
+  await move('w',1,-14.05);
   await p.keyboard.press('e');
   await stage(4);
   assert.equal((await state())[4],false);
@@ -195,7 +201,7 @@ try{
   const beforeHydra=(await state())[7];
   await strike(3);
   assert.ok((await state())[7]<beforeHydra);
-  await move('w',1,-24.5);
+  await move('w',1,-23.05);
   await p.keyboard.press('e');
   await stage(3);
   assert.equal((await state())[4],false);
@@ -246,7 +252,7 @@ try{
   await p.keyboard.press('e');
   await stage(3);
   await battle(5);
-  await move('w',1,-25.3);
+  await move('w',1,-24.05);
   await p.keyboard.press('e');
   await stage(5);
   assert.equal((await state())[4],false);
@@ -306,7 +312,7 @@ try{
   await move('d',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-24.5);
+  await move('w',1,-23.05);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -350,7 +356,7 @@ try{
   await move('a',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-24.5);
+  await move('w',1,-23.05);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -404,7 +410,7 @@ try{
   await restore();
   await move('w',1,-20);
   await duel(3,6);
-  await move('w',1,-27.5);
+  await move('w',1,-26.05);
   await useSeal();
   await stage(7);
   assert.equal((await state())[4],false);
@@ -450,7 +456,7 @@ try{
   await move('d',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-25.5);
+  await move('w',1,-24.05);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -494,7 +500,7 @@ try{
   await move('d',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-25.5);
+  await move('w',1,-24.65);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -537,7 +543,7 @@ try{
   await move('d',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-25.5);
+  await move('w',1,-24.05);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -579,7 +585,7 @@ try{
   await move('d',0,0);
   await move('w',1,-18);
   await duel(3);
-  await move('w',1,-25.5);
+  await move('w',1,-24.05);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -623,7 +629,7 @@ try{
   await move('d',0,0);
   await move('w',1,-20.6);
   await duel(3);
-  await move('w',1,-24.6);
+  await move('w',1,-24);
   await useSeal();
   await stage(5);
   assert.equal((await state())[4],false);
@@ -677,7 +683,7 @@ try{
   await useSeal();
   await stage(5);
   await duel(3,6);
-  await move('w',1,-25.5);
+  await move('w',1,-24.05);
   await useSeal();
   await stage(7);
   assert.equal((await state())[4],false);
@@ -700,7 +706,7 @@ try{
   await useSeal();
   await stage(4);
   await duel(3,5);
-  await move('w',1,-8.3);
+  await move('w',1,-7.05);
   await useSeal();
   await stage(6);
   await move('w',1,2.8);

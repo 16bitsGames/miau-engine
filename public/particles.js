@@ -79,10 +79,21 @@ export function createParticles(scene){
     emitter.points.visible=false;
   }
 
+  // A burst lives in world space, independently of its source mesh.
+  function burst(position,config,count){
+    const source=new T.Object3D();
+    source.position.copy(position);
+    set(source,{...config,offset:0,rate:0});
+    const emitter=emitters.get(source);
+    emitter.once=true;
+    emitter.credit=count;
+    emitter.points.name='particle-burst';
+  }
+
   function update(dt,visible){
     for(const [mesh,emitter] of emitters){
       const {config,points,particles}=emitter;
-      if(!mesh.visible || !visible(mesh)){
+      if(!emitter.once && (!mesh.visible || !visible(mesh))){
         if(points.visible)resetEmitter(emitter);
         continue;
       }
@@ -113,6 +124,7 @@ export function createParticles(scene){
             vy:config.speed*(.75+Math.random()*.5),vz:Math.sin(direction)*spread,age:0});
         }
       }
+      if(emitter.once && !particles.length){remove(mesh);continue;}
       const {position,life}=points.geometry.attributes;
       particles.forEach((p,index)=>{
         position.setXYZ(index,p.x,p.y,p.z);
@@ -124,5 +136,11 @@ export function createParticles(scene){
     }
   }
 
-  return {set,remove,update,reset:()=>{for(const emitter of emitters.values())resetEmitter(emitter);}};
+  function reset(){
+    for(const [mesh,emitter] of emitters){
+      if(emitter.once)remove(mesh);
+      else resetEmitter(emitter);
+    }
+  }
+  return {set,remove,update,reset,burst};
 }

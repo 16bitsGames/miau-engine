@@ -14,6 +14,7 @@ import {caverns} from './caverns.js';
 import {ruins} from './ruins.js';
 import {whispers} from './whispers.js';
 import {vectorElement} from '../vector-graphics.js';
+import {addSceneryCollisions} from './lumina-collision.js';
 import {guardian} from './dawn-kit.js';
 import {defaultWater} from '../water.js';
 import {terrainGrid,terrainPaintGrid,terrainHeight} from '../terrain.js';
@@ -138,6 +139,7 @@ export function dawnVillage(makeId){
   ]};
   const {scenes,logo,credits}=book(makeId);
   const chapters=[whispers(makeId,forestId,arrival,ruinsId,steps),ruins(makeId,ruinsId,steps,caveId,gallery),caverns(makeId,caveId,gallery,skyId,garden),islands(makeId,skyId,garden,castleId,court),castle(makeId,castleId,court,templeId,atrium),temple(makeId,templeId,atrium,towerId,patio),tower(makeId,towerId,patio,sanctuaryId,stars),sanctuary(makeId,sanctuaryId,stars,palaceId,gardenGate),palace(makeId,palaceId,gardenGate,timeId,spring),timeGarden(makeId,timeId,spring,abyssId,shore),abyss(makeId,abyssId,shore,forgeId,boilers),forge(makeId,forgeId,boilers,fortressId,courtGate),fortress(makeId,fortressId,courtGate,heartId,doors),heartOfLumina(makeId,heartId,doors,go(credits))];
+  for(const scene of [{objects},...chapters])addSceneryCollisions(scene.objects,makeId);
   const autosave=()=>rule('start',[{action:'saveProgress'}]);
   for(const chapter of chapters)(chapter.sceneRules??=[]).unshift(autosave());
   return {vector,firstSceneName:'Vila do Amanhecer',startScene:logo,scenes:[...chapters,...scenes],title:'Lumina · Vila do Amanhecer',category:'exploracao',terrain,objects,objectives,

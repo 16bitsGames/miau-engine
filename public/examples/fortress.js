@@ -82,7 +82,7 @@ export function fortress(makeId,id,arrival,heartId,doors){
     });
   });
   for(const [asset,x,z,hp,speed,phase] of [['rift',4,0,88,3,0],['watcher',-4,0,132,2.85,0],
-    ['nullking',0,-23,176,2.65,1],['nullking',0,-25,220,3.65,2]]){
+    ['nullking',0,-23,176,2.65,1],['nullking',0,-23.5,220,3.65,2]]){
     const enemy=add(asset,x,z,{...(phase?{scale:phase===1?1.32:1.52,activation:{channel:phase===1?'vortex':'final'}}:{}),
       ...(phase===2?{name:'Vórtex, forma final',color:'#ff549e'}:{}),
       components:{pursue:{speed,stopDistance:phase?1:.7,vision:{range:phase===2?10:phase?7:4.7,angle:360}},

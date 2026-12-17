@@ -19,6 +19,7 @@ import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js'
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
 import {createParticles,defaultParticles,particlePresets} from './particles.js';
 import { modelCollisionBoxes } from './model-collision.js';
+import {addAttackClip} from './examples/lumina-attacks.js';
 import { createModelPlayback, modelClipKey } from './model-animation.js';
 import { setupGeneratedEditor } from './generated-editor.js';
 import {accessoryLights} from './accessory-blueprint.js';
@@ -335,6 +336,7 @@ const healthBars=objectHealthBars($('viewport'));
 const defaultTouchDamage = {amount:25,interval:1};
 const defaultTouchHeal = {amount:25,consume:true};
 let health = defaultPlayerSettings.health, damageClock = 0;
+const contactAttacks = new Map();
 const damageCooldowns = new Map(), activeLegacyChasers = new Map();
 const activeChaserIds = new Set(), disabledObjectIds = new Set();
 const healingContacts = new Set(), consumedHealing = new Set();
@@ -539,6 +541,7 @@ function catalogArchiveButton(item){
   return button;
 }
 function applyCatalogItem(item){
+  addAttackClip(item);
   if (item.source==='weapon') {
     registerWeaponCopy(item);
     return false;
@@ -2647,6 +2650,7 @@ function teleportPlayer(action) {
 let dispatchingDamage = false;
 function applyEventDamage(amount,hit=false) {
   if (!health || dispatchingDamage) return false;
+  if(amount>0 && amount<health)reactToHit(avatar);
   setHealth(Math.max(0,health-amount));
   if(playerSettings.meleeAssist && !matchMedia('(prefers-reduced-motion: reduce)').matches){
     const flash=document.createElement('div');
@@ -2759,7 +2763,54 @@ function applyWeaponHits(hits,weaponId) {
     showObjectDamage(hit,damage,true);
   }
 }
+const hitReactions=new Map();
+const reducedHitMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function reactToHit(mesh){
+  if(mesh?.visible && !reducedHitMotion.matches)hitReactions.set(mesh,performance.now());
+}
+
+// Layer recoil over the current pose only while drawing. Physics, pursuit and
+// animation timelines continue to use the original transform.
+function renderHits(draw,view,now){
+  const poses=[];
+  try{
+    for(const [mesh,start] of hitReactions){
+      const t=(now-start)/310;
+      if(t>=1 || !mesh.visible || !mesh.parent){
+        hitReactions.delete(mesh);
+        continue;
+      }
+      const root=modelPlayback.rootFor(mesh);
+      poses.push([root,root.quaternion.clone(),root.scale.clone(),root.position.clone()]);
+      const kick=t<.22 ? Math.sin(t/.22*Math.PI/2) : Math.cos((t-.22)*Math.PI*2)*Math.pow((1-t)/.78,2);
+      root.rotateX(-.31*kick);
+      root.rotateZ(.14*kick);
+      root.scale.y*=1-.14*kick;
+      root.position.y+=.09*Math.max(0,kick);
+    }
+    draw(view);
+  }finally{
+    for(const [root,q,s,p] of poses){
+      root.quaternion.copy(q);
+      root.scale.copy(s);
+      root.position.copy(p);
+      root.updateMatrixWorld(true);
+    }
+  }
+}
+
+function enemyDeathBurst(mesh){
+  const bounds=mesh.userData.bounds;
+  const center=bounds.getCenter(new T.Vector3());
+  const size=T.MathUtils.clamp((bounds.max.y-bounds.min.y)*.48,.8,1.8);
+  const spread=reducedHitMotion.matches ? .65 :3.2*size;
+  particles.burst(center,{color:'#bd84ff',size:.37*size,speed:1.3,spread,gravity:-4,lifetime:.48},24);
+  particles.burst(center,{color:'#ffe398',size:.2*size,speed:3.6,spread:spread*.75,gravity:-5,lifetime:.85},18);
+}
 function showObjectDamage(hit,damage,isShot=false) {
+  const victim=meshes.get(hit.id);
+  if(damage?.health===0 && victim?.visible && hit.components?.pursue)enemyDeathBurst(victim);
+  if(damage?.health>0 && (hit.components?.pursue || meshes.get(hit.id)?.userData.characterModel))reactToHit(meshes.get(hit.id));
   if (damage?.health>0 && !hit.components?.health?.showBar) presentEventEffect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
   if(damage)healthBars.hit(hit.id);
   if (isShot) encounters.objectEvent('hit',hit);
@@ -3178,6 +3229,8 @@ function enterPlay(transition) {
 function exitPlay() {
   queueMicrotask(()=>graph.resume());
   scriptHost.stop();
+  hitReactions.clear();
+  contactAttacks.clear();
   modelPlayback.clear();
   particles.reset();
   dialoguePlayer.close();
@@ -3242,6 +3295,8 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   particles.reset();
   jumping=false;
   jumpsUsed=0;
+  hitReactions.clear();
+  contactAttacks.clear();
   modelPlayback.clear();
   dialoguePlayer.close();
   inventoryUI.close();
@@ -3746,13 +3801,34 @@ function touchesPlayer(object,mesh) {
 }
 function applyTouchDamage(elapsed) {
   damageClock += elapsed;
+  const now=performance.now();
   for (const object of sceneEventObjects()) {
     const legacyActor = activeLegacyChasers.get(object.id);
     const damage = legacyActor ? {amount:playerSettings.health,interval:1} : object.components?.damageOnTouch;
-    if (!damage || (object.components?.pursue && (object.components.pursue.vision || object.components.path) && !encounters.isAlerted(object.id)) || damageClock<(damageCooldowns.get(object.id) ?? 0)) continue;
+    const chase=object.components?.pursue;
+    const attack=contactAttacks.get(object.id);
+    if (!damage && !attack) continue;
     const mesh = legacyActor ?? eventMesh(object);
-    if (!touchesPlayer(object,mesh)) continue;
-    damageCooldowns.set(object.id,damageClock+damage.interval);
+    const ready=damage && mesh?.visible && (!chase || !(chase.vision || object.components.path) || encounters.isAlerted(object.id));
+    if(attack){
+      const age=now-attack.start;
+      if(!ready || !chase || age>=attack.duration){
+        contactAttacks.delete(object.id);
+        modelPlayback.stop(attack.mesh);
+      }
+      if(!ready || !chase || attack.struck || age<attack.duration*.4)continue;
+      attack.struck=true;
+      if(!touchesPlayer(object,mesh))continue;
+    }else{
+      if(!ready || damageClock<(damageCooldowns.get(object.id) ?? 0) || !touchesPlayer(object,mesh))continue;
+      damageCooldowns.set(object.id,damageClock+damage.interval);
+      const item=chase && catalog.get(object.assetId);
+      const clip=item?.animations?.find(a=>a.contactAttack);
+      if(clip && modelPlayback.play(mesh,item,clip,now)){
+        contactAttacks.set(object.id,{mesh,start:now,duration:clip.duration,struck:false});
+        continue;
+      }
+    }
     applyEventDamage(damage.amount,true);
     if (!health) return true;
   }
@@ -3911,35 +3987,53 @@ function cameraObstacleDistance(distance) {
   }
   return playCameraRay.far;
 }
-// Fade tall scenery in the sightline for this draw only. The world and hit boxes stay intact.
+// Use the primary pointer so tapping a touchscreen laptop doesn't change its rendering.
+const mobileView=matchMedia('(pointer: coarse), (hover: none) and (any-pointer: coarse)');
 const sightline=new T.Ray();
 const sightHit=new T.Vector3();
+const sightHidden=[],sightFaded=[];
+function renderStandard(view){renderer.render(scene,view);}
 function renderElevated(view){
   sightline.origin.copy(view.position);
   sightline.direction.subVectors(avatar.position,view.position);
   const distance=sightline.direction.length();
   sightline.direction.normalize();
-  const faded=[];
-  for(const mesh of meshes.values()){
-    const box=mesh.userData.bounds;
-    if(!mesh.visible||!box||box.max.y<avatar.position.y+.55||
-      !sightline.intersectBox(box,sightHit)||sightHit.distanceTo(view.position)>=distance-.3)continue;
-    for(const part of mesh.children){
-      const mat=part.material;
-      if(!mat||!mat.visible||mat.transparent)continue;
-      faded.push([mat,mat.opacity,mat.depthWrite]);
-      mat.transparent=true;
-      mat.depthWrite=false;
-      mat.opacity=.19;
+  const limit=(distance-.3)**2;
+  const obstructs=box=>box && box.max.y>=avatar.position.y+.55 &&
+    sightline.intersectBox(box,sightHit) && sightHit.distanceToSquared(view.position)<limit;
+  try{
+    for(const mesh of meshes.values()){
+      if(!mesh.visible||!obstructs(mesh.userData.bounds))continue;
+      // A railing can extend above the player while the deck stays underfoot.
+      const parts=modelPlayback.rootFor(mesh).children;
+      const boxes=mesh.userData.colliders;
+      const separate=boxes?.length===parts.length && parts.length>1;
+      for(let i=0;i<parts.length;i++){
+        if(separate&&!obstructs(boxes[i]))continue;
+        const part=parts[i];
+        if(!part.visible||!part.isMesh||!part.material.visible||part.material.transparent)continue;
+        if(mobileView.matches){
+          sightHidden.push(part);
+          part.visible=false;
+        }else{
+          const mat=part.material;
+          sightFaded.push([mat,mat.opacity,mat.depthWrite]);
+          mat.transparent=true;
+          mat.depthWrite=false;
+          mat.opacity=.19;
+        }
+      }
     }
-  }
-  try{renderer.render(scene,view);}
-  finally{
-    for(const [mat,opacity,depth] of faded){
+    renderer.render(scene,view);
+  }finally{
+    for(const part of sightHidden)part.visible=true;
+    sightHidden.length=0;
+    for(const [mat,opacity,depthWrite] of sightFaded){
       mat.transparent=false;
-      mat.depthWrite=depth;
       mat.opacity=opacity;
+      mat.depthWrite=depthWrite;
     }
+    sightFaded.length=0;
   }
 }
 function followAvatar(dt) {
@@ -5496,8 +5590,9 @@ renderer.setAnimationLoop(now=>{
     ?? (previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera);
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
   updateCameraOverlay(view.userData.overlay);
-  if(playing && usesPlayer() && elevated())renderElevated(view);
-  else renderer.render(scene,view);
+  const draw=playing && usesPlayer() && elevated()?renderElevated:renderStandard;
+  if(playing && hitReactions.size)renderHits(draw,view,animationTime);
+  else draw(view);
   healthBars.update(playing&&!roomId?objects:[],meshes,view,objectHealthStates);
   for (const visual of previewHidden) visual.visible = true;
   renderVectorGame(now,previewingScene ? previewSpawn : null,view);

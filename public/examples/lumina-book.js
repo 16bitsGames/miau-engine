@@ -49,12 +49,23 @@ export function book(makeId){
       for(let i=0;i<65;i++)star(12+(i*173)%930,12+(i*i*83)%510,i%5===0?5:2,i%2?mint:gold,{alpha:.32});
     }
   }
+  // Use the same font as the SVG renderer when laying out centered titles.
+  const metrics=globalThis.document?.createElement('canvas').getContext('2d');
   function draw(type,name,x,y,w,h,fill,style={}){
     elements.push(vectorElement(makeId(),type,{name,x,y,w,h,fill,...style}));
   }
   const rect=(...args)=>draw('rect','Painel',...args);
   const label=(text,x,y,fontSize,fill=cream,style={})=>draw('text',text.slice(0,50),x,y,Math.max(1,960-x),fontSize+5,fill,{fontSize,text,...style});
-  const button=(text,x,y,w,action,fill=cream)=>draw('button',text,x,y,w,39,fill,{fontSize:16,text,eventRules:[rule('uiClick',action)]});
+  function widthOf(text,size,fallback){
+    if(!metrics)return fallback;
+    metrics.font='650 '+size+'px system-ui,sans-serif';
+    return Math.ceil(metrics.measureText(text).width);
+  }
+  function centered(text,approxX,y,size,color,style={}){
+    const w=widthOf(text,size,960-2*approxX);
+    label(text,(960-w)/2,y,size,color,{...style,w,anchor:'center'});
+  }
+  const button=(text,x,y,w,action,fill=cream,anchor='top-left')=>draw('button',text,x,y,w,39,fill,{fontSize:16,text,anchor,eventRules:[rule('uiClick',action)]});
   function star(x,y,r,color,style){
     draw('path','Estrela',x-r,y-r,r*2,r*2,color,{closed:true,strokeWidth:0,
       points:[[r,0],[1.24*r,.76*r],[2*r,r],[1.24*r,1.24*r],[r,2*r],[.76*r,1.24*r],[0,r],[.76*r,.76*r]],...style});
@@ -66,10 +77,10 @@ export function book(makeId){
   }
   page(logo,'Abertura');
   sun(480,164,53);
-  label('16Bits Games',348,249,39,cream,reveal(.05));
-  label('A P R E S E N T A',415,313,15,gold,reveal(.5));
-  label('Criado com Miau Engine',380,385,17,mint,reveal(1));
-  button('Pular  ›',823,474,106,go(menu));
+  centered('16Bits Games',348,249,39,cream,reveal(.05));
+  centered('A P R E S E N T A',415,313,15,gold,reveal(.5));
+  centered('Criado com Miau Engine',380,385,17,mint,reveal(1));
+  button('Pular  ›',823,474,106,go(menu),cream,'bottom-right');
   rules.push(rule('start',go(menu),3.8));
 
   page(menu,'Menu principal',true);
@@ -92,29 +103,31 @@ export function book(makeId){
 
   page(intro,'Prólogo · A longa noite');
   sun(480,94,37);
-  label('A longa noite',326,163,46,gold,reveal(0));
-  for(const [i,line] of [
+  centered('A longa noite',326,163,46,gold,reveal(0));
+  const story=[
     'Na última tarde, o moinho parou no meio de uma volta.',
     'Umbriel havia escondido o coração que trazia o amanhecer.',
     'Lua encontrou três sóis de âmbar espalhados pela vila.',
     '“Sol, se fizermos as velas girar, a luz vai nos mostrar o caminho.”'
-  ].entries())label(line,159,246+i*35,19,cream,reveal(.6+i*.85));
-  button('Começar a jornada  ›',364,445,232,go('initial'),gold);
+  ];
+  const left=(960-Math.max(...story.map(line=>widthOf(line,19,642))))/2;
+  story.forEach((line,i)=>label(line,left,246+i*35,19,cream,{...reveal(.6+i*.85),anchor:'center'}));
+  button('Começar a jornada  ›',364,445,232,go('initial'),gold,'center');
   button('Voltar',32,30,98,go(menu));
 
   page(credits,'Créditos');
   sun(480,80,31);
-  label('LUMINA',369,137,53,gold);
+  centered('LUMINA',369,137,53,gold);
   const lines=[
     ['UMA AVENTURA DE','16Bits Games'],['CRIAÇÃO E DIREÇÃO','Emerson Reis'],
     ['MODELAGEM, ANIMAÇÃO E SOM','Miau Engine'],['A QUEM TROUXE A LUZ DE VOLTA','Obrigado por jogar!']
   ];
   lines.forEach(([role,who],i)=>{
     const style={...reveal(i*3),tween2:fade(i*3+2.35,.6,0)};
-    label(role,480-role.length*4.8,250,15,mint,style);
-    label(who,480-who.length*9,290,32,cream,style);
+    centered(role,480-role.length*4.8,250,15,mint,style);
+    centered(who,480-who.length*9,290,32,cream,style);
   });
-  button('Voltar ao menu',375,438,210,go(menu),gold);
+  button('Voltar ao menu',375,438,210,go(menu),gold,'center');
   rules.push(rule('start',go(menu),12.5));
   return {scenes,logo,credits};
 }

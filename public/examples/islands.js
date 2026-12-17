@@ -43,7 +43,7 @@ export function islands(makeId,id,arrival,castleId,court){
   }
   for(const [asset,x,z,hp,speed,amount,phase] of [
     ['swift',1,1.6,66,3,8,0],['kite',7,-2,88,2.7,10,0],
-    ['phoenix',-4,-22,154,2.35,12,1],['phoenix',-4,-25,176,3.4,15,2]
+    ['phoenix',-4,-22,154,2.35,12,1],['phoenix',-4,-23.5,176,3.4,15,2]
   ]){
     const bird=add(asset,x,z,{scale:phase?1.38:1,...(phase?{activation:{channel:phase===1?'vento':'renascimento'}}:{}),
       ...(phase===2?{name:'Aureon renascido',color:'#ff7247'}:{}),

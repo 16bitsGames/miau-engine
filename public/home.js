@@ -25,7 +25,12 @@ api('account/session').then(session=>{
 }).catch(()=>{});
 
 const filterGroup = $('example-filters');
-const exampleCards = document.querySelectorAll('.start-card');
+const exampleCards = document.querySelectorAll('.start-card[data-genre]');
+let firstWithoutTutorial;
+for (const card of exampleCards) {
+  if (!card.querySelector('.tutorial-link')) firstWithoutTutorial ??= card;
+  else if (firstWithoutTutorial) firstWithoutTutorial.before(card);
+}
 filterGroup.addEventListener('click', event=>{
   const filter = event.target.closest('button[data-filter]');
   if (!filter) return;

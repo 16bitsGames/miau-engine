@@ -1,3 +1,4 @@
+import {Islands,isAmber} from './public/amber.js';
 import {PoolRoom,isPool} from './room-pool.js';
 import {resolveNumbers} from './public/graph-numbers.js';
 import {createEventFlow,ensureEventIds} from './public/event-flow.js';
@@ -62,7 +63,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
           consumed:[...room.consumed,...peer.pickups]} : snapshot.world;
-        socket.send(JSON.stringify({...snapshot,world,self:{pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        socket.send(JSON.stringify({...snapshot,world,self:{amber:room.amber?.snapshot(peer),pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
       }
     }
   }
@@ -627,6 +628,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     if (!room) {
       ensureEventIds(world);
       room = buildRoom(world);
+      if(isAmber(world.objects))room.amber=new Islands();
       if(isPool(world))room.pool=new PoolRoom(world);
       if(project.eliminationSpawns)room.elimination=eliminationRound(room,project.eliminationSpawns);
       setupRoomFlow(room);
@@ -874,6 +876,13 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       let data;
       try { data = JSON.parse(raw.toString()); } catch { return; }
       if ((data?.epoch ?? 0)!==peer.epoch || peer.pendingScene) return;
+      if(data?.type==='amber'){
+        if(!room.amber||!peer.state||now-(peer.lastAmber??-Infinity)<150)return;
+        peer.lastAmber=now;
+        const players=[...room.peers.values()].filter(p=>p.state).map(p=>p.state.position);
+        if(room.amber.apply(data,peer.state.position,players,peer.state.pose.halfHeight))room.dirty=true;
+        return;
+      }
       if(data?.type==='pool'){
         if(room.pool && room.peers.size===2 && room.pool.action(peer,data,performance.now()/1000))room.dirty=true;
         return;

@@ -19,6 +19,13 @@ import {createTouchInput} from './touch-input.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
 import {startPool} from './pool.js';
+import {isAmber,amberExample} from './amber.js';
+import {startAmber} from './amber-view.js';
+let amberGame,amberPreview;
+function syncAmberEditor(){
+  if(!playing&&isAmber(objects))amberPreview??=startAmber(scene,null,null,null,true);
+  else{amberPreview?.dispose();amberPreview=null}
+}
 let poolGame;
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
@@ -240,7 +247,7 @@ const exampleKey=pageQuery.get('exemplo');
 const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
-const showInvite=(portMatch || (playExample && exampleKey==='sinuca')) && pageQuery.has('arena');
+const showInvite=(portMatch || (playExample && ['sinuca','ambar'].includes(exampleKey))) && pageQuery.has('arena');
 if(showInvite){
   roomId ||= T.MathUtils.generateUUID().toLowerCase();
   const url=new URL(location.href);
@@ -969,6 +976,7 @@ function graphButton(id,name){
   return button;
 }
 function renderSceneObjects() {
+  syncAmberEditor();
   const groups = new Map();
   for (const object of objects) {
     if (!object.groupId) continue;
@@ -2521,6 +2529,7 @@ canvas.addEventListener('click',event=>{
   if (event.pointerType==='touch' || event.sourceCapabilities?.firesTouchEvents) return;
   if (!playing || !isFirstPerson() || event.button!==0 || document.querySelector('dialog[open]')) return;
   requestMouseLock();
+  if(amberGame)return;
   if (!weaponById(playerProgress.weapon)?.automatic) usePlayerAttack();
 });
 canvas.addEventListener('mousemove',event=>{
@@ -3264,6 +3273,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  amberGame?.dispose();amberGame=null;
   poolGame?.dispose();poolGame=null;
   queueMicrotask(()=>graph.resume());
   scriptHost.stop();
@@ -3313,6 +3323,7 @@ function exitPlay() {
   $('health').hidden=true;
   $('checkpoint-status').hidden=true;
   restoreScenePieces();
+  syncAmberEditor();
   camera.position.copy(cameraReturn.position);
   controls.target.copy(cameraReturn.target);
   controls.update();
@@ -3324,6 +3335,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  amberGame?.dispose();amberGame=null;
   poolGame?.dispose();poolGame=null;
   if(portMatch && multiplayer && !serverTransition)return;
   touchInput.reset();
@@ -3402,6 +3414,11 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   }
   const spawn = sceneSpawn(object=>disabledObjectIds.has(object.id),transition?.arrival);
   avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? spawnCoordinates(spawn));
+  syncAmberEditor();
+  if(playing&&isAmber(objects)){
+    amberGame=startAmber(scene,avatar,canvas,roomId?action=>multiplayer?.sendAction({type:'amber',...action}):null);
+    playCameraYaw=0;firstPersonPitch=.32;
+  }
   if(playing)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
     playCameraYaw=-angle;
     playCameraPitch=.4;
@@ -4431,6 +4448,7 @@ function simulate(dt,elapsed=dt) {
     const dx = isPlatformCamera() ? sideways : sideways*cos+backward*sin;
     const dz = isPlatformCamera() ? 0 : backward*cos-sideways*sin;
     const solids = solidBounds(true);
+    amberGame?.solids(solids);
     const water=waterAt(p,feet);
     if(water)swim(dt,dx,dz,water,solids);
     else if(walk(dt,dx,dz,feet,solids)===false)return;
@@ -4684,7 +4702,7 @@ window.addEventListener('keydown',event=>{
     else if(!event.ctrlKey&&!event.metaKey&&!event.altKey)scriptKeys.add(key);
     return;
   }
-  if(poolGame?.key(event)){event.preventDefault();return;}
+  if(amberGame?.key(event)||poolGame?.key(event)){event.preventDefault();return;}
   if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
       health && !won && /^[a-z0-9 ]$/.test(key)) {
     fireInputRule(key);
@@ -5077,6 +5095,7 @@ function showDuel(next){
     phase==='countdown'?'Vence o último sobrevivente':'Aguarde a próxima rodada';
 }
 function applyRoomSelf(state) {
+  if(state)amberGame?.sync(state.amber);else amberGame?.disconnect();
   poolGame?.sync(state?.pool);
   if (!state) {
     clearVehicles();
@@ -5130,7 +5149,7 @@ function joinRoom() {
     scene,usesPlayer,world:roomWorld,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
-    setStatus:text=>{ poolGame?.connection(text); $('room-status').textContent = text; },
+    setStatus:text=>{ amberGame?.connection(text);poolGame?.connection(text); $('room-status').textContent = text; },
     setActors:actors=>{ roomActors = actors; },
     setDrops:syncInventoryDrops,
     setDialogue:presentation=>dialoguePlayer.show(presentation),
@@ -5187,7 +5206,7 @@ $('open-room').onclick = ()=>{
     }
     address.searchParams.set('sala',roomId);
     history.replaceState(null,'',address);
-    if(poolGame)reset(false,true);
+    if(poolGame||amberGame)reset(false,true);
   }
   if(!multiplayer)scriptHost.start(roomId);
   joinRoom();
@@ -5724,8 +5743,9 @@ renderer.setAnimationLoop(now=>{
   const activeDialog = document.querySelector('dialog[open]');
   updateGamepad(dt,activeDialog);
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {
-    if(!poolGame?.locked)simulate(dt,elapsed);
+    if(!poolGame?.locked&&!amberGame?.aerial)simulate(dt,elapsed);
     else setPlayerPose();
+    amberGame?.update(camera,halfHeight);
     poolGame?.update(Math.min(elapsed,.12),camera);
     scriptHost.tick(elapsed,scriptObjects,scriptInputKeys);
   }
@@ -5898,6 +5918,7 @@ function frameObjects(items=objects) {
   const box = new T.Box3();
   const relief = terrainTool.mesh();
   if (items===objects && relief) box.setFromObject(relief);
+  if(items===objects&&isAmber(objects))box.set(new T.Vector3(-20,0,-20),new T.Vector3(20,14,20));
   for (const object of items) box.union(meshes.get(object.id).userData.bounds);
   if (box.isEmpty()) return;
   const sphere = box.getBoundingSphere(new T.Sphere());
@@ -6015,6 +6036,8 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if(id==='ambar'){
+        demo=amberExample(makeId);
       } else if(id==='sinuca'){
         const {poolExample}=await import('./sinuca.js');
         demo=poolExample(makeId);

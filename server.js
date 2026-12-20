@@ -300,6 +300,10 @@ if (publicOrigin) {
   app.use((req,res,next)=>{
     if (req.path==='/api/health' && req.get('host')==='127.0.0.1:7777') return next();
     if (!req.secure || req.get('host')!==address.host) return res.sendStatus(421);
+    // Keep SAMEORIGIN as a fallback for browsers without frame-ancestors.
+    if (req.path==='/' || req.path.endsWith('.html')) {
+      res.set('Content-Security-Policy',"frame-ancestors 'self' https://miauengine.site https://www.miauengine.site");
+    }
     res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','X-Frame-Options':'SAMEORIGIN'});
     if (!['GET','HEAD','OPTIONS'].includes(req.method) && req.get('origin')!==publicOrigin) return res.sendStatus(403);
     next();

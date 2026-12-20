@@ -1,3 +1,4 @@
+import {PoolRoom,isPool} from './room-pool.js';
 import {resolveNumbers} from './public/graph-numbers.js';
 import {createEventFlow,ensureEventIds} from './public/event-flow.js';
 import {tryActions} from './public/zone-events.js';
@@ -61,7 +62,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
           consumed:[...room.consumed,...peer.pickups]} : snapshot.world;
-        socket.send(JSON.stringify({...snapshot,world,self:{duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        socket.send(JSON.stringify({...snapshot,world,self:{pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
       }
     }
   }
@@ -626,6 +627,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     if (!room) {
       ensureEventIds(world);
       room = buildRoom(world);
+      if(isPool(world))room.pool=new PoolRoom(world);
       if(project.eliminationSpawns)room.elimination=eliminationRound(room,project.eliminationSpawns);
       setupRoomFlow(room);
       room.scripts=roomScripts(room,world,changeRoomProperty);
@@ -684,7 +686,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
   function join(socket,projectKey,project) {
     const siblings=()=>[...rooms.values()].filter(room=>room.projectKey===projectKey);
-    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=(project.eliminationSpawns?.length??maxPlayers)) {
+    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=(isPool(project)?2:project.eliminationSpawns?.length??maxPlayers)) {
       socket.close(1008,'Sala cheia');
       return;
     }
@@ -843,6 +845,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(peer.state)peer.state={...peer.state,position,yaw:Math.PI,pose:{...peer.state.pose,halfHeight:.62,
           crouch:0,airborne:false,rise:0,death:0,swim:false,seatPose:undefined,movement:undefined,jumpCount:0,headPitch:0}};
         room.vehicles.register(peer);
+        if(room.pool)peer.poolSeat=[...room.peers.values()].some(p=>p.poolSeat===0)?1:0;
         room.peers.set(socket,peer);
         room.dirty=true;
         if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'sceneChange',scene:room.sceneId,position,epoch:peer.epoch}));
@@ -859,6 +862,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     };
     peer.effect.complete=(rule,pass)=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch},pass);
     room.elimination?.seat(peer);
+    if(room.pool)peer.poolSeat=[...room.peers.values()].some(p=>p.poolSeat===0)?1:0;
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
     room.dirty = true;
@@ -870,6 +874,10 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       let data;
       try { data = JSON.parse(raw.toString()); } catch { return; }
       if ((data?.epoch ?? 0)!==peer.epoch || peer.pendingScene) return;
+      if(data?.type==='pool'){
+        if(room.pool && room.peers.size===2 && room.pool.action(peer,data,performance.now()/1000))room.dirty=true;
+        return;
+      }
       if(data?.type==='scriptRpc'){room.scripts?.receive(peer,data,now);return}
       if (data?.type)  {
         if (data.type==='eventKey') {
@@ -954,6 +962,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(!room.peers.size)continue;
       for (const peer of room.peers.values()) if (refreshWeapon(peer.progress,clock*1000)) room.dirty = true;
       room.elimination?.tick(clock);
+      if(room.pool?.tick(clock))room.dirty=true;
       room.paths.update(clock);
       room.vehicles.update(clock);
       updateRoomEvents(room,clock);

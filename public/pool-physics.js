@@ -77,3 +77,40 @@ export function adjudicate(s,own,restricted=false){
   const keep=!foul&&made&&legal(s.call)&&!s.safe;
   return {pass:!keep,foul,assign:keep&&!own?group(s.call):0};
 }
+
+export function spot(balls,b,x,z){
+  b.out=true;
+  for(let i=0;i<500;i++){
+    const dz=(i%2?1:-1)*Math.ceil(i/2)*.1;
+    if(free(balls,x,z+dz)){Object.assign(b,{x,z:z+dz,out:false,u:0,v:0});return}
+  }
+}
+export function outcome(balls,shot,groups,turn,restricted){
+  const result=adjudicate(shot,groups[turn],restricted);
+  if(result.win!==undefined){
+    if(!result.win)turn=1-turn;
+    return {turn,phase:'end',message:'Jogador '+(turn+1)+' venceu! '+(result.win?'Bola 8 na caçapa declarada.':result.foul||'Bola 8 irregular.')};
+  }
+  if(result.assign){groups[turn]=result.assign;groups[1-turn]=3-result.assign}
+  if(result.pass)turn=1-turn;
+  const hand=!!result.foul,choices=[];
+  let message=hand?result.foul+' • Bola na mão':result.pass?'Troca de jogador':'Continue jogando';
+  if(result.choice||hand&&shot.opening&&!balls[0].out){
+    if(result.choice==='black'){
+      spot(balls,balls[8],0,-11);
+      message='Bola 8 na saída • Escolha como continuar';
+      choices.push(['spot','Repor a 8']);
+    }else{
+      if(result.choice)message='Saída irregular • Escolha como continuar';
+      if(!balls[0].out)choices.push(['accept','Aceitar mesa']);
+      if(shot.pots.some(a=>!a.n)||shot.first===null||shot.firstBehind||shot.rails.size>=4)
+        choices.push(['place','Branca atrás da linha']);
+    }
+    if(result.choice==='black'||(!shot.pots.some(a=>a.n)&&shot.rails.size<4)){
+      choices.push(['rack','Nova saída · J'+(turn+1)]);
+      if(result.choice!=='black')choices.push(['repeat','Repetir saída · J'+(2-turn)]);
+    }
+  }
+  if(balls[0].out)spot(balls,balls[0],0,12);
+  return {turn,hand,restricted:shot.opening&&hand,opening:false,message,choices,phase:choices.length?'choice':'ready'};
+}

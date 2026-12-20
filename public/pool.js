@@ -1,4 +1,4 @@
-import {pockets,rack,free,group,adjudicate,strike,step} from './pool-physics.js';
+import {pockets,rack,free,group,outcome,strike,step} from './pool-physics.js';
 import {poolView} from './pool-view.js';
 import {tint} from './sinuca.js';
 
@@ -30,7 +30,7 @@ function sound(type,speed){
   env.gain.setValueAtTime(Math.min(.19,speed*.013),t);env.gain.exponentialRampToValueAtTime(.0001,t+(type==='pot' ? .28 : .075));
   osc.connect(env).connect(audio.destination);osc.start();osc.stop(t+.3);
 }
-export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
+export function startPool(scene,objects,meshes,avatar,canvas,keys,look,send){
   if(!objects.some(o=>o.assetId==='primitive-cube'&&o.activation?.channel==='pool-eight'))return;
   const source=objects.filter(o=>o.assetId==='primitive-sphere'&&/^pool-ball-(?:[0-9]|1[0-5])$/.test(o.activation?.channel)).map(o=>meshes.get(o.id)).filter(Boolean);
   if(new Set(source.map(m=>m.userData.object.activation.channel)).size!==16)return;
@@ -97,9 +97,28 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
     const b=document.createElement('button');b.textContent=label;b.type='button';if(main)b.dataset.go='';
     b.onclick=()=>{b.blur();unlock();fn()};bar.append(b);return b;
   };
+  let online,choices=[],notice='Conectando sala…';
+  const mine=()=>!send||online?.ready&&online.seat===turn;
+  function sync(state){
+    if(!send)return;
+    for(const m of source)m.visible=false;
+    if(!state){online=null;mode='walk';render();return}
+    if(online?.revision===state.revision&&online.ready===state.ready&&online.seat===state.seat)return;
+    if(!online)p.x=state.seat?1.4:-1.4;
+    online=state;
+    ({balls,turn,groups,opening,restricted,hand,message,choices,angle}=state);
+    if(state.phase==='rolling'){
+      shot={first:null,rails:new Set(),pots:[]};
+      mode='rolling';elapsed=0;sound('cue',15);render();
+    }else if(state.phase==='end'||state.phase==='choice'){
+      mode=state.phase;render();
+    }else if(opening){
+      p.set(state.seat?1.4:-1.4,.615,13);power=83;mode='walk';look(0);render();
+    }else next(hand&&mine());
+  }
   function status(){
     const own=groups[turn],remaining=balls.filter(b=>b.n&&!b.out&&b.n!==8&&(!own||group(b.n)===own));
-    top.querySelector('b').textContent='AURORA   /   JOGADOR '+(turn+1)+'   ·   '+(!own?'Mesa aberta':!remaining.length?'Bola 8':own===1?'Lisas':'Listradas');
+    top.querySelector('b').textContent=(online?'Você é J'+(online.seat+1)+'   /   JOGADOR ':'AURORA   /   JOGADOR ')+(turn+1)+'   ·   '+(!own?'Mesa aberta':!remaining.length?'Bola 8':own===1?'Lisas':'Listradas');
     top.querySelector('div').innerHTML=(remaining.length?remaining:[balls[8]]).filter(b=>!b.out).map(({n})=>
       '<i style="background:'+(n>8?'linear-gradient(white 16%,'+tint(n)+' 16% 84%,white 84%)':tint(n))+'">'+n+'</i>').join('');
     top.querySelector('small').textContent=message;
@@ -111,6 +130,14 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
   }
   function render(){
     status();bar.replaceChildren();keys.clear();
+    if(send&&!online?.ready){
+      bar.textContent=online?'Aguardando outro jogador • Compartilhe o convite no menu ⋯':notice;
+      return;
+    }
+    if(!mine()&&(mode==='walk'||mode==='choice')){
+      bar.textContent='Vez do jogador '+(turn+1)+' • Aguarde a tacada';
+      return;
+    }
     if(mode==='walk'){
       bar.textContent='WASD • Caminhar   /   Arraste para olhar   /   ';
       action('E  ·  Mirar na branca',interact,true);
@@ -131,20 +158,13 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
       action('E · Confirmar',aim,true);
     }else if(mode==='stroke')bar.textContent='Tacada';
     else if(mode==='rolling')bar.textContent='Bolas em movimento';
-    else if(mode==='end')action('Nova partida',()=>restart(1-turn),true);
-    else {
-      const black=shot.pots.some(a=>a.n===8);
-      if(black)action('Repor a 8',()=>next(hand),true);
-      else{
-        if(!cue().out)action('Aceitar mesa',()=>{hand=restricted=false;next(false)},true);
-        if(shot.pots.some(a=>!a.n)||shot.first===null||shot.firstBehind||shot.rails.size>=4)
-          action('Branca atrás da linha',()=>next(true));
-      }
-      if(black||(!shot.pots.some(a=>a.n)&&shot.rails.size<4)){
-        action('Nova saída · J'+(turn+1),()=>restart(turn));
-        if(!black)action('Repetir saída · J'+(2-turn),()=>restart(1-turn));
-      }
-    }
+    else if(mode==='end')action('Nova partida',()=>send?send({operation:'again',revision:online.revision}):restart(1-turn),true);
+    else for(const [id,label] of choices)action(label,()=>{
+      if(send)return send({operation:id,revision:online.revision});
+      if(id==='rack'||id==='repeat')return restart(id==='rack'?turn:1-turn);
+      if(id==='accept')hand=restricted=false;
+      next(hand);
+    });
   }
   function restart(player){
     turn=player;groups=[0,0];balls=rack();hand=false;opening=restricted=true;angle=0;power=83;message='Nova saída';
@@ -158,6 +178,7 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
     look(Math.atan2(cue().x-p.x,p.z-cue().z));render();
   }
   function interact(){
+    if(!mine())return;
     unlock();
     if(mode==='walk'){
       if(nearby()){if(!opening)message='Declare bola e caçapa • 1 a 6 • Defesa passa a vez';aim()}
@@ -169,49 +190,35 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
     if(mode!=='aim')return;
     const target=called||predict(balls,angle).ball?.n;
     if(!target&&!safe&&!opening){message='Declare a bola no seletor para jogar por tabela';status();return}
+    if(send){
+      if(mine())send({operation:'strike',revision:online.revision,x:cue().x,z:cue().z,angle,power,target:target||0,hole,safe});
+      return;
+    }
     shot=strike(balls,angle,1+power*.48,target,hole,opening);shot.safe=safe;
     mode='stroke';swing=.16;render();
   }
   function impact(){
     sound('cue',15);mode='rolling';elapsed=0;message='';render();
   }
-  function spot(b,x,z){
-    b.out=true;
-    for(let i=0;i<500;i++){
-      const dz=(i%2?1:-1)*Math.ceil(i/2)*.1;
-      if(free(balls,x,z+dz)){Object.assign(b,{x,z:z+dz,out:false,u:0,v:0});return}
-    }
-  }
   function next(place){
-    if(cue().out)spot(cue(),0,12);
+
     const b=balls.find(a=>a.n&&a.n!==8&&!a.out&&(!groups[turn]||group(a.n)===groups[turn]))||balls[8];
     angle=Math.atan2(b.x-cue().x,cue().z-b.z);
     if(place){mode='place';render()}else leave();
   }
   function finish(){
-    const result=adjudicate(shot,groups[turn],restricted);
-    if(result.win!==undefined){
-      if(!result.win)turn=1-turn;
-      message='Jogador '+(turn+1)+' venceu! '+(result.win?'Bola 8 na caçapa declarada.':result.foul||'Bola 8 irregular.');
-      mode='end';render();return;
-    }
-    if(result.assign){groups[turn]=result.assign;groups[1-turn]=3-result.assign}
-    if(result.pass)turn=1-turn;
-    hand=!!result.foul;restricted=opening&&hand;opening=false;
-    message=hand?result.foul+' • Bola na mão':result.pass?'Troca de jogador':'Continue jogando';
-    if(result.choice){
-      if(result.choice==='black'){spot(balls[8],0,-11);message='Bola 8 na saída • Escolha como continuar'}
-      else message='Saída irregular • Escolha como continuar';
-      mode='choice';render();
-    }else if(hand&&shot.opening&&!cue().out){
-      mode='choice';render();
-    }else next(hand);
+    const result=outcome(balls,shot,groups,turn,restricted);
+    turn=result.turn;message=result.message;
+    if(result.phase==='end'){mode='end';render();return}
+    ({hand,restricted,opening,choices}=result);
+    if(choices.length){mode='choice';render()}else next(hand);
   }
   function place(x,z){
     if(free(balls,x,z,restricted))Object.assign(cue(),{x,z});
   }
   function key(e){
     const k=e.key.toLowerCase();
+    if(send&&k==='r')return true;
     if(k==='r'||mode==='walk')return false;
     if(e.target.matches?.('button,select,input') && panel.contains(e.target) && (k===' '||k==='enter'))return false;
     if(e.ctrlKey||e.metaKey||e.altKey)return false;
@@ -235,16 +242,16 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
   },opts);
   canvas.addEventListener('lostpointercapture',()=>drag=null,opts);
   render();
-  return {interact,key,get locked(){return mode!=='walk'},
+  return {interact,key,sync,connection(text){if(send&&!online){notice=text;render()}},get locked(){return mode!=='walk'},
     update(dt,camera){
       const pressed=(a,b)=>+(keys.has(a)||keys.has(b));
       const dx=pressed('d','arrowright')-pressed('a','arrowleft'),dz=pressed('s','arrowdown')-pressed('w','arrowup');
       if(mode==='stroke'&&(swing-=dt)<=0)impact();
-      if(mode==='rolling'){
+      if(mode==='rolling'&&shot){
         elapsed+=Math.min(.12,dt);
         while(elapsed>=1/240){
           elapsed-=1/240;
-          if(!step(balls,shot,1/240,sound)){finish();break}
+          if(!step(balls,shot,1/240,sound)){if(!send)finish();else shot=null;break}
         }
       }
       if(mode==='walk'){
@@ -254,7 +261,7 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look){
           if(d<.83){p.x=clamp(b.x+.83*(d?x/d:1),10.55);p.z=clamp(b.z+.83*(d?z/d:0),21.55)}
         }
         const button=bar.querySelector('button');
-        button.textContent=nearby()?'E · Mirar na branca':'Branca a '+Math.ceil(Math.hypot(p.x-cue().x,p.z-cue().z))+' m';
+        if(button)button.textContent=nearby()?'E · Mirar na branca':'Branca a '+Math.ceil(Math.hypot(p.x-cue().x,p.z-cue().z))+' m';
       }
       if(mode==='place')place(cue().x+dx*dt*7,cue().z+dz*dt*7);
       if(mode==='aim'){

@@ -240,7 +240,7 @@ const exampleKey=pageQuery.get('exemplo');
 const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
-const showInvite=portMatch && pageQuery.has('arena');
+const showInvite=(portMatch || (playExample && exampleKey==='sinuca')) && pageQuery.has('arena');
 if(showInvite){
   roomId ||= T.MathUtils.generateUUID().toLowerCase();
   const url=new URL(location.href);
@@ -3402,12 +3402,12 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   }
   const spawn = sceneSpawn(object=>disabledObjectIds.has(object.id),transition?.arrival);
   avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? spawnCoordinates(spawn));
-  if(playing&&!roomId)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
+  if(playing)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
     playCameraYaw=-angle;
     playCameraPitch=.4;
     playCameraFocus.copy(avatar.position);
     cameraClearance=null;
-  });
+  },roomId?action=>multiplayer?.sendAction({type:"pool",...action}):null);
   avatar.rotation.y = Math.PI;
   strideDistance = 0;
   setPlayerPose();
@@ -5077,6 +5077,7 @@ function showDuel(next){
     phase==='countdown'?'Vence o último sobrevivente':'Aguarde a próxima rodada';
 }
 function applyRoomSelf(state) {
+  poolGame?.sync(state?.pool);
   if (!state) {
     clearVehicles();
     roomRespawns = 0;
@@ -5129,7 +5130,7 @@ function joinRoom() {
     scene,usesPlayer,world:roomWorld,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
-    setStatus:text=>{ $('room-status').textContent = text; },
+    setStatus:text=>{ poolGame?.connection(text); $('room-status').textContent = text; },
     setActors:actors=>{ roomActors = actors; },
     setDrops:syncInventoryDrops,
     setDialogue:presentation=>dialoguePlayer.show(presentation),
@@ -5186,6 +5187,7 @@ $('open-room').onclick = ()=>{
     }
     address.searchParams.set('sala',roomId);
     history.replaceState(null,'',address);
+    if(poolGame)reset(false,true);
   }
   if(!multiplayer)scriptHost.start(roomId);
   joinRoom();

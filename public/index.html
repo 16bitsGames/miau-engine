@@ -66,7 +66,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="open-events" type="button" disabled>Eventos</button>
       <button id="open-game-settings" type="button">Objetivos e HUD</button>
       <button id="open-lighting" type="button">Iluminação</button>
-      <button id="play" type="button" class="primary">▶ Testar jogo</button>
+      <button id="play" type="button" class="primary" disabled>▶ Testar jogo</button>
     </div>
     <div class="toolbar-group toolbar-publication" role="group" aria-labelledby="toolbar-publication-label">
       <span id="toolbar-publication-label" class="toolbar-label">Publicação</span>
@@ -207,6 +207,7 @@ if(document.documentElement.dataset.gameLoading){
         <button type="button" data-filter="action" aria-pressed="false">Ação e terror</button>
         <button type="button" data-filter="explore" aria-pressed="false">Exploração</button>
         <button type="button" data-filter="racing" aria-pressed="false">Corrida</button>
+        <button type="button" data-filter="sports" aria-pressed="false">Esportes</button>
       </div>
     </div>
     <div class="start-cards">
@@ -223,6 +224,12 @@ if(document.documentElement.dataset.gameLoading){
           <div class="start-card-copy"><p class="start-genre">Aventura 2D</p><h2 id="card-kiko">Kiko e as Três Luas</h2><p>Salte pelos santuários e reúna as chamas perdidas de três luas.</p><span>Abrir exemplo ↗</span></div>
         </a>
         <div class="port-actions"><a class="tutorial-link" href="/kiko.html"><span aria-hidden="true">▤</span> Tutorial</a></div>
+      </article>
+      <article class="start-card" data-genre="sports">
+        <a href="/?exemplo=sinuca" aria-labelledby="card-sinuca">
+          <img loading="lazy" src="/examples/sinuca.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Esporte · 2 jogadores locais</p><h2 id="card-sinuca">Clube Aurora · Bola 8</h2><p>Caminhe sobre a mesa gigante, declare a caçapa e dispute a bola 8.</p><span>Abrir exemplo ↗</span></div>
+        </a>
       </article>
       <article class="start-card port-card" data-genre="racing">
         <a href="/?exemplo=costa" aria-labelledby="card-costa">

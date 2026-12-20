@@ -18,6 +18,8 @@ import { setupVectorStage } from './vector-stage.js';
 import {createTouchInput} from './touch-input.js';
 import { createGamepadInput, navigateGameDialog } from './gamepad-input.js';
 import * as T from 'three';
+import {startPool} from './pool.js';
+let poolGame;
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
 import {createParticles,defaultParticles,particlePresets} from './particles.js';
@@ -2726,6 +2728,7 @@ function attackDirection() {
   return isFirstPerson() ? camera.getWorldDirection(new T.Vector3()) : avatar.getWorldDirection(new T.Vector3());
 }
 function usePlayerAttack() {
+  if(poolGame)return;
   if (playerProgress.weapon) { fireEquippedWeapon(); return; }
   if (!playing || !health || won || deathTime!==null || performance.now()-playerPunchTime<punchDurationMs) return;
   if(playerSettings.meleeAssist && !isFirstPerson()){
@@ -3261,6 +3264,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  poolGame?.dispose();poolGame=null;
   queueMicrotask(()=>graph.resume());
   scriptHost.stop();
   hitReactions.clear();
@@ -3320,6 +3324,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  poolGame?.dispose();poolGame=null;
   if(portMatch && multiplayer && !serverTransition)return;
   touchInput.reset();
   touchInput.setShortcuts(playerRules);
@@ -3397,6 +3402,12 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   }
   const spawn = sceneSpawn(object=>disabledObjectIds.has(object.id),transition?.arrival);
   avatar.position.fromArray(checkpoint?.position ?? transition?.position ?? spawnCoordinates(spawn));
+  if(playing&&!roomId)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
+    playCameraYaw=-angle;
+    playCameraPitch=.4;
+    playCameraFocus.copy(avatar.position);
+    cameraClearance=null;
+  });
   avatar.rotation.y = Math.PI;
   strideDistance = 0;
   setPlayerPose();
@@ -3823,6 +3834,7 @@ function changeDoor(door,open,send=true) {
   }
 }
 function interactNearby() {
+  if(poolGame)return poolGame.interact();
   if (deathTime!==null) return;
   if(roomCar){multiplayer?.sendAction({type:'vehicleExit'});return;}
   if (won) return;
@@ -4672,6 +4684,7 @@ window.addEventListener('keydown',event=>{
     else if(!event.ctrlKey&&!event.metaKey&&!event.altKey)scriptKeys.add(key);
     return;
   }
+  if(poolGame?.key(event)){event.preventDefault();return;}
   if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
       health && !won && /^[a-z0-9 ]$/.test(key)) {
     fireInputRule(key);
@@ -5708,7 +5721,12 @@ renderer.setAnimationLoop(now=>{
   if (multiplayer) {updateRemoteChasers(dt);updateRoomVehicles(dt);}
   const activeDialog = document.querySelector('dialog[open]');
   updateGamepad(dt,activeDialog);
-  if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {simulate(dt,elapsed);scriptHost.tick(elapsed,scriptObjects,scriptInputKeys)}
+  if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {
+    if(!poolGame?.locked)simulate(dt,elapsed);
+    else setPlayerPose();
+    poolGame?.update(Math.min(elapsed,.12),camera);
+    scriptHost.tick(elapsed,scriptObjects,scriptInputKeys);
+  }
   commitSceneChange();
   multiplayer?.update(now,dt);
   if (previewingScene) {
@@ -5995,6 +6013,9 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if(id==='sinuca'){
+        const {poolExample}=await import('./sinuca.js');
+        demo=poolExample(makeId);
       } else if(id==='costa'){
         const {coastExample}=await import('./examples/costa.js');
         demo=coastExample(makeId);

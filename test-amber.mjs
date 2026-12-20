@@ -9,7 +9,9 @@ async function open(url){
   p.setDefaultTimeout(9000);
   p.on('pageerror',e=>{console.log(e.stack.slice(0,350));errors.push(e)});
   p.on('websocket',ws=>ws.on('framereceived',({payload})=>{
-    const state=JSON.parse(payload).self?.amber;
+    const packet=JSON.parse(payload);
+    if(packet.players)p.altitude=Math.max(...packet.players.map(player=>player.position[1]));
+    const state=packet.self?.amber;
     if(state){p.latest=state;console.log(state.revision,state.changes)}
   }));
   await p.goto(url);
@@ -32,20 +34,55 @@ try{
     fs.writeFileSync('public/examples/ambar.webp',Buffer.from(data.split(',')[1],'base64'));
     await css.evaluate(el=>el.remove());await a.keyboard.press('v');
   }
+  async function revision(p,n){
+    for(let i=0;i<100&&p.latest?.revision!==n;i++)await p.waitForTimeout(75);
+    assert.equal(p.latest?.revision,n);
+  }
   const b=await open(link);
   await a.mouse.click(500,282);await a.waitForTimeout(500);
   console.log(await a.locator('#amber').innerText());
   await a.mouse.click(500,282);
-  await b.waitForFunction(()=>document.querySelector('#amber button b').textContent==='1 · 1');
-  assert.deepEqual(a.latest.stock,b.latest.stock);
+  await revision(b,1);
+  assert.equal(b.latest.changes[0][1],0);
   await b.mouse.click(500,282);await b.waitForTimeout(500);
+  await b.keyboard.press('9');
   await b.mouse.click(500,282,{button:'right'});
-  await a.waitForFunction(()=>document.querySelector('#amber button b').textContent==='1 · 0');
-  assert.equal(a.latest.revision,2);
+  await revision(a,2);
+  assert.equal(a.latest.changes[0][1],9);
   const c=await open(link);
   await c.waitForFunction(()=>document.querySelector('#amber .amber-tip').textContent.includes('Clique'));
-  assert.deepEqual(c.latest.stock,a.latest.stock);
+  assert.deepEqual(c.latest.changes,a.latest.changes);
   assert.equal(c.latest.revision,2);
+  await a.mouse.click(500,282,{button:'right'});
+  await revision(c,3);
+  assert.equal(c.latest.changes[0][1],7);
+  async function waitHeight(check){
+    for(let i=0;i<100;i++){
+      if(check(b.altitude))return;
+      await b.waitForTimeout(40);
+    }
+    throw new Error('Altura recebida: '+b.altitude);
+  }
+  await a.keyboard.press('f');
+  await a.keyboard.down('Space');
+  await waitHeight(y=>y>7.25);
+  await a.keyboard.up('Space');
+  await a.waitForTimeout(400);
+  const height=b.altitude;
+  await a.waitForTimeout(450);
+  assert.equal(b.altitude,height);
+  await a.keyboard.press('8');
+
+  await a.mouse.click(500,282,{button:'right'});
+
+  await revision(c,4);
+  assert.equal(c.latest.changes[0][1],8);
+  await a.keyboard.down('c');
+  await waitHeight(y=>y<height-.2);
+  await a.keyboard.up('c');
+  await a.keyboard.press('f');
+  await waitHeight(y=>y<6.63);
+  console.log('Voo, altura remota, construção no ar e pouso OK');
   await a.close();await b.close();await c.close();
   const page=await browser.newPage();
   page.setDefaultTimeout(12000);
@@ -58,10 +95,17 @@ try{
   await card.click();
   await page.click('#play:enabled');
   await page.locator('#amber').waitFor();
-  await page.keyboard.press('7');
-  await page.keyboard.press('f');
+  assert.equal(await page.locator('#amber button b').filter({hasText:'∞'}).count(),9);
+  await page.keyboard.press('9');
   await page.keyboard.press('v');
-  await page.locator('#amber .amber-tip').getByText(/Voltar/).waitFor();
+  const tip=page.locator('#amber .amber-tip');
+  await tip.getByText(/Voltar/).waitFor();
+  const start=await tip.innerText();
+  await page.keyboard.down('d');
+  await page.waitForFunction(text=>document.querySelector('.amber-tip').textContent!==text,start);
+  await page.keyboard.up('d');
+  await page.mouse.move(640,360);await page.mouse.wheel(0,-120);
+  await tip.getByText(/111%/).waitFor();
   await page.keyboard.press('v');
   await page.click('#play');
   await page.locator('#amber').waitFor({state:'detached'});

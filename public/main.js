@@ -2534,6 +2534,7 @@ canvas.addEventListener('click',event=>{
 });
 canvas.addEventListener('mousemove',event=>{
   if (!playing || !isFirstPerson() || !hasMouseLock()) return;
+  if(amberGame?.aerial)return;
   playCameraYaw -= event.movementX*.007;
   firstPersonPitch = T.MathUtils.clamp(firstPersonPitch+event.movementY*.006,-1.35,1.35);
   followAvatar(0);
@@ -4286,6 +4287,11 @@ function walk(dt,dx,dz,feet,solids) {
   const p=avatar.position;
   const previousX=p.x, previousZ=p.z;
   if(swimming)resetSwimming();
+  const flying=amberGame?.flying;
+  if(flying){
+    jumpRequested=jumping=grounded=false;
+    jumpsUsed=0;
+  }
   const wasCrouched = halfHeight===crouchingHalfHeight;
   const needsClearance = wasCrouched && solids.some(box=>overlapsSideHeight(box,p.x,p.z,feet,standingHalfHeight));
   const crouched = (grounded && (keys.has('c') || Boolean(gamepadFrame?.held.crouch))) || needsClearance;
@@ -4310,8 +4316,14 @@ function walk(dt,dx,dz,feet,solids) {
     if (!p.equals(beforeJump) || deathTime!==null) { jumpRequested = false; return false; }
   }
   jumpRequested = false;
-  const gravity=jumping ? 2*jumpSpeed/jumpDuration : 17;
+  const gravity=flying ? 0 : jumping ? 2*jumpSpeed/jumpDuration : 17;
+  if(flying){
+    const up=pressed(' ')||Boolean(gamepadFrame?.held.jump);
+    const down=pressed('c')||Boolean(gamepadFrame?.held.crouch);
+    velocity=(Number(up)-Number(down))*(running?8:4);
+  }
   let nextFeet=feet+(velocity-gravity*dt/2)*dt;
+  if(flying)nextFeet=Math.min(34,nextFeet);
   velocity-=gravity*dt;
   grounded=false;
   for (const box of solids) {
@@ -4347,6 +4359,7 @@ function walk(dt,dx,dz,feet,solids) {
     ...(grounded && distance>0 ? locomotionPose(strideDistance,running,crouched) : {}),
     movement,jumpCount:jumpsUsed,crouch:crouchPose,airborne:!grounded && !crouched,rise:T.MathUtils.clamp(velocity/jumpSpeed,-1,1),halfHeight
   });
+  if(flying)velocity=0;
 }
 let movingPaths=[],pathClock=0,roomPathTime=null;
 function restorePaths(){
@@ -4732,7 +4745,7 @@ window.addEventListener('keydown',event=>{
     return;
   }
   if (key===' ') {
-    if (isSoloDriver() || roomDriver) keys.add(key);
+    if (isSoloDriver() || roomDriver || amberGame?.flying) keys.add(key);
     else if (!event.repeat) requestPlayerJump();
     return;
   }
@@ -5095,7 +5108,7 @@ function showDuel(next){
     phase==='countdown'?'Vence o último sobrevivente':'Aguarde a próxima rodada';
 }
 function applyRoomSelf(state) {
-  if(state)amberGame?.sync(state.amber);else amberGame?.disconnect();
+  if(state)amberGame?.sync(state.amber,state.amberError);else amberGame?.disconnect();
   poolGame?.sync(state?.pool);
   if (!state) {
     clearVehicles();
@@ -5745,7 +5758,7 @@ renderer.setAnimationLoop(now=>{
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {
     if(!poolGame?.locked&&!amberGame?.aerial)simulate(dt,elapsed);
     else setPlayerPose();
-    amberGame?.update(camera,halfHeight);
+    amberGame?.update(camera,halfHeight,keys,dt);
     poolGame?.update(Math.min(elapsed,.12),camera);
     scriptHost.tick(elapsed,scriptObjects,scriptInputKeys);
   }

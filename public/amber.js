@@ -1,7 +1,6 @@
 // Integer cells, with y measured from the bottom face. Shared by solo play and rooms.
 export const names=['Ar','Relva','Basalto','Cedro','Folhas','Areia','Âmbar','Tábuas','Lanterna','Farol'];
 export const colors=['','#79bc55','#707995','#995132','#23886b','#ffda8c','#ff942c','#da9150','#75ffed','#fff1ae'];
-export const recipes={7:[4,{3:1}],8:[2,{2:1,3:1}],9:[1,{2:4,3:3,6:3}]};
 export const key=(x,y,z)=>(y*64+z+32)*64+x+32;
 export const decode=k=>[k%64-32,Math.floor(k/4096),Math.floor(k/64)%64-32];
 export const inside=(x,y,z)=>Math.abs(x)<=24&&Math.abs(z)<=24&&y>=0&&y<28;
@@ -51,48 +50,44 @@ export function trace(cells,origin,dir){
     if(inside(...pos)&&cells.has(k))return {hit:k,prev};
     prev=inside(...pos)?k:undefined;
     const d=Math.min(...next);
-    if(d>5.8)return;
+    if(d>12)return;
     const axis=next.indexOf(d);
     pos[axis]+=Math.sign(dir[axis]);next[axis]+=delta[axis];
   }
 }
 export class Islands {
   cells=terrain();
-  stock=[0,0,0,0,0,0,0,0,0,0];
+  placementError(k,players){
+    if(k===undefined)return 'Afaste-se da superfície ou mire dentro da ilha';
+    if(this.cells.has(k))return 'Já existe um bloco aqui';
+    const [x,y,z]=decode(k);
+    if(x===0&&z===8&&y>=6&&y<=7)return 'Área de nascimento protegida';
+    if(players.some(([a,b,c])=>Math.abs(a-x)<.77&&Math.abs(c-z)<.77&&b+.61>y&&b-.61<y+1))
+      return 'Há um jogador aqui • Afaste-se ou mire mais longe';
+    return '';
+  }
   changes=new Map();
   revision=0;
   latest=null;
   apply(action,position,players,half=.615){
     const {operation,item,dir,target}=action;
     if(!Number.isInteger(item)||item<1||item>9)return false;
-    if(operation==='craft'){
-      const recipe=recipes[item];
-      if(!recipe||Object.entries(recipe[1]).some(([n,v])=>this.stock[n]<v))return false;
-      for(const [n,v] of Object.entries(recipe[1]))this.stock[n]-=v;
-      this.stock[item]+=recipe[0];
+    if(!position||!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite)||Math.abs(Math.hypot(...dir)-1)>.001)return false;
+    const [px,py,pz]=position;
+    const ray=trace(this.cells,[px,py+half*.73,pz],dir);
+    if(!ray||ray.hit!==target)return false;
+    const mine=operation==='mine',k=mine?target:ray.prev;
+    if(k===undefined)return false;
+    const [,y]=decode(k);
+    if(mine){
+      if(!y)return false;
+      this.cells.delete(k);
     }else{
-      if(!position||!Array.isArray(dir)||dir.length!==3||!dir.every(Number.isFinite)||Math.abs(Math.hypot(...dir)-1)>.001)return false;
-      const [px,py,pz]=position;
-      const ray=trace(this.cells,[px,py+half*.73,pz],dir);
-      if(!ray||ray.hit!==target)return false;
-      const mine=operation==='mine',k=mine?target:ray.prev;
-      if(k===undefined)return false;
-      const [x,y,z]=decode(k);
-      if(mine){
-        if(!y)return false;
-        this.stock[this.cells.get(k)]++;
-        this.cells.delete(k);
-      }else{
-        if(operation!=='place'||!this.stock[item]||this.cells.has(k))return false;
-        if(Math.abs(x)<1&&z===8&&y>=6&&y<=7)return false;
-        if(players.some(([a,b,c])=>Math.abs(a-x)<.82&&Math.abs(c-z)<.82&&b+.62>y&&b-.61<y+1))return false;
-        this.stock[item]--;this.cells.set(k,item);
-      }
-      this.latest=[k,mine?0:item];
-      this.changes.set(...this.latest);
-      if(!mine&&item===9)this.lit=true;
+      if(operation!=='place'||this.placementError(k,players))return false;
+      this.cells.set(k,item);
     }
-    if(operation==='craft')this.latest=null;
+    this.latest=[k,mine?0:item];
+    this.changes.set(...this.latest);
     this.revision++;
     return true;
   }
@@ -100,6 +95,6 @@ export class Islands {
     if(peer.amberRevision===this.revision)return;
     const full=peer.amberRevision!==this.revision-1;
     peer.amberRevision=this.revision;
-    return {revision:this.revision,stock:this.stock,lit:this.lit,full,changes:full?[...this.changes]:this.latest?[this.latest]:[]};
+    return {revision:this.revision,full,changes:full?[...this.changes]:this.latest?[this.latest]:[]};
   }
 }

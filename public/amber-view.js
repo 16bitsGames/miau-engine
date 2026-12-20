@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {Islands,names,colors,decode,key,trace,noise,recipes,inside} from './amber.js';
+import {Islands,names,colors,decode,key,trace,noise,inside} from './amber.js';
 
 export function startAmber(scene,avatar,canvas,send,editor=false){
   let world=new Islands();
@@ -30,6 +30,8 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
     });
   }
   const trim=new T.LineSegments(new T.EdgesGeometry(cube),new T.LineBasicMaterial({color:0xfffcd9}));
+  const ghost=new T.Mesh(cube,new T.MeshBasicMaterial({transparent:true,opacity:.31,depthWrite:false}));
+  ghost.scale.setScalar(.975);ghost.visible=false;root.add(ghost);
   trim.scale.setScalar(1.012);root.add(trim);
   function rebuild(){
     const instances=[];sources.length=0;
@@ -79,7 +81,7 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
   root.add(clouds);
   function release(){
     root.removeFromParent();cube.dispose();map.dispose();mat.dispose();blocks.dispose();clouds.dispose();
-    trim.geometry.dispose();trim.material.dispose();clouds.material.dispose();water.material.dispose();
+    ghost.material.dispose();trim.geometry.dispose();trim.material.dispose();clouds.material.dispose();water.material.dispose();
   }
   trim.visible=false;
   if(editor)return {dispose:release};
@@ -88,6 +90,8 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
   body:has(#amber) :is(#hint,#mode,#score,#health,#interaction,#flashlight-hud,#open-inventory,#event-diagnostics){display:none!important}
   #amber{position:absolute;inset:0;pointer-events:none;color:white;font:600 clamp(11px,1vw,15px) system-ui;z-index:8}
   #amber :is(section,.amber-bar,.amber-tip){position:absolute;background:#092732ed;box-shadow:0 3px 12px #1234;border:1px solid #96e7dc55;padding:10px 14px;border-radius:12px}
+  body:has(#amber.aerial) #crosshair,#amber.aerial .amber-bar{display:none!important}
+  #amber.aerial .amber-tip{bottom:22px}
   #amber section{top:14px;left:14px;max-width:75%}#amber strong{color:#ffdb88;letter-spacing:.11em}
   #amber small{display:block;color:#a8ede0;margin-top:4px;font-size:.89em}
   #amber .amber-bar,#amber .amber-tip{bottom:14px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:98%}
@@ -97,22 +101,23 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
   #amber button{pointer-events:auto;border:2px solid transparent;background:#235065;padding:3px;width:clamp(30px,5vw,58px);font:inherit;color:white;border-radius:7px}
   #amber button.active{border-color:#ffd575;background:#765435}
   #amber i{display:block;height:19px;margin:1px 4px;border-radius:3px;box-shadow:inset 0 -5px #0003,inset 0 3px #fff4}
-  </style><section><strong>ILHAS DE ÂMBAR</strong><div></div><small></small></section><div class="amber-tip"></div><div class="amber-bar"><span></span><nav></nav><small>Esquerdo · extrair　 Direito · construir　 1–9 · escolher　 F · fabricar　 V · vista aérea</small></div>`;
+  </style><section><strong>ILHAS DE ÂMBAR</strong><div></div><small></small></section><div class="amber-tip"></div><div class="amber-bar"><span></span><nav></nav><small>Esquerdo · remover　 Direito · construir　 1–9 · escolher　 F · voo　 V · vista aérea</small></div>`;
   canvas.parentElement.append(ui);
   const get=q=>ui.querySelector(q),ctrl=new AbortController();
-  let aerial=false,eyeHalf=.615,selected=1,ready=!send,notice='',until=0,aim,dir,held,last=0;
+  let aerial=false,flying=false,eyeHalf=.615,selected=7,ready=!send,notice='',until=0,aim,dir,held,last=0;
+  const focus=new T.Vector3();
+  let zoom=1;
+  function notify(text){notice=text;until=performance.now()+1500}
   const buttons=names.slice(1).map((name,i)=>{
     const b=document.createElement('button');b.type='button';b.title=name;
     b.innerHTML='<i style="background:'+colors[i+1]+'"></i><b></b>';
     b.onclick=()=>{selected=i+1;b.blur();paint()};get('nav').append(b);return b;
   });
   function paint(){
-    const s=world.stock;
-    get('section div').textContent=world.lit?'Farol aceso! Continue construindo.':'Erga o farol • '+s[6]+'/3 âmbar · '+s[3]+'/3 cedro · '+s[2]+'/4 basalto';
-    get('section small').textContent=(send?'Equipe • ':'Solo • ')+'Selecione 9, fabrique com F e coloque o farol';
-    buttons.forEach((b,i)=>{b.classList.toggle('active',selected===i+1);b.lastChild.textContent=(i+1)+' · '+s[i+1]});
-    const recipe=recipes[selected];
-    get('.amber-bar span').textContent=names[selected]+(recipe?' ×'+recipe[0]+'   /   F • '+Object.entries(recipe[1]).map(([n,v])=>v+' '+names[n]).join(' + '):'');
+    get('section div').textContent='Construção livre • '+(send?'Equipe':'Solo');
+    get('section small').textContent=flying?'Voo ativo • Espaço sobe · C desce · F desliga':'F • Ativar voo para construir no alto';
+    buttons.forEach((b,i)=>{b.classList.toggle('active',selected===i+1);b.lastChild.textContent=(i+1)+' · ∞'});
+    get('.amber-bar span').textContent=names[selected];
   }
   paint();
   let audio;
@@ -125,15 +130,18 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
     osc.connect(gain).connect(audio.destination);osc.start();osc.stop(t+.17);
   }
   function act(operation){
-    if(aerial||!ready||(!aim&&operation!=='craft'))return;
-    const action={operation,item:selected,target:aim?.hit,dir};
-    if(operation==='craft'&&(!recipes[selected]||Object.entries(recipes[selected][1]).some(([n,v])=>world.stock[n]<v))){
-      notice='Confira os recursos • Receitas nas teclas 7, 8 e 9';until=performance.now()+1700;return;
+    if(aerial||!ready)return;
+    if(!aim){notify('Mire em uma superfície mais próxima');return}
+    if(operation==='place'){
+      const reason=world.placementError(aim.prev,[p.toArray()]);
+      if(reason){notify(reason);held=null;return}
     }
+    until=0;
+    const action={operation,item:selected,target:aim?.hit,dir};
     if(window.AudioContext){audio??=new AudioContext();if(audio.state==='suspended')audio.resume()}
     if(send)send(action);
-    else if(world.apply(action,p.toArray(),[p.toArray()],eyeHalf)){if(operation!=='craft')rebuild();chime(operation==='mine'?180:operation==='craft'?990:380);paint()}
-    else{notice=operation==='craft'?'Confira a receita e os recursos':'Bloco indisponível ou espaço ocupado';until=performance.now()+1100}
+    else if(world.apply(action,p.toArray(),[p.toArray()],eyeHalf)){rebuild();chime(operation==='mine'?180:380)}
+    else notify(operation==='mine'?'A base da ilha não pode ser removida':'Mire novamente na superfície')
   }
   const opts={signal:ctrl.signal,capture:true};
   canvas.addEventListener('contextmenu',e=>e.preventDefault(),opts);
@@ -144,25 +152,38 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
   },opts);
   window.addEventListener('pointerup',()=>held=null,opts);
   document.addEventListener('pointerlockchange',()=>held=null,opts);
-  canvas.addEventListener('wheel',e=>{e.preventDefault();selected=(selected+8+Math.sign(e.deltaY))%9+1;paint()},{...opts,passive:false});
+  canvas.addEventListener('wheel',e=>{e.preventDefault();
+    if(aerial){zoom=T.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.1,.55,1.55);return}
+    selected=(selected+8+Math.sign(e.deltaY))%9+1;paint()},{...opts,passive:false});
   return {
+    get flying(){return flying},
     get aerial(){return aerial},
     disconnect(){ready=false;held=null},
     connection(text){if(!ready)get('.amber-tip').textContent=text},
-    sync(data){
+    sync(data,error){
+      if(error)notify(error);
       if(!data)return;
       if(data.full)world=new Islands();
-      else chime(!data.changes.length?990:data.changes[0][1]?380:180);
+      else if(data.changes.length)chime(data.changes[0][1]?380:180);
       ready=true;
       for(const [k,n] of data.changes)n?world.cells.set(k,n):world.cells.delete(k);
-      world.stock=data.stock;world.lit=data.lit;
-      if(data.full||data.changes.length)rebuild();paint();
+      if(data.full||data.changes.length)rebuild();
     },
     key(e){
       const k=e.key.toLowerCase();
-      if(k==='v'){if(!e.repeat){aerial=!aerial;held=null}return true}
+      if(k==='v'){
+        if(!e.repeat){
+          aerial=!aerial;held=null;until=0;
+          ui.classList.toggle('aerial',aerial);
+          if(aerial){focus.set(p.x,5,p.z);zoom=1}
+        }
+        return true;
+      }
       if(/^[1-9]$/.test(k)){selected=+k;paint();return true}
-      if(k==='f'){if(!e.repeat)act('craft');return true}
+      if(k==='f'){
+        if(!e.repeat&&!aerial){flying=!flying;paint()}
+        return true;
+      }
       return k==='r'||k==='i';
     },
     solids(boxes){
@@ -172,21 +193,37 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
           boxes.push(new T.Box3(new T.Vector3(i-.5,h,j-.5),new T.Vector3(i+.5,h+1,j+.5)));
       }
     },
-    update(camera,half){
+    update(camera,half,keys,dt){
       eyeHalf=half;lightNearby();
       p.x=T.MathUtils.clamp(p.x,-24.1,24.1);p.z=T.MathUtils.clamp(p.z,-24.1,24.1);
       clouds.rotation.y=performance.now()*.000009;
       if(aerial){
-        camera.position.set(8,22,20);camera.lookAt(0,5,0);
-        trim.visible=false;get('.amber-tip').textContent='V • Voltar ao personagem';return;
+        const down=(a,b)=>Number(keys.has(a)||keys.has(b));
+        const dx=down('d','arrowright')-down('a','arrowleft');
+        const dz=down('s','arrowdown')-down('w','arrowup');
+        const step=dt*(keys.has('shift')?26:14)*zoom/(Math.hypot(8,20)*Math.max(1,Math.hypot(dx,dz)));
+        focus.x=T.MathUtils.clamp(focus.x+(20*dx+8*dz)*step,-24,24);
+        focus.z=T.MathUtils.clamp(focus.z+(20*dz-8*dx)*step,-24,24);
+        camera.position.set(8,17,20).multiplyScalar(zoom).add(focus);
+        camera.lookAt(focus);
+        ghost.visible=trim.visible=false;
+        get('.amber-tip').textContent='X '+Math.round(focus.x)+' · Z '+Math.round(focus.z)+'　 WASD • Mover câmera　 Rodinha • Zoom '+Math.round(100/zoom)+'%　 V • Voltar ao personagem';
+        return;
       }
       dir=camera.getWorldDirection(new T.Vector3()).toArray();
       aim=trace(world.cells,camera.position.toArray(),dir);
+      const reason=aim?world.placementError(aim.prev,[p.toArray()]):'';
+      ghost.visible=aim?.prev!==undefined;
+      if(ghost.visible){
+        const [x,y,z]=decode(aim.prev);
+        ghost.position.set(x,y+.5,z);
+        ghost.material.color.set(reason?'#ff4646':'#52ffb2');
+      }
       trim.visible=!!aim;
       if(aim){const [x,y,z]=decode(aim.hit);trim.position.set(x,y+.5,z)}
       const now=performance.now();
       if(held&&now-last>320){act(held);last=now}
-      if(ready)get('.amber-tip').textContent=document.pointerLockElement!==canvas?'Clique para explorar • Esc libera o mouse':now<until?notice:aim?names[world.cells.get(aim.hit)]:'Aproxime-se de um bloco';
+      if(ready)get('.amber-tip').textContent=document.pointerLockElement!==canvas?'Clique para explorar • Esc libera o mouse':now<until?notice:aim?names[world.cells.get(aim.hit)]+' • '+(reason||'Botão direito para colocar '+names[selected]):'Aproxime-se de um bloco';
     },
     dispose(){
       ctrl.abort();audio?.close();ui.remove();release();

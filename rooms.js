@@ -63,7 +63,8 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
           consumed:[...room.consumed,...peer.pickups]} : snapshot.world;
-        socket.send(JSON.stringify({...snapshot,world,self:{amber:room.amber?.snapshot(peer),pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        socket.send(JSON.stringify({...snapshot,world,self:{amberError:peer.amberError,amber:room.amber?.snapshot(peer),pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        delete peer.amberError;
       }
     }
   }
@@ -880,7 +881,10 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(!room.amber||!peer.state||now-(peer.lastAmber??-Infinity)<150)return;
         peer.lastAmber=now;
         const players=[...room.peers.values()].filter(p=>p.state).map(p=>p.state.position);
-        if(room.amber.apply(data,peer.state.position,players,peer.state.pose.halfHeight))room.dirty=true;
+        if(!room.amber.apply(data,peer.state.position,players,peer.state.pose.halfHeight)){
+          peer.amberError=data.operation==='place'?'Verifique o espaço, a distância e os outros jogadores':'Mire novamente no bloco';
+        }
+        room.dirty=true;
         return;
       }
       if(data?.type==='pool'){

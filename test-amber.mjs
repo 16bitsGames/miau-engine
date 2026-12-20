@@ -71,8 +71,12 @@ try{
   const height=b.altitude;
   await a.waitForTimeout(450);
   assert.equal(b.altitude,height);
+  console.log('Altitude e mira',height,await a.locator('.amber-tip').innerText());
+  // Aim down at the pillar even if network latency extended the climb.
+  const pitch=Math.atan2(height+.615*.73-7,3);
+  await a.evaluate(dy=>document.pointerLockElement.dispatchEvent(new MouseEvent('mousemove',{movementY:dy,bubbles:true})),Math.round((pitch-.32)/.006));
   await a.keyboard.press('8');
-
+  await a.locator('.amber-tip').getByText(/Botão direito para colocar Lanterna/).waitFor();
   await a.mouse.click(500,282,{button:'right'});
 
   await revision(c,4);

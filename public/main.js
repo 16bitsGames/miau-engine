@@ -1,3 +1,5 @@
+import {setupBadges,catalog as badgeCatalog,setCatalog} from './achievement-ui.js';
+import {configureAwards} from './achievements.js';
 import {trackDemo,milestone,customAchievement} from './achievements.js';
 import {exampleIds,exampleWorld} from './example-rooms.js';
 import {createRifle} from './first-person-rifle.js';
@@ -1243,7 +1245,7 @@ $('toggle-selection-group').onclick=()=>editScene(commonGroup(selection) ? ungro
 function sceneSnapshot(includeTitle=false) {
   return {
     objects:objects.map(object=>({...object})),
-    scripts:sceneScripts,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,vectorLayout,
+    badgeCatalog,scripts:sceneScripts,sceneRules,playerRules,objectives,hud,lighting,category,playerSettings,terrain,vectorLayout,
     selectedIds:selection.map(object=>object.id),
     title:includeTitle ? $('title').value : undefined
   };
@@ -1251,7 +1253,7 @@ function sceneSnapshot(includeTitle=false) {
 function recordEdit(before) {
   identifyEvents();
   const after = sceneSnapshot(before.title!==undefined);
-  if (before.scripts===after.scripts && before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
+  if (before.badgeCatalog===after.badgeCatalog && before.scripts===after.scripts && before.title===after.title && JSON.stringify(before.objects)===JSON.stringify(after.objects) && JSON.stringify(before.sceneRules)===JSON.stringify(after.sceneRules) && JSON.stringify(before.playerRules)===JSON.stringify(after.playerRules) && before.objectives===after.objectives && before.hud===after.hud && before.lighting===after.lighting && before.category===after.category && before.playerSettings===after.playerSettings && before.terrain===after.terrain && before.vectorLayout===after.vectorLayout) return;
   undoHistory.push({before,after});
   if (undoHistory.length>historyLimit) undoHistory.shift();
   redoHistory.length=0;
@@ -1317,7 +1319,8 @@ function loadSceneData(content,selectedIds=[]){
 }
 function loadProjectScenes(data){
   projectScenes.clear();
-  const {title,firstSceneName,scenes,startScene,...first}=data;
+  const {title,firstSceneName,scenes,startScene,achievements,...first}=data;
+  setCatalog(achievements);
   projectScenes.set('initial',{name:firstSceneName ?? 'Cena inicial',data:first});
   for(const {id,name,...content} of scenes ?? [])projectScenes.set(id,{name,data:content});
   startSceneId=projectScenes.has(startScene) ? startScene : 'initial';
@@ -1403,6 +1406,7 @@ function replayEdit(redo) {
   if (!entry) return;
   const snapshot = redo ? entry.after : entry.before;
   clearScene();
+  setCatalog(snapshot.badgeCatalog);
   sceneScripts=snapshot.scripts;
   sceneRules = snapshot.sceneRules;
   playerRules = snapshot.playerRules;
@@ -3242,6 +3246,8 @@ function mountGameScene(id,entry){
   enterPlay(entry);
 }
 function enterPlay(transition) {
+  configureAwards(badgeCatalog);
+  if(!shared&&!playExample)$('open-game-exit').hidden=false;
   graph.suspend();
   if (previewingScene) vectorEditor.show3D();
   vectorEditor.stopAnimationPreview();
@@ -3284,6 +3290,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  if(!shared&&!playExample)$('open-game-exit').hidden=true;
   amberGame?.dispose();amberGame=null;
   sportGame?.dispose();sportGame=null;
   poolGame?.dispose();poolGame=null;
@@ -5270,6 +5277,7 @@ function sceneData() {
   const dataFor=(id,entry)=>id===activeSceneId && (!playing || projectScenes.size===1) ? currentSceneData(true) : entry.data;
   const first=entries[0][1];
   const result={title:$('title').value.trim(),...dataFor('initial',first)};
+  if(badgeCatalog)result.achievements=badgeCatalog;
   if(first.name!=='Cena inicial' || entries.length>1)result.firstSceneName=first.name;
   if(startSceneId!=='initial')result.startScene=startSceneId;
   if(entries.length>1)result.scenes=entries.slice(1).map(([id,entry])=>({...dataFor(id,entry),id,name:entry.name}));
@@ -5510,13 +5518,16 @@ $('copy').onclick = async ()=>{
   try { await navigator.clipboard.writeText($('share-url').value); status('Link copiado.'); }
   catch { $('room-feedback').textContent='O link está selecionado para copiar.'; }
 };
+setupBadges({scene:sceneData,change:items=>editScene(()=>setCatalog(items)),world:html5Game?null:shared,
+  demo:shared?null:exampleKey,account:()=>account,offline:html5Game});
 const gameOptions = $('game-exit-menu');
+$('open-game-exit').onclick=()=>openGameOptions();
 function openGameOptions(fromController=false) {
   releaseMouseLock();
   stopCameraDrag();
   keys.clear();
   $('restart-gamepad').hidden = portMatch || (!fromController && !touchInput.visible);
-  $('leave-test-gamepad').hidden = !fromController || Boolean(shared) || viewingDraft;
+  $('leave-test-gamepad').hidden = Boolean(shared) || playExample || viewingDraft;
   $('leave-game').hidden = (!shared && !playExample) || html5Game;
   updateRoomMenu();
   gameOptions.showModal();
@@ -5541,7 +5552,7 @@ function updateGamepad(dt,dialog) {
   if (!frame) return;
   const {held,justPressed,lookX,lookY} = frame;
   if (dialog) {
-    if (['game-exit-menu','inventory-dialog','dialogue-player'].includes(dialog.id)) navigateGameDialog(dialog,justPressed);
+    if (['badges-dialog','game-exit-menu','inventory-dialog','dialogue-player'].includes(dialog.id)) navigateGameDialog(dialog,justPressed);
     return;
   }
   if (justPressed.menu) {

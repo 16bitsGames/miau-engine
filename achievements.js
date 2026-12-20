@@ -24,6 +24,18 @@ export function attachAchievements(app,getDb){
     const result=await db.query('INSERT INTO achievements(account_id,badge,points) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',[user.id,item.id,item.points]);
     res.json({unlocked:result.rowCount===1,points:item.points});
   });
+  app.get('/api/achievements',async(req,res)=>{
+    const db=getDb(),user=await accountFor(db,req);
+    let prefix='';
+    if(req.query.world){
+      if(typeof req.query.world!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(req.query.world))return res.sendStatus(400);
+      const {rows:[game]}=await db.query('SELECT coalesce(w.publication_id,w.id) AS namespace FROM worlds w LEFT JOIN publications p ON w.publication_id=p.id WHERE w.id=$1 AND w.hidden_at IS NULL AND p.hidden_at IS NULL',[req.query.world]);
+      if(!game)return res.sendStatus(404);
+      prefix=game.namespace+'.';
+    }
+    const rows=user?(await db.query('SELECT badge FROM achievements WHERE account_id=$1 AND starts_with(badge,$2)',[user.id,prefix])).rows:[];
+    res.set('Cache-Control','private, no-store').json({unlocked:rows.map(r=>r.badge.slice(prefix.length))});
+  });
   app.get('/api/ranking',async(req,res)=>{
     const db=getDb(),user=await accountFor(db,req);
     const page=Math.min(10000000,Math.max(1,parseInt(req.query.page,10)||1));

@@ -825,3 +825,21 @@ body.playing.without-player :is(#mode,#swim-hud,#vehicle-hud,#race-hud,#race-rea
 .guided-race #race-board{top:82px;background:#07142fd9;border:none}
 .touch-playing #circuit-panel{top:52px;bottom:auto;right:5px;width:120px}
 @media(max-width:720px){.guided-race #race-board{display:none}.guided-race #race-hud{max-width:65%;font-size:11px}}
+
+body.playing #edit-badges,body.shared #edit-badges{display:none}
+body.playing:not(.published-play) #open-game-exit:not([hidden]){position:fixed;top:96px;right:14px;z-index:9;font-size:22px}
+#badges-dialog{width:min(680px,96vw);max-height:88dvh;overflow:auto}
+#badge-form:not([hidden]){display:grid;grid-template-columns:1fr 1fr 100px;gap:10px;margin:14px 0}
+#badge-form label{min-width:0;display:grid;gap:5px}
+#badge-form input{min-width:0;width:100%}
+#badge-form label:nth-of-type(4){grid-column:1/-1}
+#badge-progress{font-weight:bold;color:#95d4ff;margin:14px 0}
+#badge-list{display:grid;gap:8px}
+#badge-list article{padding:14px;border:1px solid #ffffff26;border-radius:10px;display:flex;align-items:center;gap:10px;background:#ffffff07;flex-wrap:wrap}
+#badge-list article.earned{border-color:#62e4b783;background:#56cfa619}
+#badge-list article>span{font-size:22px}
+#badge-list article>div{flex:1;min-width:100px;overflow-wrap:anywhere}
+#badge-list small,#badge-list code{display:block;margin-top:4px;color:#c3cbdb}
+#badge-list strong{color:#ffda88}
+#badge-list .earned small:last-child{color:#96edcc}
+@media(max-width:550px){#badge-form:not([hidden]){grid-template-columns:1fr 1fr}#badge-list article>div{min-width:55%}}

@@ -1,3 +1,4 @@
+import {catalog as badgeCatalog,badgeOptions} from './achievement-ui.js';
 import {t as translate} from './i18n.js';
 import {eventName,nameKey} from './event-flow.js';
 import { characterAnimations } from './character-animations.js';
@@ -270,7 +271,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         return propertyAction(target,target.vectorId ? '2d.x' : 'x',{action:value});
       }
       if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
-      if (value==='unlockAchievement') return {action:value,text:'First Win',amount:25};
+      if (value==='unlockAchievement') return {action:value,text:badgeCatalog?.[0]?.id??'First Win',amount:badgeCatalog?.[0]?.points??25};
       if (value==='consoleLog') return {action:value,text:'Evento executado'};
       if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
       if (value==='playSound') return {action:value,sound:'chime'};
@@ -514,7 +515,8 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             renderField('Valor da ação',action.value,value=>patchAction(index,actionIndex,current=>({...current,value})),{...variableNumber,step:'any'})
           );
         } else if (action.action==='unlockAchievement') {
-          row.append(renderField('Conquista',action.text,text=>patchAction(index,actionIndex,c=>({...c,text})),{type:'text',maxLength:60}),
+          if(badgeCatalog?.length)row.append(renderField('Conquista',action.text,text=>patchAction(index,actionIndex,c=>({...c,text,amount:badgeCatalog.find(a=>a.id===text)?.points??25})),badgeOptions(action)));
+          else row.append(renderField('Conquista',action.text,text=>patchAction(index,actionIndex,c=>({...c,text})),{type:'text',maxLength:60}),
             renderField('Pontos (G)',action.amount,amount=>patchAction(index,actionIndex,c=>({...c,amount})),{type:'number',min:1,max:100}));
         } else if (action.action==='showMessage'||action.action==='consoleLog') {
           row.append(renderField('Mensagem',action.text,text=>patchAction(index,actionIndex,current=>({...current,text})),{type:'text',maxLength:160}));

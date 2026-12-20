@@ -2196,5 +2196,11 @@
  "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "使用事件、Graph 或脚本创建挑战。解锁成就后会显示通知并增加全球排行榜积分。",
  "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "在事件中选择“变量和积分”下的“解锁成就”。在 Graph 中将触发器连接到“解锁成就”。输入唯一名称和 1 至 100 积分。",
  "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "脚本中请直接写出名称和数字。默认为 25 积分。赢得比赛的示例",
- "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "成就以游戏内的名称标识。请在所有场景中使用相同的值。测试仅显示预览。登录并通过发布链接游玩，每个账号在每款游戏中每项成就只能得分一次。"
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "成就以游戏内的名称标识。请在所有场景中使用相同的值。测试仅显示预览。登录并通过发布链接游玩，每个账号在每款游戏中每项成就只能得分一次。",
+ "Ver conquistas": "查看成就",
+ "Salvar conquista": "保存成就",
+ "Nenhuma conquista cadastrada.": "暂无成就。",
+ "Em Conquistas, cadastre um ID único, nome, descrição e de 1 a 100 pontos. Use o mesmo ID em todas as cenas. Você pode editar o título sem perder o progresso.": "在成就中填写唯一ID、名称、说明和1至100积分。所有场景使用相同ID。更改标题不会影响进度。",
+ "Em Eventos ou Graph, escolha Desbloquear conquista e selecione a conquista cadastrada. Em scripts, passe o ID.": "在事件或Graph中选择解锁成就，再选择已登记的成就。脚本中传入ID。",
+ "Durante a partida, abra ⋯ e selecione Ver conquistas. Os testes mostram uma prévia. Entre na conta e jogue pelo link publicado para ganhar pontos uma vez por conquista.": "游戏时打开⋯并选择查看成就。测试仅显示预览。登录并通过发布链接游玩，每项成就仅可获得一次积分。"
 }

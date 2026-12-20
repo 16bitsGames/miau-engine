@@ -2196,5 +2196,11 @@
  "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "イベント、Graph、スクリプトでチャレンジを作成。実績解除の通知が表示され、世界ランキングにポイントが加算されます。",
  "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "イベントの「変数とポイント」で「実績を解除」を選びます。Graph ではトリガーを「実績を解除」に接続します。固有の名前と1〜100ポイントを指定します。",
  "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "スクリプトでは名前と数値を直接記述します。既定値は25ポイントです。対戦に勝った場合の例",
- "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "ゲーム内では名前で実績を識別します。全シーンで同じ値を使用してください。テストではプレビューのみ表示されます。ログインして公開リンクからプレイすると、ゲームごとに各アカウントで一度だけ加算されます。"
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "ゲーム内では名前で実績を識別します。全シーンで同じ値を使用してください。テストではプレビューのみ表示されます。ログインして公開リンクからプレイすると、ゲームごとに各アカウントで一度だけ加算されます。",
+ "Ver conquistas": "実績を見る",
+ "Salvar conquista": "実績を保存",
+ "Nenhuma conquista cadastrada.": "実績はありません。",
+ "Em Conquistas, cadastre um ID único, nome, descrição e de 1 a 100 pontos. Use o mesmo ID em todas as cenas. Você pode editar o título sem perder o progresso.": "実績で固有のID、名前、説明、1〜100ポイントを登録します。全シーンで同じIDを使用します。タイトルを変更しても進捗は残ります。",
+ "Em Eventos ou Graph, escolha Desbloquear conquista e selecione a conquista cadastrada. Em scripts, passe o ID.": "イベントまたはGraphで「実績を解除」を選び、登録した実績を選択します。スクリプトではIDを渡します。",
+ "Durante a partida, abra ⋯ e selecione Ver conquistas. Os testes mostram uma prévia. Entre na conta e jogue pelo link publicado para ganhar pontos uma vez por conquista.": "プレイ中に⋯から「実績を見る」を選びます。テストではプレビューのみ表示されます。ログインして公開リンクからプレイすると各実績につき一度ポイントが加算されます。"
 }

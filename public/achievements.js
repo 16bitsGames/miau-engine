@@ -1,6 +1,19 @@
 import {achievements} from './achievement-list.js';
 
-let current,identity;
+let current,identity,registered;
+export function configureAwards(items){
+  registered=items;
+  for(const key of seen)if(key.includes(':preview.'))seen.delete(key);
+}
+export function localUnlocks(world,user){
+  const prefix=(user?.id||'guest')+':',scope=(world||'preview')+'.';
+  const ids=new Set();
+  for(const key of seen)if(key.startsWith(prefix)){
+    const raw=key.slice(prefix.length);
+    ids.add(raw.startsWith(scope)?raw.slice(scope.length):raw);
+  }
+  return ids;
+}
 const seen=new Set(),counts=new Map(),queue=[];
 export function trackDemo(game,getAccount){
   current=game;
@@ -26,7 +39,10 @@ export async function unlockAchievement(id){
 export function customAchievement(name,points=25,world,user){
   if(typeof name!=='string'||!name.trim()||name.trim().length>60||!Number.isInteger(points)||points<1||points>100)return;
   name=name.trim();
-  return award({id:(world||'preview')+'.'+name.toLowerCase(),name,description:'Game achievement',points},user,{world,name},!world);
+  const entry=registered?.find(a=>a.id.toLowerCase()===name.toLowerCase());
+  if(registered&&!entry)return;
+  if(entry)points=entry.points;
+  return award({id:(world||'preview')+'.'+name.toLowerCase(),name:entry?.name||name,description:entry?.description||'Game achievement',points},user,{world,name},!world);
 }
 async function award(item,user,body,preview=false){
   if(!item)return;

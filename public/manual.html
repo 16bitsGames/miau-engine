@@ -287,10 +287,10 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>Na outra instalação, entre na conta, escolha Importar projeto e abra o novo rascunho. O arquivo inclui cenas, scripts, eventos, Graph e recursos usados. O link publicado e os colaboradores ficam na instalação original.</p>
 </section>
 <section id="achievements"><h2>Conquistas</h2>
-<p>Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.</p>
-<p>Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida</p>
-<pre><code>Game.unlockAchievement("First Win", 50);</code></pre>
-<p>O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.</p>
+<p>Em Conquistas, cadastre um ID único, nome, descrição e de 1 a 100 pontos. Use o mesmo ID em todas as cenas. Você pode editar o título sem perder o progresso.</p>
+<p>Em Eventos ou Graph, escolha Desbloquear conquista e selecione a conquista cadastrada. Em scripts, passe o ID.</p>
+<pre><code>Game.unlockAchievement("first_win");</code></pre>
+<p>Durante a partida, abra ⋯ e selecione Ver conquistas. Os testes mostram uma prévia. Entre na conta e jogue pelo link publicado para ganhar pontos uma vez por conquista.</p>
 <a href="/ranking.html">Ranking</a></section>
 <section id="tween"><h2>Tween</h2>
 <p>Em Propriedades, use Adicionar Componente. A lista mostra opções compatíveis. Use × para remover um componente. Só Tween aceita duas instâncias. Em Eventos e Graph, escolha Tween 1 ou Tween 2. Em scripts, use getComponent("Tween") ou getComponent("Tween2").</p>

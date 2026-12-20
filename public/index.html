@@ -64,6 +64,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="open-avatar" type="button">Personagem</button>
       <button id="open-scenes" type="button" disabled>Cenas</button>
       <button id="open-events" type="button" disabled>Eventos</button>
+      <button id="edit-badges" type="button"><span aria-hidden="true">🏆</span> Conquistas</button>
       <button id="open-game-settings" type="button">Objetivos e HUD</button>
       <button id="open-lighting" type="button">Iluminação</button>
       <button id="play" type="button" class="primary" disabled>▶ Testar jogo</button>
@@ -732,6 +733,17 @@ if(document.documentElement.dataset.gameLoading){
   <h2 id="game-ended-title">Jogo encerrado</h2>
   <button type="button" class="primary">Reiniciar jogo</button>
 </dialog>
+<dialog id="badges-dialog" aria-labelledby="badges-title">
+  <div class="dialog-head"><h2 id="badges-title">Conquistas</h2><form method="dialog"><button aria-label="Fechar">×</button></form></div>
+  <form id="badge-form" hidden>
+    <label>ID<input name="key" maxlength="60" required placeholder="first_win"></label>
+    <label>Nome<input name="title" maxlength="60" required></label>
+    <label>Pontos (G)<input name="points" type="number" min="1" max="100" value="25" required></label>
+    <label>Descrição<input name="description" maxlength="200"></label>
+    <button class="primary" type="submit">Salvar conquista</button><button type="reset">Cancelar</button>
+  </form>
+  <div id="badge-progress"></div><div id="badge-list"></div>
+</dialog>
 <dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
   <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
   <select data-language translate="no" aria-label="Language / Idioma"></select>
@@ -746,6 +758,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="leave-room" type="button">Sair da sala</button>
     </div>
   </section>
+  <button id="view-badges" type="button"><span aria-hidden="true">🏆</span> Ver conquistas</button>
   <button id="restart-gamepad" type="button" hidden>Reiniciar jogo</button>
   <button id="leave-test-gamepad" type="button" hidden>Voltar ao editor</button>
   <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>

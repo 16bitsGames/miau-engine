@@ -285,6 +285,10 @@ const sceneSchema = z.object({
 const sceneName=z.string().trim().min(1).max(60);
 const world=sceneSchema.safeExtend({
   title:z.string().trim().min(1).max(80),
+  achievements:z.array(z.object({
+    id:z.string().trim().min(1).max(60),name:z.string().trim().min(1).max(60),
+    description:z.string().trim().max(200),points:z.number().int().min(1).max(100)
+  })).max(200).refine(list=>new Set(list.map(a=>a.id.toLowerCase())).size===list.length,'IDs de conquistas repetidos.').optional(),
   firstSceneName:sceneName.optional(),
   startScene:z.union([z.literal('initial'),z.uuid()]).optional(),
   scenes:z.array(sceneSchema.safeExtend({id:z.uuid(),name:sceneName})).max(maxProjectScenes-1).optional()

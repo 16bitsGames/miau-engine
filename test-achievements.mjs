@@ -63,6 +63,17 @@ try{
   await page.locator('.graph-node input[value="First Win"]').count();
   assert.ok(await page.locator('.graph-node input').evaluateAll(inputs=>inputs.some(i=>i.value==='First Win')));
   console.log('Graph, event, script OK');
+  scene.achievements=['Graph Star','Event Star','Script Star','Secret'].map((id,i)=>({id,name:'Badge '+i,description:'Play',points:20}));
+  assert.ok((await request.post(base+'/api/project-files/export',{data:scene})).ok());
+  await db.query('UPDATE worlds SET data=$2 WHERE id=$1',[world,scene]);
+  await page.goto(base+'/?jogo='+world);
+  await page.click('#open-game-exit');
+  await page.click('#view-badges');
+  await page.waitForFunction(()=>document.querySelectorAll('#badge-list .earned').length===3);
+  assert.equal(await page.locator('#badge-list article').count(),4);
+  assert.ok((await page.locator('#badge-list').textContent()).includes('Badge 3'));
+  assert.equal((await (await request.post(base+'/api/achievements',{data:{world,name:'Secret',points:999}})).json()).points,20);
+  console.log('Published catalog and saved progress OK');
 }finally{
   await db.query('DELETE FROM worlds WHERE id=$1',[world]);
   await browser.close();

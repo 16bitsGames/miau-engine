@@ -2,6 +2,7 @@ import {parse} from 'acorn';
 
 // Inspect declarations only. Never run project code on the web server.
 export function projectAchievements(data){
+  if(data.achievements)return new Map(data.achievements.map(a=>[a.id.toLowerCase(),a.points]));
   const result=new Map();
   function declare(name,points=25){
     if(typeof name!=='string'||!name.trim()||name.trim().length>60||!Number.isInteger(points)||points<1||points>100)return;

@@ -1,0 +1,38 @@
+import {chromium} from 'playwright-core';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']});
+try{
+  const p=await browser.newPage({viewport:{width:1480,height:900}});
+  p.on('pageerror',e=>console.error(e.stack));
+  p.setDefaultTimeout(5000);
+  const base='http://localhost:7777/';
+  await p.goto(base+'?exemplo=graph&jogar=1');
+  await p.click('#open-game-exit');
+  await p.click('#view-badges');
+  assert.equal(await p.locator('#badge-list article').count(),2);
+  await p.keyboard.press('Escape');await p.keyboard.press('Escape');
+  await p.keyboard.press('g');
+  await p.getByText('Power On  ·  +25 G').waitFor();
+  await p.click('#open-game-exit');await p.click('#view-badges');
+  assert.equal(await p.locator('#badge-list .earned').count(),1);
+  console.log('Demo OK');
+  const draft={id:crypto.randomUUID(),title:'UI Test',objects:[],sceneRules:[{eventId:1,event:'start',interval:1,chance:100,actions:[{action:'unlockAchievement',text:'key1',amount:15}]}]};
+  await p.evaluate(d=>localStorage.setItem('mundo-lab.project.'+d.id,JSON.stringify(d)),draft);
+  await p.goto(base+'?rascunho='+draft.id);
+  await p.click('#edit-badges');
+  await p.click('#badge-list button');
+  await p.fill('#badge-form [name=title]','Early Bird');
+  await p.fill('#badge-form [name=description]','Find the key');
+  await p.fill('#badge-form [name=points]','45');
+  await p.click('#badge-form .primary');
+  await p.fill('#badge-form [name=key]','key2');
+  await p.fill('#badge-form [name=title]','Champion');
+  await p.click('#badge-form .primary');
+  assert.equal(await p.locator('#badge-list article').count(),2);
+  await p.keyboard.press('Escape');
+  await p.click('#play');
+  await p.getByText('Early Bird  ·  +45 G').waitFor();
+  await p.click('#open-game-exit');await p.click('#view-badges');
+  assert.equal(await p.locator('#badge-list .earned').count(),1);
+  console.log('Editor OK',await p.textContent('#badge-progress'));
+}finally{await browser.close()}

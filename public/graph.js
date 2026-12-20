@@ -1,3 +1,4 @@
+import {catalog as badgeCatalog,badgeOptions} from './achievement-ui.js';
 import {arithmetic,comparisons,logic,numberFields,setNumber} from './graph-numbers.js';
 import {objectProperty,readableProperty} from './object-properties.js';
 import {t as translate} from './i18n.js';
@@ -332,7 +333,13 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       };
       label.append(input);el.append(label);
     }else if(kind==='action'&&a?.action==='unlockAchievement'){
-      for(const [key,title] of [['text','Conquista'],['amount','Pontos (G)']]){
+      if(badgeCatalog?.length){
+        const select=element('select','node-details');
+        for(const [key,label] of badgeOptions(a))select.add(new Option(label,key));
+        select.value=a.text;
+        select.onchange=()=>modify(c=>c.eventId===id?{...c,actions:[{...c.actions[0],text:select.value,amount:badgeCatalog.find(b=>b.id===select.value)?.points??25},...c.actions.slice(1)]}:c);
+        el.append(select);
+      }else for(const [key,title] of [['text','Conquista'],['amount','Pontos (G)']]){
         const input=element('input','node-details');
         if(key==='amount')Object.assign(input,{type:'number',min:1,max:100});
         else input.maxLength=60;

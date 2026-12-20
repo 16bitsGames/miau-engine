@@ -6188,6 +6188,7 @@ async function initialize() {
       });
       $('open-events').disabled=false;
       $('open-scenes').disabled=false;
+      $('edit-badges').disabled=false;
       savedScene = JSON.stringify(sceneData());
       accountSession.then(scheduleAutosave);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();

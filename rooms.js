@@ -1,3 +1,4 @@
+import {Tennis,isTennis} from './public/tennis.js';
 import {Islands,isAmber} from './public/amber.js';
 import {PoolRoom,isPool} from './room-pool.js';
 import {resolveNumbers} from './public/graph-numbers.js';
@@ -63,7 +64,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (socket.readyState===WebSocket.OPEN && socket.bufferedAmount<65536) {
         const world=peer.pickups.size ? {...snapshot.world,collected:[...room.collected,...peer.pickups],
           consumed:[...room.consumed,...peer.pickups]} : snapshot.world;
-        socket.send(JSON.stringify({...snapshot,world,self:{amberError:peer.amberError,amber:room.amber?.snapshot(peer),pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
+        socket.send(JSON.stringify({...snapshot,world,self:{tennis:room.tennis?{seat:peer.tennisSeat,ready:room.peers.size===2,state:room.tennis.s}:undefined,amberError:peer.amberError,amber:room.amber?.snapshot(peer),pool:room.pool?.snapshot(peer.poolSeat,room.peers.size===2),duel:room.elimination?.snapshot(peer),...room.vehicles.self(peer),health:peer.health,won:peer.won,respawns:peer.respawns,checkpoint:peer.checkpoint,progress:{...peer.progress,items:[...peer.progress.items]}}}));
         delete peer.amberError;
       }
     }
@@ -630,6 +631,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       ensureEventIds(world);
       room = buildRoom(world);
       if(isAmber(world.objects))room.amber=new Islands();
+      if(isTennis(world.objects))room.tennis=new Tennis();
       if(isPool(world))room.pool=new PoolRoom(world);
       if(project.eliminationSpawns)room.elimination=eliminationRound(room,project.eliminationSpawns);
       setupRoomFlow(room);
@@ -689,7 +691,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
   function join(socket,projectKey,project) {
     const siblings=()=>[...rooms.values()].filter(room=>room.projectKey===projectKey);
-    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=(isPool(project)?2:project.eliminationSpawns?.length??maxPlayers)) {
+    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=((isPool(project)||isTennis(project.objects))?2:project.eliminationSpawns?.length??maxPlayers)) {
       socket.close(1008,'Sala cheia');
       return;
     }
@@ -848,6 +850,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
         if(peer.state)peer.state={...peer.state,position,yaw:Math.PI,pose:{...peer.state.pose,halfHeight:.62,
           crouch:0,airborne:false,rise:0,death:0,swim:false,seatPose:undefined,movement:undefined,jumpCount:0,headPitch:0}};
         room.vehicles.register(peer);
+        if(room.tennis)peer.tennisSeat=[...room.peers.values()].some(p=>p.tennisSeat===0)?1:0;
         if(room.pool)peer.poolSeat=[...room.peers.values()].some(p=>p.poolSeat===0)?1:0;
         room.peers.set(socket,peer);
         room.dirty=true;
@@ -865,6 +868,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     };
     peer.effect.complete=(rule,pass)=>room.flow.complete(rule,{peer,socket,epoch:peer.epoch},pass);
     room.elimination?.seat(peer);
+    if(room.tennis)peer.tennisSeat=[...room.peers.values()].some(p=>p.tennisSeat===0)?1:0;
     if(room.pool)peer.poolSeat=[...room.peers.values()].some(p=>p.poolSeat===0)?1:0;
     room.peers.set(socket,peer);
     socket.send(JSON.stringify({type:'welcome',id:peer.id,scene:room.sceneId,epoch:peer.epoch}));
@@ -885,6 +889,13 @@ export function attachRooms(server,loadWorld,publicOrigin) {
           peer.amberError=data.operation==='place'?'Verifique o espaço, a distância e os outros jogadores':'Mire novamente no bloco';
         }
         room.dirty=true;
+        return;
+      }
+      if(data?.type==='tennis'){
+        if(room.tennis&&room.peers.size===2){
+          room.tennis.input(peer.tennisSeat,data);
+          peer.tennisAt=now;
+        }
         return;
       }
       if(data?.type==='pool'){
@@ -975,6 +986,20 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if(!room.peers.size)continue;
       for (const peer of room.peers.values()) if (refreshWeapon(peer.progress,clock*1000)) room.dirty = true;
       room.elimination?.tick(clock);
+      if(room.tennis){
+        if(room.peers.size===2){
+          for(const peer of room.peers.values())if(clock*1000-(peer.tennisAt??0)>.6*1000)
+            room.tennis.input(peer.tennisSeat,{x:0,z:0});
+          const from=Math.max(room.tennisClock??clock,clock-.25);
+          let t=from;
+          while(t+1/120<=clock){room.tennis.step(1/120);t+=1/120}
+          room.tennisClock=t;
+          room.dirty=true;
+        }else{
+          room.tennisClock=clock;
+          room.tennis.inputs.forEach((_,i)=>room.tennis.input(i,{x:0,z:0}));
+        }
+      }
       if(room.pool?.tick(clock))room.dirty=true;
       room.paths.update(clock);
       room.vehicles.update(clock);

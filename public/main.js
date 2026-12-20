@@ -28,7 +28,9 @@ function syncAmberEditor(){
 }
 import {isTennis,tennisExample} from './tennis.js';
 import {startTennis} from './tennis-view.js';
-let tennisGame;
+import {isFootball,footballExample} from './football.js';
+import {startFootball} from './football-view.js';
+let sportGame;
 let poolGame;
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
@@ -250,7 +252,7 @@ const exampleKey=pageQuery.get('exemplo');
 const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
-const showInvite=(portMatch || (playExample && ['sinuca','ambar','tenis'].includes(exampleKey))) && pageQuery.has('arena');
+const showInvite=(portMatch || (playExample && ['sinuca','ambar','tenis','futebol'].includes(exampleKey))) && pageQuery.has('arena');
 if(showInvite){
   roomId ||= T.MathUtils.generateUUID().toLowerCase();
   const url=new URL(location.href);
@@ -3278,7 +3280,7 @@ function enterPlay(transition) {
 }
 function exitPlay() {
   amberGame?.dispose();amberGame=null;
-  tennisGame?.dispose();tennisGame=null;
+  sportGame?.dispose();sportGame=null;
   poolGame?.dispose();poolGame=null;
   queueMicrotask(()=>graph.resume());
   scriptHost.stop();
@@ -3341,7 +3343,7 @@ function setCheckpoint(value) {
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
   amberGame?.dispose();amberGame=null;
-  tennisGame?.dispose();tennisGame=null;
+  sportGame?.dispose();sportGame=null;
   poolGame?.dispose();poolGame=null;
   if(portMatch && multiplayer && !serverTransition)return;
   touchInput.reset();
@@ -3425,7 +3427,8 @@ function reset(keepCheckpoint=false,serverTransition=false) {
     amberGame=startAmber(scene,avatar,canvas,roomId?action=>multiplayer?.sendAction({type:'amber',...action}):null);
     playCameraYaw=0;firstPersonPitch=.32;
   }
-  if(playing&&isTennis(objects))tennisGame=startTennis(scene,avatar,canvas,roomId?input=>multiplayer?.tennis(input):null);
+  if(playing&&isTennis(objects))sportGame=startTennis(scene,avatar,canvas,roomId?input=>multiplayer?.sport('tennis',input):null);
+  else if(playing&&isFootball(objects))sportGame=startFootball(scene,avatar,canvas,roomId?input=>multiplayer?.sport('football',input):null);
   if(playing)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
     playCameraYaw=-angle;
     playCameraPitch=.4;
@@ -4721,7 +4724,7 @@ window.addEventListener('keydown',event=>{
     else if(!event.ctrlKey&&!event.metaKey&&!event.altKey)scriptKeys.add(key);
     return;
   }
-  if(tennisGame?.key(event)||amberGame?.key(event)||poolGame?.key(event)){event.preventDefault();return;}
+  if(sportGame?.key(event)||amberGame?.key(event)||poolGame?.key(event)){event.preventDefault();return;}
   if (!event.repeat && !event.isComposing && !event.ctrlKey && !event.altKey && !event.metaKey &&
       health && !won && /^[a-z0-9 ]$/.test(key)) {
     fireInputRule(key);
@@ -5115,7 +5118,7 @@ function showDuel(next){
 }
 function applyRoomSelf(state) {
   if(state)amberGame?.sync(state.amber,state.amberError);else amberGame?.disconnect();
-  tennisGame?.sync(state?.tennis);
+  sportGame?.sync(state?.tennis??state?.football);
   poolGame?.sync(state?.pool);
   if (!state) {
     clearVehicles();
@@ -5166,10 +5169,10 @@ function joinRoom() {
   resetPaths();
   encounters.reset();
   multiplayer = connectRoom({
-    scene,usesPlayer:()=>!tennisGame&&usesPlayer(),world:roomWorld,room:roomId,onNetwork:scriptHost.network,
+    scene,usesPlayer:()=>!sportGame&&usesPlayer(),world:roomWorld,room:roomId,onNetwork:scriptHost.network,
     localState:()=>({position:avatar.position.toArray(),yaw:Math.atan2(Math.sin(avatar.rotation.y),Math.cos(avatar.rotation.y)),pose:playerPose,appearance,
       vehicleInput:roomDriver ? vehicleInput() : undefined}),
-    setStatus:text=>{ tennisGame?.connection(text);amberGame?.connection(text);poolGame?.connection(text); $('room-status').textContent = text; },
+    setStatus:text=>{ sportGame?.connection(text);amberGame?.connection(text);poolGame?.connection(text); $('room-status').textContent = text; },
     setActors:actors=>{ roomActors = actors; },
     setDrops:syncInventoryDrops,
     setDialogue:presentation=>dialoguePlayer.show(presentation),
@@ -5226,7 +5229,7 @@ $('open-room').onclick = ()=>{
     }
     address.searchParams.set('sala',roomId);
     history.replaceState(null,'',address);
-    if(poolGame||amberGame||tennisGame)reset(false,true);
+    if(poolGame||amberGame||sportGame)reset(false,true);
   }
   if(!multiplayer)scriptHost.start(roomId);
   joinRoom();
@@ -5528,7 +5531,7 @@ function updateGamepad(dt,dialog) {
   const frame=touchInput.sample(touchActive,Boolean(driving || roomCar),
     hud.inventory!==false,touchActive && hasFlashlight(),playerSettings.camera==='both' && !isPlatformCamera()) ?? pad;
   gamepadFrame = dialog ? null : frame;
-  if(tennisGame&&!dialog&&!frame?.justPressed.menu){tennisGame.pad(frame);return}
+  if(sportGame&&!dialog&&!frame?.justPressed.menu){sportGame.pad(frame);return}
   if (!frame) return;
   const {held,justPressed,lookX,lookY} = frame;
   if (dialog) {
@@ -5764,10 +5767,10 @@ renderer.setAnimationLoop(now=>{
   const activeDialog = document.querySelector('dialog[open]');
   updateGamepad(dt,activeDialog);
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {
-    if(!tennisGame&&!poolGame?.locked&&!amberGame?.aerial)simulate(dt,elapsed);
+    if(!sportGame&&!poolGame?.locked&&!amberGame?.aerial)simulate(dt,elapsed);
     else setPlayerPose();
     amberGame?.update(camera,halfHeight,keys,dt);
-    tennisGame?.update(Math.min(elapsed,.12),camera);
+    sportGame?.update(Math.min(elapsed,.12),camera);
     poolGame?.update(Math.min(elapsed,.12),camera);
     scriptHost.tick(elapsed,scriptObjects,scriptInputKeys);
   }
@@ -6058,6 +6061,8 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if(id==='futebol'){
+        demo=footballExample(makeId);
       } else if(id==='tenis'){
         demo=tennisExample(makeId);
       } else if(id==='ambar'){

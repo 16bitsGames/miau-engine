@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {exampleWorld} from './public/example-rooms.js';
 import {exampleProject} from './example-worlds.js';
 const base=process.env.TEST_URL||'http://localhost:7778';
-for(const key of ['lumina','graph','farol-2d','estacao','estacao-desarmado','quarentena','vale','corrida','cidade','arena','plataforma','travessia','cofre','sinuca','ambar','tenis']){
+for(const key of ['lumina','graph','farol-2d','estacao','estacao-desarmado','quarentena','vale','corrida','cidade','arena','plataforma','travessia','cofre','sinuca','ambar','tenis','futebol']){
  const world=exampleWorld(key);
  const demo=await exampleProject(world);
  const url=base.replace('http','ws')+'/api/rooms?world='+world+'&room='+crypto.randomUUID();

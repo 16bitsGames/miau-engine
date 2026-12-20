@@ -138,9 +138,9 @@ export function connectRoom({scene,usesPlayer=()=>true,world,room,localState,set
       if(ownId&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount<8192)
         socket.send(JSON.stringify({type:'scriptRpc',key,method,args,epoch}));
     },
-    tennis(input){
+    sport(type,input){
       if(ownId&&socket.readyState===WebSocket.OPEN&&socket.bufferedAmount<4096)
-        socket.send(JSON.stringify({type:'tennis',...input,epoch}));
+        socket.send(JSON.stringify({...input,type,epoch}));
     },
     sendAction(action) {
       if (!ownId || socket.readyState!==WebSocket.OPEN) return false;

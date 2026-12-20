@@ -2175,5 +2175,13 @@
  "Denúncia não encontrada.": "Denúncia não encontrada.",
  "Rascunho compartilhado indisponível.": "Rascunho compartilhado indisponível.",
  "Conta colaboradora ou rascunho indisponível.": "Conta colaboradora ou rascunho indisponível.",
- "Você não tem permissão para editar este rascunho.": "Você não tem permissão para editar este rascunho."
+ "Você não tem permissão para editar este rascunho.": "Você não tem permissão para editar este rascunho.",
+ "Conquistas": "Conquistas",
+ "Conquista": "Conquista",
+ "Desbloquear conquista": "Desbloquear conquista",
+ "Pontos (G)": "Pontos (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo."
 }

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400">
+<defs>
+<radialGradient id="sky"><stop stop-color="#5930a3"/><stop offset="1" stop-color="#191530"/></radialGradient>
+<linearGradient id="cup" x2="0.65" y2="1"><stop stop-color="#fff6ad"/><stop offset=".5" stop-color="#ffc850"/><stop offset="1" stop-color="#ef703a"/></linearGradient>
+<path id="star" d="M0-18 5-5 18 0 5 5 0 18 -5 5 -18 0 -5-5Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h900v400H0z"/>
+<g fill="none" stroke="#be93ff" opacity=".22"><circle cx="450" cy="176" r="156"/><circle cx="450" cy="176" r="187"/><circle cx="450" cy="176" r="225"/></g>
+<g fill="#aaffdf"><use href="#star" x="170" y="231"/><use href="#star" x="668" y="54"/><use href="#star" x="740" y="223"/></g>
+<g fill="#ffce62"><use href="#star" x="261" y="106"/><use href="#star" x="603" y="197"/></g>
+<path d="M392 84h-70q0 83 93 83m93-83h70q0 83-93 83" stroke="#ffb540" stroke-width="17" fill="none"/>
+<path fill="url(#cup)" d="M365 51h170q0 129-70 142v24l39 8v12H396v-12l39-8v-24q-70-13-70-142"/>
+<rect x="351" y="44" width="198" height="17" rx="8" fill="#fff1a0"/>
+<path fill="#9e4e37" d="m450 81 11 24 27 4-20 19 5 27-23-13-23 13 5-27-20-19 27-4Z"/>
+<rect x="191" y="260" width="518" height="94" rx="47" fill="#181528" stroke="#8ef4c8" stroke-width="3"/>
+<circle cx="244" cy="307" r="32" fill="#91f3cd"/><path d="m228 307 12 12 20-24" stroke="#1b4841" stroke-width="8" fill="none"/>
+<g font-family="Arial,sans-serif" font-weight="bold"><text x="300" y="298" font-size="20" fill="#91f3cd">Achievement unlocked</text><text x="300" y="332" font-size="28" fill="white">First Light</text><text x="568" y="319" font-size="30" fill="#ffd569">+25 G</text></g></svg>

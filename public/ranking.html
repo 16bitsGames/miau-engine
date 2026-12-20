@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ranking · Miau Engine</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:24px clamp(14px,4vw,50px) 80px;max-width:1190px;background:radial-gradient(ellipse at 75% 0%,#352460,transparent 45%),#100e1c;color:#faf8ff;font:16px/1.45 system-ui}
+header,nav,.row,.badge,footer{display:flex;align-items:center;gap:14px}header,nav,footer{justify-content:space-between}
+a{color:#d5c4ff;text-decoration:none;font-weight:700}a:hover{text-decoration:underline}header a:first-child{color:white;font-size:19px}
+h1{font-size:clamp(34px,6vw,62px);letter-spacing:-.05em;line-height:1.1;margin:42px 0 12px}
+p,small{color:#cdc5e1;margin:0}main{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:26px;align-items:start}
+section{border-radius:22px;background:#1c182b;border:1px solid #41355c;padding:clamp(12px,2vw,24px)}
+h2{font-size:21px;margin:0 0 14px}#me{color:#8cf3d6;font-weight:bold;margin-top:12px}
+.row{padding:14px 8px;border-top:1px solid #39324d;gap:10px}.row b{overflow-wrap:anywhere}.row strong{margin-left:auto;white-space:nowrap;color:#ffdf90}
+.row i{width:34px;flex:none;text-align:center;color:#aba3c7;font-style:normal;font-weight:bold}
+.row.top i{color:#ffdf90}.mine{background:#2c3a48}.row small{font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+button{background:#39314e;color:white;font:inherit;border-radius:10px;border:0;padding:8px 15px;cursor:pointer}
+button:disabled{opacity:.4;cursor:auto}nav{margin-top:18px}
+article{background:#252038;border-radius:14px;margin-top:14px;padding:14px}img{width:66px;height:44px;object-fit:cover;border-radius:8px}footer{justify-content:start;margin-bottom:10px}footer a{margin-left:auto;font-size:14px}
+.badge{padding:8px 0;gap:10px}.badge span{background:#373048;border-radius:50%;width:45px;height:45px;display:grid;place-content:center;flex:none;font-size:13px;font-weight:bold;color:#d2c7e2}
+.badge.got span{background:#98f3d7;color:#0b3933}.badge small{display:block}
+#badges{max-height:650px;overflow:auto;padding-right:6px;scrollbar-color:#665589 transparent}
+@media(max-width:760px){main{grid-template-columns:1fr}#badges{max-height:none}.row{font-size:14px}}
+</style>
+<header><a href="/">‹ Miau Engine</a><a href="/?aprender=1">Learn ↗</a></header>
+<h1>🏆 Global ranking</h1>
+<p>Earn points by completing challenges in Learn games. Each achievement counts once.</p>
+<div id="me" role="status">Loading…</div>
+<main>
+<section><h2>Leaderboard</h2><div id="rows"></div>
+<nav><button id="prev" disabled>‹ Back</button><small id="page"></small><button id="next" disabled>Next ›</button></nav></section>
+<section><h2>My achievements</h2><p id="progress"></p><div id="badges"></div></section>
+</main><script type="module" src="/ranking.js"></script></html>

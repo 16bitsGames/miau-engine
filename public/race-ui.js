@@ -1,7 +1,9 @@
+import {milestone} from './achievements.js';
 const $=id=>document.getElementById(id);
 const seconds=value=>value==null?'—':value.toFixed(2)+' s';
 
 export function renderRace(view){
+  if(view)milestone('costa',view.lap>1||view.finished,view.finished);
   const hud=$('race-hud'), board=$('race-board'), ready=$('race-ready');
   hud.hidden=!view;
   board.hidden=!view?.ranking.length;

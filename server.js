@@ -1,3 +1,4 @@
+import {attachAchievements} from './achievements.js';
 import {maxProjectScenes} from './public/project-limits.js';
 import {attachProjectFiles,importedWeapon} from './project-files.js';
 import {uniqueEvents,eventEntries} from './public/event-flow.js';
@@ -155,6 +156,7 @@ const eventRule = z.object({
     z.object({action:z.enum(['createBoolean','setBoolean']),name:variableName,value:z.boolean()}),
     z.object({action:z.enum(['createVariable','setVariable','addVariable']),name:variableName,value:variableValue}),
     z.object({action:z.enum(['openDoor','closeDoor'])}),
+    z.object({action:z.literal('unlockAchievement'),text:z.string().trim().min(1).max(60),amount:z.number().int().min(1).max(100)}),
     z.object({action:z.enum(['showMessage','consoleLog']),text:z.string().trim().min(1).max(160)}),
     z.object({action:z.literal('playSound'),sound:z.union([z.enum(['chime','alert','pickup','dawn']),z.uuid()])}),
     z.object({action:z.literal('collectObject'),target:z.uuid()}),
@@ -569,6 +571,7 @@ app.get('/api/worlds/:id', async (req,res)=>{
 });
 attachBit(app);
 attachAccounts(app,()=>db,world);
+attachAchievements(app,()=>db);
 attachSounds(app,()=>db);
 attachModels(app,()=>db);
 attachModeration(app,()=>db,ids=>roomServer?.closeWorlds(ids));
@@ -594,6 +597,11 @@ try {
     );
     CREATE TABLE IF NOT EXISTS accounts (
       id uuid PRIMARY KEY,name text NOT NULL,email text UNIQUE NOT NULL,salt text NOT NULL,password_hash text NOT NULL,avatar jsonb
+    );
+    CREATE TABLE IF NOT EXISTS achievements(
+      account_id uuid REFERENCES accounts(id) ON DELETE CASCADE,
+      badge text NOT NULL, points integer NOT NULL CHECK(points>0),
+      unlocked_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(account_id,badge)
     );
     ALTER TABLE catalog ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES accounts(id);
     ALTER TABLE catalog ADD COLUMN IF NOT EXISTS archived_at timestamptz;

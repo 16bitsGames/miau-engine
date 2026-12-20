@@ -1,3 +1,4 @@
+import {milestone} from './achievements.js';
 import * as T from 'three';
 import {defaults,makeAvatar,poseAvatar,locomotionPose,disposeAvatar} from './avatar.js';
 import {Tennis,side,tennisScore} from './tennis.js';
@@ -178,6 +179,7 @@ export function startTennis(scene,avatar,canvas,send){
         while(carry>=1/120){game.step(1/120);carry-=1/120}
         state=game.s;
       }
+      if(ready)milestone('tenis',state.points[seat]>0||state.games[seat]>0,state.phase==='end'&&state.winner===seat);
       const s=state,sign=side(seat),blend=initial||!send?1:1-Math.exp(-24*dt);
       initial=false;
       if(serial!==s.serial){serial=s.serial;tone(s.rally===1?470:350)}

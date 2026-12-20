@@ -1,3 +1,4 @@
+import {countAction} from './achievements.js';
 import {pockets,rack,free,group,outcome,strike,step} from './pool-physics.js';
 import {poolView} from './pool-view.js';
 import {tint} from './sinuca.js';
@@ -190,6 +191,7 @@ export function startPool(scene,objects,meshes,avatar,canvas,keys,look,send){
     if(mode!=='aim')return;
     const target=called||predict(balls,angle).ball?.n;
     if(!target&&!safe&&!opening){message='Declare a bola no seletor para jogar por tabela';status();return}
+    if(mine())countAction('sinuca',5);
     if(send){
       if(mine())send({operation:'strike',revision:online.revision,x:cue().x,z:cue().z,angle,power,target:target||0,hole,safe});
       return;

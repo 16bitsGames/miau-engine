@@ -2188,5 +2188,13 @@
  "Mostrar barra de vida": "Show health bar",
  "Virar para o inimigo ao golpear": "Face the enemy when striking",
  "Distância de parada": "Stopping distance",
- "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Restore the village altar and open the passage to face the Sentinel in the Whispering Forest."
+ "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Restore the village altar and open the passage to face the Sentinel in the Whispering Forest.",
+ "Conquistas": "Achievements",
+ "Conquista": "Achievement",
+ "Desbloquear conquista": "Unlock achievement",
+ "Pontos (G)": "Points (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "Build challenges with Events, Graph or scripts. Each achievement displays a notification and adds points to the global leaderboard.",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "In Events, choose Variables and points and then Unlock achievement. In Graph, connect a trigger to Unlock achievement. Enter a unique name and 1 to 100 points.",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "In scripts, use a literal name and number. The default is 25 points. Example for a match win",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "The name identifies the achievement in your game. Use the same value across scenes. Testing shows a preview. Sign in and play the published link to earn points once per account and game."
 }

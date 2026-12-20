@@ -49,7 +49,7 @@ const actionGroups = [
   ['Cenas', [['changeScene','Trocar de cena'],['saveProgress','Salvar progresso da fase'],['loadProgress','Continuar jogo salvo'],['toggleSound','Alternar som'],['toggleFullscreen','Alternar tela cheia'],['quitGame','Fechar jogo']]],
   ['Objetos', [['enable','Habilitar objetos'],['disable','Desativar objetos'],['animateModel','Reproduzir animação'],['readProperty','Ler propriedade'],['changeProperty','Mudar propriedade'],['callScript','Executar função de script'],...doorActions]],
   ['Variáveis booleanas',[['createBoolean','Criar variável booleana'],['setBoolean','Gravar variável booleana']]],
-  ['Variáveis e pontos', [['createVariable','Criar variável'],['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos']]],
+  ['Variáveis e pontos', [['createVariable','Criar variável'],['setVariable','Definir variável'],['addVariable','Somar à variável'],['addScore','Somar pontos'],['unlockAchievement','Desbloquear conquista']]],
   ['Iluminação e partículas', [['lightOn','Ligar luz'],['lightOff','Desligar luz'],
     ['particlesOn','Ligar partículas'],['particlesOff','Desligar partículas'],
     ['flashlightOn','Ligar lanterna'],['flashlightOff','Desligar lanterna']]],
@@ -270,6 +270,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         return propertyAction(target,target.vectorId ? '2d.x' : 'x',{action:value});
       }
       if(value==='changeScene')return {action:value,scene:destinations[0].id,keepHealth:true,keepInventory:true,keepScore:true};
+      if (value==='unlockAchievement') return {action:value,text:'First Win',amount:25};
       if (value==='consoleLog') return {action:value,text:'Evento executado'};
       if (value==='showMessage') return {action:value,text:'Mensagem do jogo'};
       if (value==='playSound') return {action:value,sound:'chime'};
@@ -512,6 +513,9 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
             renderField('Variável',action.name,value=>patchAction(index,actionIndex,current=>({...current,name:value})),variableInput),
             renderField('Valor da ação',action.value,value=>patchAction(index,actionIndex,current=>({...current,value})),{...variableNumber,step:'any'})
           );
+        } else if (action.action==='unlockAchievement') {
+          row.append(renderField('Conquista',action.text,text=>patchAction(index,actionIndex,c=>({...c,text})),{type:'text',maxLength:60}),
+            renderField('Pontos (G)',action.amount,amount=>patchAction(index,actionIndex,c=>({...c,amount})),{type:'number',min:1,max:100}));
         } else if (action.action==='showMessage'||action.action==='consoleLog') {
           row.append(renderField('Mensagem',action.text,text=>patchAction(index,actionIndex,current=>({...current,text})),{type:'text',maxLength:160}));
         } else if (action.action==='playSound') {

@@ -1,3 +1,4 @@
+import {Basketball,isBasketball} from './public/basketball.js';
 import {Football,isFootball} from './public/football.js';
 import {Tennis,isTennis} from './public/tennis.js';
 import {Islands,isAmber} from './public/amber.js';
@@ -633,6 +634,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       room = buildRoom(world);
       if(isAmber(world.objects))room.amber=new Islands();
       if(isTennis(world.objects)){room.sport=new Tennis();room.sportType='tennis'}
+      else if(isBasketball(world.objects)){room.sport=new Basketball();room.sportType='basketball'}
       else if(isFootball(world.objects)){room.sport=new Football();room.sportType='football'}
       if(isPool(world))room.pool=new PoolRoom(world);
       if(project.eliminationSpawns)room.elimination=eliminationRound(room,project.eliminationSpawns);
@@ -693,7 +695,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
 
   function join(socket,projectKey,project) {
     const siblings=()=>[...rooms.values()].filter(room=>room.projectKey===projectKey);
-    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=((isPool(project)||isTennis(project.objects)||isFootball(project.objects))?2:project.eliminationSpawns?.length??maxPlayers)) {
+    if (siblings().reduce((total,room)=>total+room.peers.size,0)>=((isPool(project)||isTennis(project.objects)||isFootball(project.objects)||isBasketball(project.objects))?2:project.eliminationSpawns?.length??maxPlayers)) {
       socket.close(1008,'Sala cheia');
       return;
     }

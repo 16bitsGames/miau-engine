@@ -331,6 +331,19 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         modify(current=>current.eventId===id?{...current,actions:[{...a,[read?'name':'value']:read&&!value?undefined:value},...current.actions.slice(1)]}:current);
       };
       label.append(input);el.append(label);
+    }else if(kind==='action'&&a?.action==='unlockAchievement'){
+      for(const [key,title] of [['text','Conquista'],['amount','Pontos (G)']]){
+        const input=element('input','node-details');
+        if(key==='amount')Object.assign(input,{type:'number',min:1,max:100});
+        else input.maxLength=60;
+        input.title=title;input.setAttribute('aria-label',title);input.value=a[key];
+        input.onchange=()=>{
+          const value=key==='text'?input.value.trim()||a.text:Math.min(100,Math.max(1,Math.round(+input.value)));
+          input.value=value;
+          modify(c=>c.eventId===id?{...c,actions:[{...c.actions[0],[key]:value},...c.actions.slice(1)]}:c);
+        };
+        el.append(input);
+      }
     }else if(textAction){
       const input=element('input','node-details');
       const linked=outputLabel(g.input);

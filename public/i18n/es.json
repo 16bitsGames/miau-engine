@@ -2188,5 +2188,13 @@
  "Mostrar barra de vida": "Mostrar barra de vida",
  "Virar para o inimigo ao golpear": "Girar hacia el enemigo al golpear",
  "Distância de parada": "Distancia de parada",
- "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Restaura el altar de la aldea y abre el paso para enfrentarte al Centinela en el Bosque de los Susurros."
+ "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Restaura el altar de la aldea y abre el paso para enfrentarte al Centinela en el Bosque de los Susurros.",
+ "Conquistas": "Logros",
+ "Conquista": "Logro",
+ "Desbloquear conquista": "Desbloquear logro",
+ "Pontos (G)": "Puntos (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "Crea desafíos con Eventos, Graph o scripts. Cada logro muestra un aviso y suma puntos al ranking global.",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "En Eventos, elige Variables y puntos y Desbloquear logro. En Graph, conecta el disparador a Desbloquear logro. Indica un nombre único y de 1 a 100 puntos.",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "En scripts, usa un nombre y un número literales. El valor predeterminado es 25 puntos. Ejemplo al ganar una partida",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "El nombre identifica el logro en el juego. Usa el mismo valor en todas las escenas. Las pruebas muestran una vista previa. Inicia sesión y juega desde el enlace publicado para puntuar una vez por cuenta y juego."
 }

@@ -2188,5 +2188,13 @@
  "Mostrar barra de vida": "Lebensbalken anzeigen",
  "Virar para o inimigo ao golpear": "Beim Schlag zum Gegner drehen",
  "Distância de parada": "Halteabstand",
- "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Stelle den Dorfaltar wieder her und öffne den Durchgang zum Flüsterwald, um dich dem Wächter zu stellen."
+ "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Stelle den Dorfaltar wieder her und öffne den Durchgang zum Flüsterwald, um dich dem Wächter zu stellen.",
+ "Conquistas": "Erfolge",
+ "Conquista": "Erfolg",
+ "Desbloquear conquista": "Erfolg freischalten",
+ "Pontos (G)": "Punkte (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "Erstelle Herausforderungen mit Ereignissen, Graph oder Skripten. Jeder Erfolg zeigt eine Meldung und bringt Punkte für die globale Rangliste.",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "Wähle unter Ereignisse die Kategorie Variablen und Punkte und dann Erfolg freischalten. Verbinde in Graph den Auslöser mit Erfolg freischalten. Gib einen eindeutigen Namen und 1 bis 100 Punkte an.",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "Verwende im Skript einen festen Namen und eine feste Zahl. Standard sind 25 Punkte. Beispiel für einen Sieg",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "Der Name kennzeichnet den Erfolg im Spiel. Verwende in allen Szenen denselben Wert. Tests zeigen eine Vorschau. Melde dich an und spiele über den veröffentlichten Link, um einmal pro Konto und Spiel Punkte zu erhalten."
 }

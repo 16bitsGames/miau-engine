@@ -56,7 +56,8 @@ function environment(){
     getKeyDown:k=>Input.getKey(k)&&!previous.includes(k.toLowerCase()),
     getKeyUp:k=>!Input.getKey(k)&&previous.includes(k.toLowerCase())
   };
-  const Game={damagePlayer:n=>send('effect','damagePlayer',n),completeMission:()=>send('effect','completeMission',true),quit:()=>send('effect','quitGame',true)};
+  const unlockAchievement=(name,points=25)=>send('effect','unlockAchievement',name,points);
+  const Game={unlockAchievement,UnlockAchievement:unlockAchievement,damagePlayer:n=>send('effect','damagePlayer',n),completeMission:()=>send('effect','completeMission',true),quit:()=>send('effect','quitGame',true)};
   const UI={set:(key,value)=>send('effect','hudValue',key,value),message:text=>send('effect','message',String(text)),addScore:n=>send('effect','score',n)};
   const Audio={play:name=>send('effect','sound',name)};
   const Scene={load:name=>send('effect','scene',name),find:name=>scene.find(o=>o.name===name||o.id===name),get player(){return scene[0]}};

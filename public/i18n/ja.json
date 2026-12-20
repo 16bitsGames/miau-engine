@@ -2188,5 +2188,13 @@
  "Mostrar barra de vida": "体力バーを表示",
  "Virar para o inimigo ao golpear": "攻撃時に敵の方を向く",
  "Distância de parada": "停止距離",
- "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "村の祭壇を修復し、ささやきの森への道を開いて、番人に挑もう。"
+ "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "村の祭壇を修復し、ささやきの森への道を開いて、番人に挑もう。",
+ "Conquistas": "実績",
+ "Conquista": "実績",
+ "Desbloquear conquista": "実績を解除",
+ "Pontos (G)": "ポイント (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "イベント、Graph、スクリプトでチャレンジを作成。実績解除の通知が表示され、世界ランキングにポイントが加算されます。",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "イベントの「変数とポイント」で「実績を解除」を選びます。Graph ではトリガーを「実績を解除」に接続します。固有の名前と1〜100ポイントを指定します。",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "スクリプトでは名前と数値を直接記述します。既定値は25ポイントです。対戦に勝った場合の例",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "ゲーム内では名前で実績を識別します。全シーンで同じ値を使用してください。テストではプレビューのみ表示されます。ログインして公開リンクからプレイすると、ゲームごとに各アカウントで一度だけ加算されます。"
 }

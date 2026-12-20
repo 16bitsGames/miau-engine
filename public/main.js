@@ -1,3 +1,4 @@
+import {trackDemo,milestone,customAchievement} from './achievements.js';
 import {exampleIds,exampleWorld} from './example-rooms.js';
 import {createRifle} from './first-person-rifle.js';
 import {createScore,effectFiles} from './game-audio.js';
@@ -30,6 +31,8 @@ import {isTennis,tennisExample} from './tennis.js';
 import {startTennis} from './tennis-view.js';
 import {isFootball,footballExample} from './football.js';
 import {startFootball} from './football-view.js';
+import {isBasketball,basketballExample} from './basketball.js';
+import {startBasketball} from './basketball-view.js';
 let sportGame;
 let poolGame;
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
@@ -252,7 +255,7 @@ const exampleKey=pageQuery.get('exemplo');
 const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
-const showInvite=(portMatch || (playExample && ['sinuca','ambar','tenis','futebol'].includes(exampleKey))) && pageQuery.has('arena');
+const showInvite=(portMatch || (playExample && ['sinuca','ambar','tenis','futebol','basquete'].includes(exampleKey))) && pageQuery.has('arena');
 if(showInvite){
   roomId ||= T.MathUtils.generateUUID().toLowerCase();
   const url=new URL(location.href);
@@ -272,6 +275,7 @@ const collaborationId = pageQuery.get('colaboracao');
 const collaborationPath = collaborationId && 'account/shared-drafts/'+encodeURIComponent(pageQuery.get('dono') ?? '')+'/'+encodeURIComponent(collaborationId);
 let draftRevision, viewingDraft = false;
 let account;
+if(!html5Game&&!shared&&exampleKey)trackDemo(exampleKey,()=>account);
 let publication;
 let savedScene;
 let autosaveTimer, lastProjectEdit;
@@ -3078,6 +3082,7 @@ function presentEventEffect(action) {
     task?.catch(()=>presentEventEffect({action:'showMessage',text:'Tela cheia indisponível.'}));
     return Boolean(task);
   }
+  if(action.action==='unlockAchievement'){customAchievement(action.text,action.amount,html5Game?null:shared,account);return true}
   if(action.action==='quitGame')return requestGameExit();
   if(action.action==='cameraOn'||action.action==='cameraOff')return !usesPlayer()&&sceneCamera.switchCamera(action.target,action.action==='cameraOn');
   if(action.action==='playTween')return tweens.play(action.target,action.slot);
@@ -3428,6 +3433,7 @@ function reset(keepCheckpoint=false,serverTransition=false) {
     playCameraYaw=0;firstPersonPitch=.32;
   }
   if(playing&&isTennis(objects))sportGame=startTennis(scene,avatar,canvas,roomId?input=>multiplayer?.sport('tennis',input):null);
+  else if(playing&&isBasketball(objects))sportGame=startBasketball(scene,avatar,canvas,roomId?input=>multiplayer?.sport('basketball',input):null);
   else if(playing&&isFootball(objects))sportGame=startFootball(scene,avatar,canvas,roomId?input=>multiplayer?.sport('football',input):null);
   if(playing)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
     playCameraYaw=-angle;
@@ -5118,7 +5124,7 @@ function showDuel(next){
 }
 function applyRoomSelf(state) {
   if(state)amberGame?.sync(state.amber,state.amberError);else amberGame?.disconnect();
-  sportGame?.sync(state?.tennis??state?.football);
+  sportGame?.sync(state?.tennis??state?.football??state?.basketball);
   poolGame?.sync(state?.pool);
   if (!state) {
     clearVehicles();
@@ -5667,6 +5673,7 @@ const scriptHost=setupScripts({
   runEvent:id=>!roomId&&encounters.runEvent(id),
   signal:name=>!roomId&&encounters.playerEvent('scriptSignal',name),
   effect(kind,value,slot){
+    if(kind==='unlockAchievement'&&playing)return customAchievement(value,slot,html5Game?null:shared,account);
     if(kind==='quitGame')return requestGameExit();
     if(!playing)return;
     if(kind==='playTween'||kind==='stopTween'){
@@ -5828,6 +5835,15 @@ renderer.setAnimationLoop(now=>{
     }
   }
   if(playing)scoreAudio.update(battleActive);
+  if(playing && !shared && !html5Game){
+    const vars=encounters.variables;
+    switch(exampleKey){
+      case 'lumina': milestone(exampleKey,collected.size>=1,collected.size>=3);break;
+      case 'kiko': milestone(exampleKey,vars.get('chamas0')>=1,vars.get('chamas2')>=3);break;
+      case 'graph': milestone(exampleKey,vars.get('energia')===1,playerProgress.points>=100);break;
+      case 'porto': milestone(exampleKey,playerProgress.points>=100,playerProgress.points>=500);break;
+    }
+  }
   updateCharacterActions(animationTime);
   updateCurrentIndicator();
   shotVisuals.update(dt);
@@ -6061,6 +6077,8 @@ async function initialize() {
       } else if(id==='cofre'){
         const {vaultExample}=await import('./examples/cofre.js');
         demo=vaultExample();
+      } else if(id==='basquete'){
+        demo=basketballExample(makeId);
       } else if(id==='futebol'){
         demo=footballExample(makeId);
       } else if(id==='tenis'){

@@ -39,6 +39,7 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#preview">Preview e navegação livre</a></li>
 <li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
 <li><a href="#project-files">Exportar e importar projetos</a></li>
+<li><a href="#achievements">Conquistas</a></li>
 <li><a href="#tween">Tween</a></li>
 <li><a href="#graph">Miau Graph · Programação por blocos</a></li>
 <li><a href="#encadear">Encadear eventos e chamar por ID</a></li>
@@ -285,6 +286,12 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>No menu do editor, escolha Exportar projeto para baixar a versão atual em .miau.json. Em Meus projetos, cada cartão exporta a versão salva.</p>
 <p>Na outra instalação, entre na conta, escolha Importar projeto e abra o novo rascunho. O arquivo inclui cenas, scripts, eventos, Graph e recursos usados. O link publicado e os colaboradores ficam na instalação original.</p>
 </section>
+<section id="achievements"><h2>Conquistas</h2>
+<p>Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.</p>
+<p>Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida</p>
+<pre><code>Game.unlockAchievement("First Win", 50);</code></pre>
+<p>O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.</p>
+<a href="/ranking.html">Ranking</a></section>
 <section id="tween"><h2>Tween</h2>
 <p>Em Propriedades, use Adicionar Componente. A lista mostra opções compatíveis. Use × para remover um componente. Só Tween aceita duas instâncias. Em Eventos e Graph, escolha Tween 1 ou Tween 2. Em scripts, use getComponent("Tween") ou getComponent("Tween2").</p>
 <p>3D · Escolha posição, escala ou rotação em graus e informe o destino absoluto nos eixos X, Y e Z. Para Fade, ajuste a opacidade final de 0 (invisível) a 1 (opaco) e, se desejar, a cor final. A colisão continua ativa.</p>

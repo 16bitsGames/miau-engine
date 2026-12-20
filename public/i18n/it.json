@@ -2188,5 +2188,13 @@
  "Mostrar barra de vida": "Mostra barra della salute",
  "Virar para o inimigo ao golpear": "Girati verso il nemico quando colpisci",
  "Distância de parada": "Distanza di arresto",
- "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Ripristina l’altare del villaggio e apri il passaggio per affrontare la Sentinella nella Foresta dei Sussurri."
+ "Restaure o altar da vila e abra a passagem para enfrentar a Sentinela na Floresta dos Sussurros.": "Ripristina l’altare del villaggio e apri il passaggio per affrontare la Sentinella nella Foresta dei Sussurri.",
+ "Conquistas": "Obiettivi",
+ "Conquista": "Obiettivo",
+ "Desbloquear conquista": "Sblocca obiettivo",
+ "Pontos (G)": "Punti (G)",
+ "Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.": "Crea sfide con Eventi, Graph o script. Ogni obiettivo mostra un avviso e aggiunge punti alla classifica globale.",
+ "Em Eventos, selecione Variáveis e pontos e depois Desbloquear conquista. No Graph, conecte o gatilho ao bloco Desbloquear conquista. Informe um nome único e de 1 a 100 pontos.": "In Eventi scegli Variabili e punti e Sblocca obiettivo. In Graph collega il trigger a Sblocca obiettivo. Inserisci un nome univoco e da 1 a 100 punti.",
+ "Em scripts, use um nome e um número literais. O padrão é 25 pontos. Exemplo ao vencer uma partida": "Negli script usa un nome e un numero letterali. Il valore predefinito è 25 punti. Esempio per una vittoria",
+ "O nome identifica a conquista no jogo. Use o mesmo valor em todas as cenas. Testes mostram uma prévia. Para pontuar, entre na conta e jogue pelo link publicado. Cada conquista conta uma vez por conta e por jogo.": "Il nome identifica l’obiettivo nel gioco. Usa lo stesso valore in tutte le scene. I test mostrano un’anteprima. Accedi e gioca dal link pubblicato per ottenere punti una volta per account e gioco."
 }

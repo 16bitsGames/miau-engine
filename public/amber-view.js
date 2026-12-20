@@ -1,3 +1,4 @@
+import {countAction} from './achievements.js';
 import * as T from 'three';
 import {Islands,names,colors,decode,key,trace,noise,inside} from './amber.js';
 
@@ -104,6 +105,7 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
   </style><section><strong>ILHAS DE ÂMBAR</strong><div></div><small></small></section><div class="amber-tip"></div><div class="amber-bar"><span></span><nav></nav><small>Esquerdo · remover　 Direito · construir　 1–9 · escolher　 F · voo　 V · vista aérea</small></div>`;
   canvas.parentElement.append(ui);
   const get=q=>ui.querySelector(q),ctrl=new AbortController();
+  const pendingBlocks=new Set();
   let aerial=false,flying=false,eyeHalf=.615,selected=7,ready=!send,notice='',until=0,aim,dir,held,last=0;
   const focus=new T.Vector3();
   let zoom=1;
@@ -139,8 +141,8 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
     until=0;
     const action={operation,item:selected,target:aim?.hit,dir};
     if(window.AudioContext){audio??=new AudioContext();if(audio.state==='suspended')audio.resume()}
-    if(send)send(action);
-    else if(world.apply(action,p.toArray(),[p.toArray()],eyeHalf)){rebuild();chime(operation==='mine'?180:380)}
+    if(send){if(operation==='place')pendingBlocks.add(aim.prev);send(action)}
+    else if(world.apply(action,p.toArray(),[p.toArray()],eyeHalf)){if(operation==='place')countAction('ambar',20);rebuild();chime(operation==='mine'?180:380)}
     else notify(operation==='mine'?'A base da ilha não pode ser removida':'Mire novamente na superfície')
   }
   const opts={signal:ctrl.signal,capture:true};
@@ -161,7 +163,9 @@ export function startAmber(scene,avatar,canvas,send,editor=false){
     disconnect(){ready=false;held=null},
     connection(text){if(!ready)get('.amber-tip').textContent=text},
     sync(data,error){
-      if(error)notify(error);
+      if(error){pendingBlocks.clear();notify(error)}
+      if(data?.full)pendingBlocks.clear();
+      else if(data)for(const [k,n] of data.changes)if(n&&pendingBlocks.delete(k))countAction('ambar',20);
       if(!data)return;
       if(data.full)world=new Islands();
       else if(data.changes.length)chime(data.changes[0][1]?380:180);

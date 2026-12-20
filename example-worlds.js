@@ -18,6 +18,9 @@ export async function exampleProject(world){
   } else if(id==='cofre'){
     const {vaultExample}=await import('./public/examples/cofre.js');
     demo=vaultExample();
+  } else if(id==='basquete'){
+    const {basketballExample}=await import('./public/basketball.js');
+    demo=basketballExample(makeId);
   } else if(id==='futebol'){
     const {footballExample}=await import('./public/football.js');
     demo=footballExample(makeId);

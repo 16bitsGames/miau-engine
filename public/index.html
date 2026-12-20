@@ -50,7 +50,7 @@ if(document.documentElement.dataset.gameLoading){
 <header>
   <a class="brand" href="/" aria-label="Miau Engine, página inicial"><img class="logo" src="/miau.svg" width="34" height="34" alt=""> Miau Engine</a>
   <nav id="home-nav" aria-label="Navegação principal" hidden>
-    <a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/?aprender=1">Aprender</a><a href="/#comunidade">Comunidade</a>
+    <a href="/">Início</a><a href="/#recursos">Recursos</a><a href="/?aprender=1">Aprender</a><a href="/#comunidade">Comunidade</a><a href="/ranking.html" translate="no">🏆 Ranking</a>
   </nav>
   <input id="title" maxlength="80" value="Ilha dos cristais" aria-label="Nome do jogo">
   <div class="actions editor-toolbar">
@@ -141,6 +141,10 @@ if(document.documentElement.dataset.gameLoading){
         <article class="home-feature">
           <div class="home-feature-art"><img loading="lazy" src="/examples/home-graph.svg" width="900" height="400" alt="No Núcleo Zero, o portão verifica a energia e escolhe entre aguardar e mostrar um aviso."></div>
           <div><h3>Miau Graph</h3><p>Programe sem escrever código. Conecte blocos para verificar se há energia, abrir um portão ou avisar o jogador.</p><button type="button" disabled>Ver mais</button></div>
+        </article>
+        <article class="home-feature">
+          <div class="home-feature-art"><img loading="lazy" src="/examples/home-achievements.svg" width="900" height="400" alt=""></div>
+          <div><h3>Conquistas</h3><p>Crie desafios com Eventos, Graph ou scripts. Cada conquista exibe um aviso e soma pontos ao ranking global.</p><button type="button" disabled>Ver mais</button></div>
         </article>
         <article class="home-feature">
           <div class="home-feature-art"><img loading="lazy" src="/examples/home-publish.svg" width="900" height="400" alt=""></div>
@@ -245,6 +249,13 @@ if(document.documentElement.dataset.gameLoading){
           <div class="start-card-copy"><p class="start-genre">Construção cooperativa</p><h2 id="card-ambar">Ilhas de Âmbar</h2><p>Explore cavernas e construa com seus amigos usando blocos ilimitados.</p><span>Abrir exemplo ↗</span></div>
         </a>
         <div class="port-actions"><a href="/?exemplo=ambar&amp;jogar=1">Jogar solo</a><a href="/?exemplo=ambar&amp;jogar=1&amp;arena=1">Criar sala multiplayer</a></div>
+      </article>
+      <article class="start-card port-card" data-genre="sports">
+        <a href="/?exemplo=basquete" aria-labelledby="card-basquete">
+          <img loading="lazy" src="/examples/basquete.webp" width="760" height="430" alt="">
+          <div class="start-card-copy"><p class="start-genre">Esporte · Basquete 3 × 3</p><h2 id="card-basquete">Terraço 21</h2><p>Dispute a meia quadra no alto da cidade. Troque passes, pegue rebotes e acerte o tempo do arremesso.</p><span>Abrir exemplo ↗</span></div>
+        </a>
+        <div class="port-actions"><a href="/?exemplo=basquete&amp;jogar=1">Contra a CPU</a><a href="/?exemplo=basquete&amp;jogar=1&amp;arena=1">Criar sala multiplayer</a></div>
       </article>
       <article class="start-card port-card" data-genre="sports">
         <a href="/?exemplo=futebol" aria-labelledby="card-futebol">

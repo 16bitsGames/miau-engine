@@ -2230,5 +2230,15 @@
  "Está": "Is",
  "Não está": "Is not",
  "Estado": "State",
- "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Select the player or an enemy. Enter and exit fire once. While in state repeats at the chosen interval. In Graph, connect the purple Is in state output to If / Else. The callbacks below observe the character that owns the script."
+ "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Select the player or an enemy. Enter and exit fire once. While in state repeats at the chosen interval. In Graph, connect the purple Is in state output to If / Else. The callbacks below observe the character that owns the script.",
+ "Depurar Cena": "Debug Scene",
+ "Câmera livre": "Free camera",
+ "Recentrar": "Recenter",
+ "Arraste para olhar · WASD · Q / E · Shift": "Drag to look · WASD · Q / E · Shift",
+ "Arraste para mover · Rodinha para zoom": "Drag to pan · Scroll to zoom",
+ "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.": "In Preview or Play, press F8 to split the view. Click the free camera to navigate with WASD, Q and E. Hold Shift for speed. Drag to look and press R to recenter. In 2D, drag to pan and scroll to zoom. Click the game to control the player again.",
+ "Novidades": "What’s new",
+ "Entendi": "Got it",
+ "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.": "Use player and enemy states in Events, Graph and scripts.",
+ "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.": "In Preview or Play, press F8 to explore the scene with a free camera without moving the player."
 }

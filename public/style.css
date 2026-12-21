@@ -852,3 +852,35 @@ body.playing:not(.published-play) #open-game-exit:not([hidden]){position:fixed;t
 #character-status span{display:inline-block;margin-left:7px;line-height:20px;padding:0 7px;color:#ade5ff;background:#284160;border-radius:5px}
 #character-status :is([data-state=hit],[data-state=dead],[data-state=beingChased]){background:#602535;color:#ffced7}
 #character-status :is([data-state=attacking],[data-state=chasing]){background:#553a1f;color:#ffd98e}
+
+#debug-scene[aria-pressed=true]{background:#275b86;color:#fff;border-color:#74c6ff}
+body main.debug-split,body:not(.playing) #editor-layout.debug-split{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+body #editor-layout.debug-split>:is(aside,.editor-splitter){display:none}
+.debug-split #viewport{grid-column:1;grid-row:1;min-height:0}
+#debug-view{position:relative;min-width:0;min-height:0;overflow:hidden;grid-row:1;grid-column:2;border-left:3px solid #16191d;background:#242833;color:#f5f7ff}
+#debug-view :is(canvas,svg){position:absolute;inset:0;width:100%;height:100%;outline:none}
+#debug-view svg{pointer-events:none}
+#debug-view svg[hidden]{display:none}
+#debug-view.flat{background:linear-gradient(#211b49,#3c3266 55%,#25516a)}
+#debug-view.flat canvas{opacity:0}
+#debug-view canvas{cursor:grab;touch-action:none}
+#debug-view canvas:active{cursor:grabbing}
+#debug-view.focused::after{content:"";position:absolute;inset:0;border:2px solid #75ccff;pointer-events:none}
+#debug-view>div,#debug-view small{position:absolute;padding:6px 10px;display:flex;align-items:center;gap:8px;background:#161c29eb;font-size:13px;border-radius:8px}
+#debug-view>div{top:12px;right:12px}
+#debug-view small{bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;pointer-events:none}
+@media(max-width:850px){
+ body main.debug-split,body:not(.playing) #editor-layout.debug-split{grid-template-columns:1fr;grid-template-rows:repeat(2,42dvh)}
+ .debug-split #viewport{height:100%}
+ #debug-view{grid-column:1;grid-row:2;border:0;border-top:3px solid #16191d}
+}
+body.playing:not(.published-play):has(.debug-split) #open-game-exit{top:auto;bottom:52px;right:calc(50% + 12px);height:36px}
+@media(max-width:850px){body.playing:not(.published-play):has(.debug-split) #open-game-exit{top:60px;bottom:auto;right:12px}}
+
+#release-news{position:fixed;z-index:50;top:12vh;left:50%;transform:translateX(-50%);width:min(420px,92vw);max-height:80dvh;overflow:auto;background:#25292e;color:#edf3fa;border:1px solid #545e69;border-radius:10px;padding:18px;box-shadow:0 12px 46px #0009;text-align:left;font:14px/1.5 system-ui}
+#release-news div{display:flex;align-items:center;gap:12px;font-size:18px}
+#release-news button{display:block;margin-left:auto}
+#release-news a{display:block;margin-top:16px;color:#90d2ff;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+#release-news p{margin:5px 0 12px}
+#release-news code{color:#9ce5ce;font-size:12px;overflow-wrap:anywhere}
+body.playing #release-news,body:has(#show-scene-preview[aria-pressed=true]) #release-news{display:none}

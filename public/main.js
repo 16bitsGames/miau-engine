@@ -1,3 +1,4 @@
+import {setupSceneDebug} from './scene-debug.js';
 import {characterState,statusPanel} from './character-status.js';
 import {setupBadges,catalog as badgeCatalog,setCatalog} from './achievement-ui.js';
 import {configureAwards} from './achievements.js';
@@ -183,7 +184,7 @@ function disposeItem(group) {
     child.material.dispose();
   }
 }
-const {scene,camera,renderer,ambient,sun} = setup($('viewport'));
+const {scene,camera,renderer,ambient,sun,resize:resizeGame} = setup($('viewport'));
 const sceneCamera=createSceneCamera(scene);
 const cameraOverlay=$('scene-camera-overlay');
 let lastOverlay;
@@ -2428,6 +2429,8 @@ previewNavigation.addEventListener('wheel',event=>{
 function setScenePreview(active) {
   if (previewingScene===active) return;
   previewingScene = active;
+  $('debug-scene').hidden=!active;
+  if(!active)sceneDebug.close();
   $('viewport').classList.toggle('previewing-scene',active);
   $('show-scene-preview').setAttribute('aria-pressed',String(active));
   previewNavigation.hidden = !active;
@@ -3285,6 +3288,7 @@ function enterPlay(transition) {
   grid.visible=false;
   outline.visible=false;
   document.body.classList.add('playing');
+  $('debug-scene').hidden=Boolean(shared||playExample||html5Game||viewingDraft);
   document.body.classList.toggle('without-player',!usesPlayer());
   $('play').textContent=shared || viewingDraft ?'↻ Reiniciar':'■ Voltar ao editor';
   updatePlayCameraMode();
@@ -3292,6 +3296,8 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  sceneDebug.close();
+  $('debug-scene').hidden=true;
   if(!shared&&!playExample)$('open-game-exit').hidden=true;
   amberGame?.dispose();amberGame=null;
   sportGame?.dispose();sportGame=null;
@@ -3356,6 +3362,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  sceneDebug.reset();
   hitUntil=new WeakMap();motion.clear();attackingUntil.clear();
   amberGame?.dispose();amberGame=null;
   sportGame?.dispose();sportGame=null;
@@ -5639,6 +5646,13 @@ const vectorStage = setupVectorStage(vectorOverlay,(action,id)=>{
   }
 },tweens.poses);
 const vectorProjectionPoint = new T.Vector3();
+const sceneDebug=setupSceneDebug({
+  viewport:$('viewport'),scene,renderer,resize:resizeGame,avatar,fist,
+  release(){
+    releaseMouseLock();stopCameraDrag();automaticMousePress=null;
+    keys.clear();scriptKeys.clear();jumpRequested=false;
+  }
+});
 function renderVectorGame(now,previewPosition,view) {
   const mode2d = (playing || previewingScene) && vectorLayout?.mode==='2d';
   $('viewport').classList.toggle('vector-platform',mode2d);
@@ -5921,12 +5935,14 @@ renderer.setAnimationLoop(now=>{
   const equipped=playerProgress.weapon;
   drawRifle(playing && isFirstPerson() && health>0 && (equipped==='machine'||weaponById(equipped)?.base==='machine'),
     animationTime,shotTime,playerProgress.reloadUntil||0,['walk','run'].includes(playerPose.movement));
+  if(vectorLayout?.mode!=='2d')sceneDebug.frame(view,dt,now,false,playing&&usesPlayer()&&isFirstPerson()&&!sportGame,previewingScene?previewPosition:playing&&usesPlayer()&&!sportGame?avatar.position:null);
   const draw=playing && usesPlayer() && elevated()?renderElevated:renderStandard;
   if(playing && hitReactions.size)renderHits(draw,view,animationTime);
   else draw(view);
   healthBars.update(playing&&!roomId?objects:[],meshes,view,objectHealthStates);
   for (const visual of previewHidden) visual.visible = true;
   renderVectorGame(now,previewingScene ? previewSpawn : null,view);
+  if(vectorLayout?.mode==='2d')sceneDebug.frame(view,dt,now,true,false);
   if(revealGame && playing){
     revealGame=false;
     delete document.documentElement.dataset.gameLoading;
@@ -6033,6 +6049,17 @@ function frameObjects(items=objects) {
   controls.update();
 }
 $('frame-scene').onclick = ()=>{ if (!playing) { finishDrag(); frameObjects(selection.length ? selection : objects); } };
+
+function showReleaseNews(){
+  const news=$('release-news');
+  const key='miau:release:'+ (account?.id??'guest');
+  try {
+    if(localStorage.getItem(key)===news.dataset.version)return;
+    localStorage.setItem(key,news.dataset.version);
+  } catch {}
+  news.hidden=false;
+  news.onclick=e=>{if(e.target.closest('button'))news.hidden=true};
+}
 
 async function initialize() {
   $('play').disabled=true;
@@ -6242,6 +6269,7 @@ async function initialize() {
       $('edit-badges').disabled=false;
       savedScene = JSON.stringify(sceneData());
       accountSession.then(scheduleAutosave);
+      accountSession.then(showReleaseNews);
       if (vectorLayout?.mode==='2d') vectorEditor.show2D();
       if(pageQuery.get('exemplo')==='graph')graph.open();
       if(pageQuery.get('exemplo')==='kiko' && pageQuery.has('evento')){

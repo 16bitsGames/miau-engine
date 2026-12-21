@@ -67,6 +67,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="edit-badges" type="button" disabled><span aria-hidden="true">🏆</span> Conquistas</button>
       <button id="open-game-settings" type="button">Objetivos e HUD</button>
       <button id="open-lighting" type="button">Iluminação</button>
+      <button id="debug-scene" title="F8" type="button" aria-pressed="false" hidden>Depurar Cena</button>
       <button id="play" type="button" class="primary" disabled>▶ Testar jogo</button>
     </div>
     <div class="toolbar-group toolbar-publication" role="group" aria-labelledby="toolbar-publication-label">
@@ -1163,4 +1164,13 @@ import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(err
   status.append(retry);
 });
 </script>
+<aside id="release-news" data-version="0.0.9.1" hidden aria-labelledby="news-heading">
+  <div><strong id="news-heading">Novidades</strong> <code translate="no">0.0.9.1</code><button type="button" aria-label="Fechar">×</button></div>
+  <a href="/manual.html#character-status-doc" target="_blank" rel="noopener">Estado dos personagens</a>
+  <p>Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.</p>
+  <code translate="no">this.gameObject.hasStatus(CharacterStatus.Hit)</code>
+  <a href="/manual.html#debug-scene" target="_blank" rel="noopener">Depurar Cena</a>
+  <p>Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.</p>
+  <button type="button" class="primary">Entendi</button>
+</aside>
 </body></html>

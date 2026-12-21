@@ -2230,5 +2230,15 @@
  "Está": "是",
  "Não está": "不是",
  "Estado": "状态",
- "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "选择玩家或敌人。进入和离开各触发一次，状态持续期间按间隔重复触发。在Graph中将状态判断的紫色输出接到条件分支。以下方法监听挂载脚本的角色。"
+ "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "选择玩家或敌人。进入和离开各触发一次，状态持续期间按间隔重复触发。在Graph中将状态判断的紫色输出接到条件分支。以下方法监听挂载脚本的角色。",
+ "Depurar Cena": "调试场景",
+ "Câmera livre": "自由相机",
+ "Recentrar": "重新居中",
+ "Arraste para olhar · WASD · Q / E · Shift": "拖动查看 · WASD · Q / E · Shift",
+ "Arraste para mover · Rodinha para zoom": "拖动平移 · 滚轮缩放",
+ "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.": "在预览或测试中按F8分屏。点击自由相机后用WASD、Q和E移动，Shift加速，拖动查看，R重新居中。2D模式可拖动和滚轮缩放。点击游戏即可恢复角色控制。",
+ "Novidades": "更新内容",
+ "Entendi": "知道了",
+ "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.": "在事件、Graph 和脚本中使用玩家和敌人的状态。",
+ "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.": "预览或试玩时按 F8，即可使用自由相机查看场景，无需移动玩家。"
 }

@@ -2217,5 +2217,15 @@
  "Está": "Está",
  "Não está": "Não está",
  "Estado": "Estado",
- "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script."
+ "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.",
+ "Depurar Cena": "Depurar Cena",
+ "Câmera livre": "Câmera livre",
+ "Recentrar": "Recentrar",
+ "Arraste para olhar · WASD · Q / E · Shift": "Arraste para olhar · WASD · Q / E · Shift",
+ "Arraste para mover · Rodinha para zoom": "Arraste para mover · Rodinha para zoom",
+ "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.": "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.",
+ "Novidades": "Novidades",
+ "Entendi": "Entendi",
+ "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.": "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.",
+ "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.": "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador."
 }

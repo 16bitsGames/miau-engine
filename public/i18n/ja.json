@@ -2230,5 +2230,15 @@
  "Está": "一致",
  "Não está": "不一致",
  "Estado": "状態",
- "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "プレイヤーか敵を選択します。開始と終了は一度だけ、継続中は設定間隔で発火します。Graphで状態判定の紫の出力を条件分岐につなぎます。以下のメソッドはスクリプトを持つキャラクターを監視します。"
+ "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "プレイヤーか敵を選択します。開始と終了は一度だけ、継続中は設定間隔で発火します。Graphで状態判定の紫の出力を条件分岐につなぎます。以下のメソッドはスクリプトを持つキャラクターを監視します。",
+ "Depurar Cena": "シーンをデバッグ",
+ "Câmera livre": "自由カメラ",
+ "Recentrar": "中央に戻す",
+ "Arraste para olhar · WASD · Q / E · Shift": "ドラッグで視点移動 · WASD · Q / E · Shift",
+ "Arraste para mover · Rodinha para zoom": "ドラッグで移動 · ホイールで拡大縮小",
+ "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.": "プレビューまたはテスト中にF8で画面を分割します。自由カメラをクリックし、WASDとQ、Eで移動します。Shiftで加速し、ドラッグで向きを変更し、Rで中央に戻ります。2Dではドラッグとホイールを使います。ゲームをクリックすると操作が戻ります。",
+ "Novidades": "新着情報",
+ "Entendi": "閉じる",
+ "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.": "プレイヤーと敵の状態をイベント、Graph、スクリプトで利用できます。",
+ "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.": "プレビューやテストプレイ中に F8 を押すと、プレイヤーを動かさずに自由なカメラでシーンを確認できます。"
 }

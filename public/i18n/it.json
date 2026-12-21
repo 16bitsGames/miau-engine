@@ -2230,5 +2230,15 @@
  "Está": "È",
  "Não está": "Non è",
  "Estado": "Stato",
- "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Scegli il giocatore o un nemico. Entrata e uscita scattano una volta. La permanenza si ripete a intervalli. In Graph collega l’uscita viola del controllo a Se / Altrimenti. I metodi osservano il personaggio dello script."
+ "Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.": "Scegli il giocatore o un nemico. Entrata e uscita scattano una volta. La permanenza si ripete a intervalli. In Graph collega l’uscita viola del controllo a Se / Altrimenti. I metodi osservano il personaggio dello script.",
+ "Depurar Cena": "Debug scena",
+ "Câmera livre": "Telecamera libera",
+ "Recentrar": "Ricentra",
+ "Arraste para olhar · WASD · Q / E · Shift": "Trascina per guardare · WASD · Q / E · Shift",
+ "Arraste para mover · Rodinha para zoom": "Trascina per spostare · Rotella per zoom",
+ "Em Preview ou Testar jogo, use F8 para dividir a tela. Clique na câmera livre para navegar com WASD, Q e E. Shift acelera. Arraste para olhar e use R para recentrar. Em 2D, arraste e use a rodinha. Clique no jogo para voltar a controlar o personagem.": "In anteprima o in prova, F8 divide lo schermo. Fai clic sulla telecamera libera e usa WASD, Q ed E. Shift accelera. Trascina per guardare e premi R per ricentrare. In 2D trascina e usa la rotella. Fai clic sul gioco per riprendere il controllo.",
+ "Novidades": "Novità",
+ "Entendi": "Ho capito",
+ "Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.": "Usa gli stati del giocatore e dei nemici in Eventi, Graph e script.",
+ "Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.": "In anteprima o durante il test, premi F8 per esplorare la scena con una telecamera libera senza muovere il giocatore."
 }

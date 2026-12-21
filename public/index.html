@@ -1151,11 +1151,20 @@ if(document.documentElement.dataset.gameLoading){
     </section>
 </template>
 <aside id="release-news" data-version="0.0.9.2" hidden aria-labelledby="news-heading">
-  <div><strong id="news-heading">Novidades</strong> <code translate="no">0.0.9.2</code><button type="button" aria-label="Fechar">×</button></div>
+  <div><strong id="news-heading">Novidades</strong><button type="button" aria-label="Fechar">×</button></div>
+  <article data-release="0.0.9.1"><code translate="no">0.0.9.1</code>
+  <a href="/manual.html#character-status-doc" target="_blank" rel="noopener">Estado dos personagens</a>
+  <p>Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.</p>
+  <code translate="no">this.gameObject.hasStatus(CharacterStatus.Hit)</code>
+  <a href="/manual.html#debug-scene" target="_blank" rel="noopener">Depurar Cena</a>
+  <p>Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.</p>
+  </article>
+  <article data-release="0.0.9.2"><code translate="no">0.0.9.2</code>
   <a href="/?aprender=1" target="_blank" rel="noopener">Aprender</a>
   <p>Os exemplos agora usam o idioma escolhido ou inglês quando não há tradução.</p>
   <strong>Sobre</strong>
   <p>Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.</p>
+  </article>
   <button type="button" class="primary">Entendi</button>
 </aside>
 <script type="module">

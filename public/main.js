@@ -6054,12 +6054,18 @@ $('frame-scene').onclick = ()=>{ if (!playing) { finishDrag(); frameObjects(sele
 function showReleaseNews(){
   const news=$('release-news');
   const key='miau:release:'+ (account?.id??'guest');
-  try {
-    if(localStorage.getItem(key)===news.dataset.version)return;
-    localStorage.setItem(key,news.dataset.version);
-  } catch {}
+  const releases=[...news.querySelectorAll('[data-release]')];
+  let seen;
+  try {seen=localStorage.getItem(key)} catch {}
+  const last=releases.findIndex(entry=>entry.dataset.release===seen);
+  releases.forEach((entry,index)=>entry.hidden=index<=last);
+  if(last===releases.length-1)return;
   news.hidden=false;
-  news.onclick=e=>{if(e.target.closest('button'))news.hidden=true};
+  news.onclick=e=>{
+    if(!e.target.closest('button'))return;
+    news.hidden=true;
+    try {localStorage.setItem(key,news.dataset.version)} catch {}
+  };
 }
 
 async function initialize() {

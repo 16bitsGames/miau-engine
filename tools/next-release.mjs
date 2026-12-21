@@ -10,6 +10,6 @@ if (!live) throw Error('Versão publicada não encontrada');
 const next = live.replace(/\d+$/, n=>String(Number(n)+1));
 if(current===next) console.log('Versão já preparada',next);
 else if(current===live){
-  fs.writeFileSync(file,html.replaceAll(current,next));
+  fs.writeFileSync(file,html.replace(tag,match=>match.replace(current,next)));
   console.log('Nova versão',next);
 }else throw Error('Versões divergentes '+live+' / '+current);

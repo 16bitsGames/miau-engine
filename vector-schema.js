@@ -53,7 +53,7 @@ const animation = z.object({
 export const createVectorSceneSchema = eventRule=>z.object({
   mode:z.enum(['hud','2d']),
   animations:z.array(animation).max(8).optional(),
-  elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).max(24).optional()}))).max(512)
+  elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).optional()}))).max(512)
 }).refine(data=>new Set(data.elements.map(item=>item.id)).size===data.elements.length,'IDs de elementos vetoriais repetidos.')
   .refine(data=>{
     const clips=data.animations ?? [];

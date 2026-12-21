@@ -203,7 +203,7 @@ const dialogue=z.object({
 const placement = z.object({
   triggerEvent:z.object(eventIdentity).optional(),
   dialogue:dialogue.optional(),
-  eventRules:z.array(eventRule).max(24).optional(),
+  eventRules:z.array(eventRule).optional(),
   encounter:encounter.optional(),
   activation:z.object({channel:z.string().trim().min(1).max(40),startsDisabled:z.boolean().optional()}).optional(),
   features:z.object({pursue:pursueComponent.optional()}).optional(),
@@ -265,14 +265,14 @@ const sceneSchema = z.object({
   lighting:z.object({sky:z.string().regex(/^#[a-f0-9]{6}$/i),ambient:z.number().min(0).max(4),sun:z.number().min(0).max(5),
     shadows:z.boolean().optional(),sunColor:z.string().regex(/^#[a-f0-9]{6}$/i),fog:z.boolean(),visibility:z.number().min(10).max(150)}).partial().optional(),
   hud:z.object({health:z.boolean(),collectibles:z.boolean(),points:z.boolean(),inventory:z.boolean(),objectives:z.boolean(),objectivesAtStart:z.boolean()}).partial().optional(),
-  sceneRules:z.array(sceneEvent).max(24).optional(),
+  sceneRules:z.array(sceneEvent).optional(),
   playerSettings:z.object({enabled:z.boolean().optional(),weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
     jumpHeight:z.number().min(.2).max(8).optional(),jumpDuration:z.number().min(.25).max(2.5).optional(),
     maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform','elevated']),cameraDistance:z.number().min(6).max(36).optional(),appearance:appearanceSchema.optional(),
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),
       angle:z.number().min(10).max(140),startsOn:z.boolean()}).optional(),
     friendlyFire:z.boolean().optional(),meleeAssist:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
-  playerRules:z.array(eventRule.extend({event:z.enum([...statusTriggers,'manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
+  playerRules:z.array(eventRule.extend({event:z.enum([...statusTriggers,'manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).optional()
 })
   .refine(scene=>eventEntries(scene).every(({rule})=>!rule.actions||rule.actions.length||rule.graph),'Evento sem ações.')
   .refine(uniqueEvents,'IDs e nomes de eventos devem ser únicos na cena.')

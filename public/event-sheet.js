@@ -313,7 +313,6 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
     empty.hidden = rules.length>0;
     empty.textContent = zone ? 'Este objeto ainda não tem eventos.' : 'Nenhum evento para a cena inteira.';
     add.hidden=Boolean(focusId);
-    add.disabled = rules.length>=24;
     list.replaceChildren();
     for (const [index,rule] of rules.entries()) {
       const card = document.createElement('section');
@@ -679,7 +678,6 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
   add.onclick = ()=>{
     const zone = currentZone();
     const rules = rulesFor(zone);
-    if (rules.length>=24) return;
     saveRules(zone,[...rules,{event:zone?.behavior==='player' ? 'jump' : zone?.interfaceLayer ? 'uiStart' : zone ? 'enter' : 'start',chance:100,interval:12,
       actions:zone?.components?.tween||zone?.components?.tween2?[{action:'playTween',target:zone.id,slot:zone.components.tween?'tween':'tween2'}]:[{action:'enable',channel:rules[0]?.actions.find(action=>action.channel)?.channel ?? 'principal',execution:'all'}]}]);
     render();

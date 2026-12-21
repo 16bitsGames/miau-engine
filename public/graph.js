@@ -150,7 +150,6 @@ export function setupGraph({sources,isCharacter,sourceName,rulesFor,openEventShe
     }
     for(const {owner,rule} of entries)if(map.has(rule.eventId)){
       const rules=changes.get(owner)??rulesFor(owner).slice();
-      if(rules.length>=24){info.textContent='Limite de 24 eventos por objeto.';return}
       const copy=structuredClone(rule);
       delete copy.eventName;
       copy.eventId=map.get(rule.eventId);
@@ -672,7 +671,6 @@ export function setupGraph({sources,isCharacter,sourceName,rulesFor,openEventShe
     function add(make,target){
       menu.hidden=true;
       const rules=rulesFor(target);
-      if(rules.length>=24){info.textContent='Limite de 24 eventos em '+name(target)+'.';return}
       const {custom,delay,test,data,min,max,variable,a,b,...fields}=make(),g=world(point);
       while(entries.some(({rule:{graph:n}})=>Math.abs(n.x-g.x)<200&&Math.abs(n.y-g.y)<115))g.y+=150;
       const rule={event:'manual',interval:1,chance:100,actions:[],...fields,graph:{...g,custom,delay,test,data,min,max,variable,a,b}};

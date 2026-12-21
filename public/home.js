@@ -1,3 +1,4 @@
+import './about.js';
 import {t as translate} from './i18n.js';
 import { setupProjectDialogs } from './projects.js';
 import { fillCategorySelect, gameCategories } from './game-categories.js';

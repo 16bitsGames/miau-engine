@@ -1,3 +1,4 @@
+import './about.js';
 import {setupSceneDebug} from './scene-debug.js';
 import {characterState,statusPanel} from './character-status.js';
 import {setupBadges,catalog as badgeCatalog,setCatalog} from './achievement-ui.js';
@@ -5522,9 +5523,9 @@ const consolePublish = {
 for (const button of publishPage.querySelectorAll('button[data-console]')) {
   button.onclick = ()=>{
     const {platform,program,url} = consolePublish[button.dataset.console];
-    $('console-publish-heading').textContent = 'Publicar no '+platform;
+    $('console-publish-heading').textContent = translate('Publicar no {platform}').replace('{platform}',platform);
     $('console-publish-requirement').textContent =
-      `Para publicar no ${platform}, é preciso se cadastrar como desenvolvedor parceiro pelo ${program} e seguir as etapas de aprovação da plataforma.`;
+      translate('Para publicar no {platform}, cadastre-se pelo {program} e siga as etapas de aprovação da plataforma.').replace('{platform}',platform).replace('{program}',program);
     $('console-partner-program').href = url;
     $('console-publish-info').showModal();
   };
@@ -5569,7 +5570,7 @@ function updateGamepad(dt,dialog) {
   if (!frame) return;
   const {held,justPressed,lookX,lookY} = frame;
   if (dialog) {
-    if (['badges-dialog','game-exit-menu','inventory-dialog','dialogue-player'].includes(dialog.id)) navigateGameDialog(dialog,justPressed);
+    if (['engine-about','badges-dialog','game-exit-menu','inventory-dialog','dialogue-player'].includes(dialog.id)) navigateGameDialog(dialog,justPressed);
     return;
   }
   if (justPressed.menu) {

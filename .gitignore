@@ -2,3 +2,10 @@
 node_modules/
 *.log
 .env.deploy
+
+# Local PostgreSQL data, credentials and backups
+/MundoLab/postgres/
+.env.*
+!.env.example
+!.env.deploy.example
+*.dump

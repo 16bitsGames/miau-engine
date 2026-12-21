@@ -77,7 +77,7 @@ if(document.documentElement.dataset.gameLoading){
       <button id="report-game" type="button" hidden>Denunciar jogo</button>
     </div>
     <div class="toolbar-utilities">
-      <select data-language translate="no" aria-label="Language / Idioma" style="max-width:100%"></select>
+      <select data-language translate="no" aria-label="Language" style="max-width:100%"></select>
       <button id="open-account" type="button">Entrar</button>
       <button id="open-moderation" type="button" hidden>Moderação</button>
     </div>
@@ -745,9 +745,22 @@ if(document.documentElement.dataset.gameLoading){
   </form>
   <div id="badge-progress"></div><div id="badge-list"></div>
 </dialog>
+<dialog id="engine-about" aria-labelledby="about-heading">
+  <div class="dialog-head"><h2 id="about-heading">Sobre</h2><form method="dialog"><button aria-label="Fechar">×</button></form></div>
+  <img src="/miau.svg" width="82" height="82" alt="">
+  <strong translate="no">Miau Engine v. <span id="about-version"></span></strong>
+  <small>2026</small>
+  <p>Criado por Emerson Reis com muito amor ❤️ para seu filho Samuel Reis</p>
+  <address>
+    <b>Contatos:</b>
+    <a translate="no" href="mailto:emerson.areis@gmail.com">emerson.areis@gmail.com</a>
+    <a translate="no" href="mailto:emerson@miauengine.site">emerson@miauengine.site</a>
+  </address>
+  <p>Divirta-se acima de tudo!</p>
+</dialog>
 <dialog id="game-exit-menu" aria-labelledby="game-exit-heading">
   <div class="dialog-head"><h2 id="game-exit-heading">Opções do jogo</h2><form method="dialog"><button aria-label="Fechar opções">×</button></form></div>
-  <select data-language translate="no" aria-label="Language / Idioma"></select>
+  <select data-language translate="no" aria-label="Language"></select>
   <section id="room-menu" hidden>
     <button id="open-room" class="primary" type="button">Criar sala multiplayer</button>
     <div id="room-invite" hidden>
@@ -762,6 +775,7 @@ if(document.documentElement.dataset.gameLoading){
   <button id="view-badges" type="button"><span aria-hidden="true">🏆</span> Ver conquistas</button>
   <button id="restart-gamepad" type="button" hidden>Reiniciar jogo</button>
   <button id="leave-test-gamepad" type="button" hidden>Voltar ao editor</button>
+    <button type="button" data-about aria-haspopup="dialog" aria-controls="engine-about">Sobre</button>
   <a id="leave-game" class="dialog-link" href="/#jogos">Sair do jogo</a>
 </dialog>
 <input id="project-file" type="file" accept=".json,application/json" hidden>
@@ -786,6 +800,7 @@ if(document.documentElement.dataset.gameLoading){
     <button type="button" id="export-project" hidden>Exportar projeto</button>
     <hr>
     <a class="dialog-link" href="/manual.html" target="_blank" rel="noopener">Manual</a>
+    <button type="button" data-about aria-haspopup="dialog" aria-controls="engine-about">Sobre</button>
     <a class="dialog-link" href="/">Fechar</a>
   </nav>
 </dialog>
@@ -1101,9 +1116,9 @@ if(document.documentElement.dataset.gameLoading){
     <form method="dialog"><button type="submit" aria-label="Fechar informações">×</button></form>
   </div>
   <p id="console-publish-requirement"></p>
-  <p>A Alchemy Games pode orientar você sobre o cadastro e as etapas de preparação do seu jogo para o console.</p>
+  <p>A Publicadora parceira pode orientar você sobre o cadastro e a preparação do jogo para consoles.</p>
   <div class="console-publish-links">
-    <a class="dialog-link primary" href="https://www.alchemy.games/" target="_blank" rel="noopener noreferrer">Falar com a Alchemy Games ↗</a>
+    <a class="dialog-link primary" href="https://www.alchemy.games/" target="_blank" rel="noopener noreferrer">Falar com a Publicadora parceira ↗</a>
     <a id="console-partner-program" class="dialog-link" target="_blank" rel="noopener noreferrer">Programa oficial ↗</a>
   </div>
 </dialog>
@@ -1135,6 +1150,14 @@ if(document.documentElement.dataset.gameLoading){
       </div>
     </section>
 </template>
+<aside id="release-news" data-version="0.0.9.2" hidden aria-labelledby="news-heading">
+  <div><strong id="news-heading">Novidades</strong> <code translate="no">0.0.9.2</code><button type="button" aria-label="Fechar">×</button></div>
+  <a href="/?aprender=1" target="_blank" rel="noopener">Aprender</a>
+  <p>Os exemplos agora usam o idioma escolhido ou inglês quando não há tradução.</p>
+  <strong>Sobre</strong>
+  <p>Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.</p>
+  <button type="button" class="primary">Entendi</button>
+</aside>
 <script type="module">
 import {initLanguages} from "./i18n.js";
 await initLanguages();
@@ -1164,13 +1187,5 @@ import(home ? '/home.js' : '/main.js?v=terrain-color-picker-20261209').catch(err
   status.append(retry);
 });
 </script>
-<aside id="release-news" data-version="0.0.9.1" hidden aria-labelledby="news-heading">
-  <div><strong id="news-heading">Novidades</strong> <code translate="no">0.0.9.1</code><button type="button" aria-label="Fechar">×</button></div>
-  <a href="/manual.html#character-status-doc" target="_blank" rel="noopener">Estado dos personagens</a>
-  <p>Use os estados do jogador e dos inimigos em Eventos, Graph e scripts.</p>
-  <code translate="no">this.gameObject.hasStatus(CharacterStatus.Hit)</code>
-  <a href="/manual.html#debug-scene" target="_blank" rel="noopener">Depurar Cena</a>
-  <p>Em Preview ou Testar jogo, pressione F8 para explorar a cena com uma câmera livre sem mover o jogador.</p>
-  <button type="button" class="primary">Entendi</button>
-</aside>
+
 </body></html>

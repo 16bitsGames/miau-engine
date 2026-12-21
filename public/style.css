@@ -884,3 +884,12 @@ body.playing:not(.published-play):has(.debug-split) #open-game-exit{top:auto;bot
 #release-news p{margin:5px 0 12px}
 #release-news code{color:#9ce5ce;font-size:12px;overflow-wrap:anywhere}
 body.playing #release-news,body:has(#show-scene-preview[aria-pressed=true]) #release-news{display:none}
+
+#engine-about{width:min(410px,92vw);text-align:center;line-height:1.55}
+#engine-about img{display:block;margin:0 auto 10px}
+#engine-about strong{font-size:1.35rem}
+#engine-about small{display:block;color:#b8c5d6}
+#engine-about p{max-width:32ch;margin:18px auto;text-wrap:balance}
+#engine-about address{display:grid;gap:4px;padding:14px 6px;border-radius:8px;background:#0002;font-style:normal}
+#engine-about a{color:#93d2ff;text-underline-offset:3px;overflow-wrap:anywhere}
+#engine-about p:last-child{color:#a4e6d1;font-weight:650;margin-bottom:6px}

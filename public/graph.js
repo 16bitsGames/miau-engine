@@ -1,3 +1,5 @@
+import {statusTriggers} from './character-status.js';
+import {statusTargets,initialStatus,choices as statusChoices,switchTarget} from './status-fields.js';
 import {catalog as badgeCatalog,badgeOptions} from './achievement-ui.js';
 import {arithmetic,comparisons,logic,numberFields,setNumber} from './graph-numbers.js';
 import {objectProperty,readableProperty} from './object-properties.js';
@@ -25,8 +27,8 @@ const hint='Arraste o fundo para navegar · Rodinha para zoom · Botão direito 
 const coords=(x,y)=>({x:Math.round(x),y:Math.round(y)});
 const booleanActions=['createBoolean','setBoolean'];
 const variableActions=['createVariable','setVariable','addVariable'];
-const dataLabels={variable:'Ler variável',random:'Sortear número',health:'Vida do jogador',maxHealth:'Vida máxima do jogador',points:'Pontos do jogador'};
-export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene,writeRules,replayEdit,selected,show3D,identifyEvents,copyIds}){
+const dataLabels={status:'Está no estado',variable:'Ler variável',random:'Sortear número',health:'Vida do jogador',maxHealth:'Vida máxima do jogador',points:'Pontos do jogador'};
+export function setupGraph({sources,isCharacter,sourceName,rulesFor,openEventSheet,editScene,writeRules,replayEdit,selected,show3D,identifyEvents,copyIds}){
   const tab=$('open-graph'),panel=$('graph-editor'),board=$('graph-board'),plane=$('graph-plane');
   const nodes=$('graph-nodes'),svg=$('graph-lines'),ownerSelect=$('graph-owner'),menu=$('graph-menu');
   const search=menu.querySelector('input'),results=menu.querySelector('div'),info=$('graph-info');
@@ -214,10 +216,10 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
     const textAction=kind==='action'&&['consoleLog','showMessage'].includes(a?.action);
     const gate=logic[g.data],comparison=comparisons[g.data];
     const booleanRead=g.data==='booleanVariable';
-    const booleanOutput=Boolean(comparison||gate||booleanRead);
+    const booleanOutput=Boolean(g.data==='status'||comparison||gate||booleanRead);
     const booleanWrite=kind==='action'&&booleanActions.includes(a?.action);
     const op=arithmetic[g.data]??comparison;
-    const title=booleanRead?translate('Ler variável booleana'):gate?gate.label:op?translate(op.label)+' · A '+op.symbol+' B':kind==='action'&&a?.customOnly?translate('Chamar Evento'):g.custom?translate('Evento personalizado'):g.data==='variable'?translate('Ler variável'):g.data==='random'?translate('Sortear número'):g.data?'Obter '+dataLabels[g.data].toLowerCase():kind==='trigger'?labels(triggers(owner)).get(r.event):kind==='action'?(a?.action==='setVariable'?translate('Gravar variável'):actions.get(a?.action)??'Chamada manual'):kind==='test'?'Se / Senão':'Aguardar';
+    const title=g.data==='status'?translate('Está no estado'):booleanRead?translate('Ler variável booleana'):gate?gate.label:op?translate(op.label)+' · A '+op.symbol+' B':kind==='action'&&a?.customOnly?translate('Chamar Evento'):g.custom?translate('Evento personalizado'):g.data==='variable'?translate('Ler variável'):g.data==='random'?translate('Sortear número'):g.data?'Obter '+dataLabels[g.data].toLowerCase():kind==='trigger'?labels(triggers(owner)).get(r.event):kind==='action'?(a?.action==='setVariable'?translate('Gravar variável'):actions.get(a?.action)??'Chamada manual'):kind==='test'?'Se / Senão':'Aguardar';
     const el=element('article','graph-node '+kind);
     el.dataset.id=id;el.style.left=g.x+'px';el.style.top=g.y+'px';
     const bar=element('div','node-bar');
@@ -242,6 +244,19 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         patch(id,g.test?{test:{...g.test,[key]:next}}:{[key]:next});
       };
       return input;
+    }
+    if(g.data==='status'||statusTriggers.includes(r.event)){
+      const targets=statusTargets(sources(),isCharacter,name);
+      const ref=r.statusWatch??initialStatus(targets,owner);
+      const save=statusWatch=>modify(c=>c.eventId===id?{...c,statusWatch}:c);
+      for(const [key,options] of [['target',targets],['status',statusChoices(ref.target)]]){
+        const select=element('select','node-details');
+        select.setAttribute('aria-label',translate(key==='target'?'Personagem':'Estado'));
+        for(const [value,label] of options)select.add(new Option(key==='status'?translate(label):label,value));
+        select.value=ref[key];
+        select.onchange=()=>save(key==='target'?switchTarget(ref,select.value):{...ref,status:select.value});
+        el.append(select);
+      }
     }
     if(booleanRead||booleanWrite||g.data==='variable'||(kind==='action'&&variableActions.includes(a?.action))){
       const reading=booleanRead||g.data==='variable';
@@ -282,7 +297,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       const predicateGraph=pick(g.inputs?.predicate)?.rule.graph;
       const predicate=predicateGraph?.data;
       const source=comparisons[predicate];
-      el.append(element('div','node-condition',predicate==='booleanVariable'?predicateGraph.variable:source?translate(source.label)+' · A '+source.symbol+' B':logic[predicate]?.label??translate('Condição')));
+      el.append(element('div','node-condition',predicate==='status'?translate('Está no estado'):predicate==='booleanVariable'?predicateGraph.variable:source?translate(source.label)+' · A '+source.symbol+' B':logic[predicate]?.label??translate('Condição')));
       const box=element('div','node-test'),t=g.test;
       box.hidden=Boolean(g.inputs?.predicate);
       box.append(field('Consultar','source',t.source,[['variable','Variável'],['item','Item']]),field('Nome','name',t.name),
@@ -472,7 +487,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       select.setAttribute('aria-label',letter);
       const origin=pick(g.inputs?.[key])?.rule.graph;
       const source=origin?.data;
-      const linked=source==='booleanVariable'?origin.variable:logic[source]?.label??(comparisons[source]&&translate(comparisons[source].label));
+      const linked=source==='status'?translate('Está no estado'):source==='booleanVariable'?origin.variable:logic[source]?.label??(comparisons[source]&&translate(comparisons[source].label));
       if(linked){
         select.add(new Option(linked));
         select.disabled=true;
@@ -584,7 +599,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
       if((event==='manual'&&(!eventsOnly||target!==owner))||(!eventsOnly&&target!==owner&&!keyboard))continue;
       const shortcut=keyboard||['start','update'].includes(event);
       const group=shortcut?(target?'Jogador · Teclado':'Cena · Execução'):eventsOnly?name(target)+' · '+category:'Gatilhos · '+category;
-      (shortcut?quick:options).push([group,label,'trigger',()=>({event,...(event==='keyPressed'?{inputKey:'g'}:{})}),target]);
+      (shortcut?quick:options).push([group,label,'trigger',()=>({event,...(statusTriggers.includes(event)?{statusWatch:initialStatus(statusTargets(sources(),isCharacter,name),target)}:{}),...(event==='keyPressed'?{inputKey:'g'}:{})}),target]);
     }
     options.unshift(...quick);
     options.unshift(['Eventos',translate('Evento personalizado'),'trigger',()=>{
@@ -602,6 +617,7 @@ export function setupGraph({sources,sourceName,rulesFor,openEventSheet,editScene
         options.push([translate('Chamar evento personalizado'),eventName(rule),'action',()=>call(rule)]);
       }
       options.push(['Dados',translate('Sortear número'),'data',()=>({data:'random',min:0,max:1}),undefined,'Random Float Range Sorteio Aleatório']);
+      options.push(['Estado do personagem','Está no estado','data',()=>({data:'status',statusWatch:initialStatus(statusTargets(sources(),isCharacter,name),owner)}),undefined,'Character status']);
       for(const [data,gate] of Object.entries(logic)){
         options.push([translate('Lógica'),gate.label,'data',()=>({data}),undefined,'Logic Lógica']);
       }

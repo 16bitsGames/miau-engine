@@ -67,6 +67,10 @@ const isEffect = action=>Object.hasOwn(effectSwitches,action.action) || ['unlock
 export function tryActions(rule,options) {
   const {variables,channelTargets,setDoor,effect,report,items}=options;
   rule=resolveNumbers(rule,effect);
+  if(rule.statusCondition&&!effect?.hasStatus?.(rule.statusCondition)){
+    report?.('Condição de estado não atendida');
+    return false;
+  }
   const item = rule.itemCondition;
   if (item && (items?.get(item.item) ?? 0)<item.amount) {
     report?.('Item necessário no inventário');
@@ -144,7 +148,7 @@ function executeActions(rule,{variables,channelTargets,setEnabled,setDoor,effect
 
 export function runSceneEvents({rules,clock,states,variables,channelTargets,setEnabled,effect,diagnose}) {
   for (const [index,rule] of rules.entries()) {
-    if(rule.event==='scriptSignal'||rule.event==='manual')continue;
+    if(!['start','timer','update'].includes(rule.event))continue;
     if(rule.event==='update'){
       if(clock<=0 || states.get(index)===clock)continue;
       states.set(index,clock);

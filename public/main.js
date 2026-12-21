@@ -1,3 +1,4 @@
+import {characterState,statusPanel} from './character-status.js';
 import {setupBadges,catalog as badgeCatalog,setCatalog} from './achievement-ui.js';
 import {configureAwards} from './achievements.js';
 import {trackDemo,milestone,customAchievement} from './achievements.js';
@@ -2830,6 +2831,7 @@ function applyWeaponHits(hits,weaponId) {
 const hitReactions=new Map();
 const reducedHitMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function reactToHit(mesh){
+  if(mesh)hitUntil.set(mesh,performance.now()+350);
   if(mesh?.visible && !reducedHitMotion.matches)hitReactions.set(mesh,performance.now());
 }
 
@@ -3354,6 +3356,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  hitUntil=new WeakMap();motion.clear();attackingUntil.clear();
   amberGame?.dispose();amberGame=null;
   sportGame?.dispose();sportGame=null;
   poolGame?.dispose();poolGame=null;
@@ -4015,8 +4018,9 @@ function activateChaser(object) {
   view.visible = true;
   return {
     mesh:view,position:view.position,isVisible:()=>view.visible,get yaw(){return view.rotation.y;},
-    idle(){if(character)poseAvatar(character,{lift:standingHalfHeight});},
+    idle(){motion.delete(object.id);if(character)poseAvatar(character,{lift:standingHalfHeight});},
     move(x,z,yaw,stride,running=true,y=view.position.y,moving=true) {
+      if(moving)motion.set(object.id,running?'running':'walking');else motion.delete(object.id);
       view.position.x = x;
       view.position.y = y;
       view.position.z = z;
@@ -4034,6 +4038,7 @@ function activateChaser(object) {
       hitbox?.setFromObject(view);
     },
     release() {
+      motion.delete(object.id);
       activeChaserIds.delete(object.id);
       if (legacy) {
         activeLegacyChasers.delete(object.id);
@@ -4050,7 +4055,9 @@ const encounters = createEncounters({
   eventObjects:()=>[...sceneEventObjects(),...interfaceObjects()],
   doorFor:object=>object?.behavior==='door'?open=>changeDoor(meshes.get(object.id),open):undefined,
   complete:name=>scriptHost.event('*','OnEventComplete',name),
+  hasStatus:ref=>!roomId&&matchesStatus(ref),
   playerNumber:(key,action)=>{
+    if(key==='status')return matchesStatus(action);
     if(key!=='property')return key==='health'?health:key==='maxHealth'?playerSettings.health:playerProgress.points;
     const item=vectorLayout?.elements.find(entry=>entry.id===action.target);
     return propertyNumber(item??meshes.get(action.target)?.userData.object,disabledObjectIds,action,Boolean(item));
@@ -4410,6 +4417,7 @@ function updatePaths(dt){
       player.z>=bounds.min.z && player.z<=bounds.max.z && next-pathClock<.2){
       rider={mesh,dx:x-mesh.position.x,dy:y-mesh.position.y,dz:z-mesh.position.z};
     }
+    if(mesh.userData.characterModel){if(mesh.position.distanceToSquared({x,y,z})>1e-9)motion.set(object.id,'walking');else motion.delete(object.id)}
     if(mesh.position.x!==x || mesh.position.y!==y || mesh.position.z!==z)syncMesh({...object,x,y,z});
     if(!roomId && mesh.visible){
       for(const point of pathArrivals(path,pathClock,next))encounters.objectEvent('pathArrival',object,undefined,point);
@@ -4439,6 +4447,7 @@ function simulate(dt,elapsed=dt) {
     return;
   }
   if (deathTime!==null) {
+    if(!roomId){encounters.advancePending(elapsed);encounters.updateStatuses()}
     if(swimming)resetSwimming();
     deathTime += dt;
     if (deathTime>=deathDuration) {
@@ -5166,6 +5175,7 @@ function applyRoomSelf(state) {
     renderPlayerProgress();
   }
   setCheckpoint(state.checkpoint);
+  if (health>state.health && state.health>0)hitUntil.set(avatar,performance.now()+350);
   if (health!==state.health) setHealth(state.health);
   if(state.duel){
     showDuel(state.duel);
@@ -5702,6 +5712,7 @@ const scriptHost=setupScripts({
     if(kind==='fireAtPlayer' && Number.isFinite(slot) && slot>0){
       const origin=sightToPlayer(meshes.get(value));
       if(origin){
+        attackingUntil.set(value,performance.now()+350);
         shotVisuals.add({weapon:'pistol',origin:origin.toArray(),end:avatar.position.toArray()});
         scoreAudio.effect('hurt',.65);
         applyEventDamage(Math.min(slot,10000),true);
@@ -5756,10 +5767,41 @@ function scriptInputKeys(){
   }
   return input;
 }
+let hitUntil=new WeakMap();
+const motion=new Map(),attackingUntil=new Map();
+const showStatus=statusPanel($('character-status'));
+function pursuing(id){
+  return roomId?roomActors.some(a=>a.id===id&&a.alerted):encounters.isChasing(id);
+}
+function playerStatus(now){
+  const chased=roomId?roomActors.some(a=>a.targetId&&a.targetId===multiplayer?.playerId):
+    Array.from(activeChaserIds).some(id=>encounters.isChasing(id));
+  return characterState({player:true,dead:deathTime!==null||health<=0,disabled:!usesPlayer(),
+    hit:hitUntil.get(avatar)>now,attack:now-shotTime<300||now-playerPunchTime<460,
+    reload:Boolean(playerProgress.reloadUntil),seated:driving||roomCar,driver:roomCar?roomDriver:isSoloDriver(),
+    swim:swimming,fly:amberGame?.flying,air:playerPose.airborne,falling:velocity<0,
+    crouch:playerPose.crouch>.1,move:playerPose.movement,chased});
+}
+function actorStatus(obj,now){
+  const mesh=activeLegacyChasers.get(obj.id)??meshes.get(obj.id);
+  if(!mesh?.userData.characterModel&&!obj.components?.pursue)return;
+  return characterState({dead:objectHealthStates.get(obj.id)===0,disabled:!mesh?.visible,
+    hit:hitUntil.get(mesh)>now,attack:attackingUntil.get(obj.id)>now,
+    animation:characterActions.get(obj.id)?.kind,move:motion.get(obj.id),
+    chasing:pursuing(obj.id),patrol:Boolean(obj.components?.path)});
+}
+function matchesStatus(ref){
+  if(!ref)return false;
+  const now=performance.now();
+  const obj=ref.target==='player'?null:objects.find(o=>o.id===ref.target);
+  const state=ref.target==='player'?playerStatus(now):obj&&actorStatus(obj,now);
+  return Boolean(state&&state.statuses.includes(ref.status)!==Boolean(ref.not));
+}
 function scriptObjects(){
+  const now=performance.now();
   const sightSources=new Set(sceneScripts.flatMap(s=>s.bindings.map(b=>b.target)));
   const targets=sightSources.size&&!roomId?localShotTargets():null;
-  const rows=[{id:'player',name:'Jogador',enabled:usesPlayer(),health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
+  const rows=[{...playerStatus(now),id:'player',name:'Jogador',enabled:usesPlayer(),health,x:avatar.position.x,y:avatar.position.y,z:avatar.position.z}];
   for(const obj of [...sceneEventObjects(),...interfaceObjects()]){
     const mesh=eventMesh(obj);
     const data=obj.vectorId?vectorLayout.elements.find(item=>item.id===obj.id):obj;
@@ -5772,7 +5814,7 @@ function scriptObjects(){
       if(key==='light'||key==='particles')components[key].enabled=!disabledEffects[key].has(id);
     }
     const life=objectHealthStates.get(id)??obj.components?.health?.health;
-    rows.push({id,components,health:life,canSeePlayer:Boolean(targets && sightSources.has(id) && sightToPlayer(mesh,targets)),name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
+    rows.push({...actorStatus(obj,now),id,components,health:life,canSeePlayer:Boolean(targets && sightSources.has(id) && sightToPlayer(mesh,targets)),name:obj.vectorId?data.name:pieceName(obj),x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
       trigger:obj.behavior==='trigger',enabled:!disabledObjectIds.has(id),touch:usesPlayer()&&(obj.behavior==='trigger'?insideTrigger(mesh,avatar.position):!!mesh?.userData.bounds&&touchesPlayer(obj,mesh))});
   }
   return rows;
@@ -5856,6 +5898,15 @@ renderer.setAnimationLoop(now=>{
     }
   }
   updateCharacterActions(animationTime);
+  const monitor=playing&&!shared&&!playExample&&!sportGame&&!html5Game&&(usesPlayer()||activeChaserIds.size>0||characterActions.size>0||objects.some(o=>meshes.get(o.id)?.userData.characterModel));
+  showStatus(animationTime,monitor,monitor&&usesPlayer()?playerStatus(animationTime):null,()=>{
+    const rows=[];
+    for(const obj of objects){
+      const state=actorStatus(obj,animationTime);
+      if(state)rows.push([pieceName(obj),state]);
+    }
+    return rows;
+  });
   updateCurrentIndicator();
   shotVisuals.update(dt);
   particles.update(dt,mesh=>{

@@ -39,6 +39,7 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#preview">Preview e navegação livre</a></li>
 <li><a href="#efeitos">Luzes, lanternas e partículas</a></li>
 <li><a href="#project-files">Exportar e importar projetos</a></li>
+<li><a href="#character-status-doc">Estado dos personagens</a></li>
 <li><a href="#achievements">Conquistas</a></li>
 <li><a href="#tween">Tween</a></li>
 <li><a href="#graph">Miau Graph · Programação por blocos</a></li>
@@ -286,6 +287,26 @@ docker compose --env-file .env.deploy ps</code></pre>
 <p>No menu do editor, escolha Exportar projeto para baixar a versão atual em .miau.json. Em Meus projetos, cada cartão exporta a versão salva.</p>
 <p>Na outra instalação, entre na conta, escolha Importar projeto e abra o novo rascunho. O arquivo inclui cenas, scripts, eventos, Graph e recursos usados. O link publicado e os colaboradores ficam na instalação original.</p>
 </section>
+<section id="character-status-doc"><h2>Estado dos personagens</h2><p>Durante o teste, expanda o painel Player para ver os personagens. Em scripts, status indica o estado principal e statuses contém todos os estados ativos.</p><p>Selecione o jogador ou um inimigo. Use a entrada ou saída do estado para disparar uma vez e Enquanto estiver no estado para repetir no intervalo definido. No Graph, ligue a saída roxa de Está no estado ao Se / Senão. Os métodos abaixo observam o personagem que possui o script.</p><pre><code>onStatusEnter(status) {
+  if (status === CharacterStatus.Chasing) console.log("Target acquired");
+}
+onStatusExit(status) {
+  if (status === CharacterStatus.Chasing) console.log("Target lost");
+}
+update() {
+  if (Scene.player.hasStatus(CharacterStatus.Running) &amp;&amp; this.gameObject.hasStatus(CharacterStatus.Chasing)) {
+    // ...
+  }
+}
+</code></pre><pre><code>CharacterStatus.Idle          CharacterStatus.Walking
+CharacterStatus.Running       CharacterStatus.Jumping
+CharacterStatus.Falling       CharacterStatus.Crouching
+CharacterStatus.Swimming      CharacterStatus.Flying
+CharacterStatus.Driving       CharacterStatus.Seated
+CharacterStatus.Hit           CharacterStatus.Attacking
+CharacterStatus.Reloading     CharacterStatus.Dead
+CharacterStatus.Disabled      CharacterStatus.Chasing
+CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <section id="achievements"><h2>Conquistas</h2>
 <p>Em Conquistas, cadastre um ID único, nome, descrição e de 1 a 100 pontos. Use o mesmo ID em todas as cenas. Você pode editar o título sem perder o progresso.</p>
 <p>Em Eventos ou Graph, escolha Desbloquear conquista e selecione a conquista cadastrada. Em scripts, passe o ID.</p>

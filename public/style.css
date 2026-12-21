@@ -843,3 +843,12 @@ body.playing:not(.published-play) #open-game-exit:not([hidden]){position:fixed;t
 #badge-list strong{color:#ffda88}
 #badge-list .earned small:last-child{color:#96edcc}
 @media(max-width:550px){#badge-form:not([hidden]){grid-template-columns:1fr 1fr}#badge-list article>div{min-width:55%}}
+
+#character-status{position:absolute;z-index:3;right:14px;bottom:104px;max-width:min(390px,92%);border-radius:10px;background:#151b28ed;box-shadow:0 2px 12px #0004;border:1px solid #7186a85c;font-size:13px;color:#fff}
+#character-status summary{cursor:pointer;user-select:none}
+#character-status :is(summary,section){padding:8px 12px;line-height:24px;overflow-wrap:anywhere}
+#character-status div{overflow:auto;max-height:32vh}
+#character-status section{border-top:1px solid #ffffff25}
+#character-status span{display:inline-block;margin-left:7px;line-height:20px;padding:0 7px;color:#ade5ff;background:#284160;border-radius:5px}
+#character-status :is([data-state=hit],[data-state=dead],[data-state=beingChased]){background:#602535;color:#ffced7}
+#character-status :is([data-state=attacking],[data-state=chasing]){background:#553a1f;color:#ffd98e}

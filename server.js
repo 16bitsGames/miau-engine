@@ -1,3 +1,4 @@
+import {labels as statusLabels,statusTriggers} from './public/character-status.js';
 import {attachAchievements} from './achievements.js';
 import {maxProjectScenes} from './public/project-limits.js';
 import {attachProjectFiles,importedWeapon} from './project-files.js';
@@ -121,11 +122,13 @@ const eventIdentity={
   eventId:z.number().int().positive().optional(),
   eventName:z.string().trim().min(1).max(60).optional()
 };
+const statusRef=z.object({target:z.union([z.literal('player'),z.uuid()]),status:z.enum(Object.keys(statusLabels)),not:z.boolean().optional()});
 const eventRule = z.object({
+  statusWatch:statusRef.optional(),statusCondition:statusRef.optional(),
   ...eventIdentity,
   graph:z.object({
     custom:z.boolean().optional(),
-    data:z.enum(['health','maxHealth','points','random','variable','booleanVariable','add','subtract','multiply','divide','eq','ne','gt','lt','gte','lte','and','or','not']).optional(),
+    data:z.enum(['status','health','maxHealth','points','random','variable','booleanVariable','add','subtract','multiply','divide','eq','ne','gt','lt','gte','lte','and','or','not']).optional(),
     boolA:z.boolean().optional(),boolB:z.boolean().optional(),
     a:z.number().finite().optional(),b:z.number().finite().optional(),
     variable:variableName.optional(),
@@ -137,7 +140,7 @@ const eventRule = z.object({
     delay:z.number().nonnegative().optional(),
     test:z.object({source:z.enum(['variable','item']),name:variableName,comparison:z.enum(['eq','gte','lte']),value:variableValue}).optional()
   }).optional(),
-  event:z.enum(['manual','enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
+  event:z.enum([...statusTriggers,'manual','enter','exit','while','interact','hit','destroyed','near','vehicleEnter','vehicleExit','racePass','pathArrival','inventoryDeliver','dialogueChoice','inventoryCollect','receiveHit','keyPressed','seePlayer']),
   chance:z.number().min(0).max(100),
   interval:z.number().min(.01).max(180),
   distance:z.number().min(.3).max(20).optional(),
@@ -242,7 +245,7 @@ const placement = z.object({
   ...object,scaleY:object.scaleY ?? object.scale,scaleZ:object.scaleZ ?? object.scale,
   components:features || components ? {...features,...components} : undefined
 }));
-const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum(['manual','start','update','timer','scriptSignal']),signal:z.string().max(60).optional()});
+const sceneEvent = eventRule.omit({maxHealth:true,itemCondition:true}).extend({event:z.enum([...statusTriggers,'manual','start','update','timer','scriptSignal']),signal:z.string().max(60).optional()});
 const gameCategory = z.enum(Object.keys(gameCategories));
 const sceneSchema = z.object({
   eventSequence:z.number().int().nonnegative().optional(),
@@ -269,7 +272,7 @@ const sceneSchema = z.object({
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),
       angle:z.number().min(10).max(140),startsOn:z.boolean()}).optional(),
     friendlyFire:z.boolean().optional(),meleeAssist:z.boolean().optional(),punchDamage:z.number().int().min(1).max(1000).optional(),punchRange:z.number().min(.1).max(10).optional()}).optional(),
-  playerRules:z.array(eventRule.extend({event:z.enum(['manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
+  playerRules:z.array(eventRule.extend({event:z.enum([...statusTriggers,'manual','jump','damage','death','shoot','receiveHit','keyPressed','missionCompleted','inventoryCollect',...movementEvents,...playerInventoryEvents])})).max(24).optional()
 })
   .refine(scene=>eventEntries(scene).every(({rule})=>!rule.actions||rule.actions.length||rule.graph),'Evento sem ações.')
   .refine(uniqueEvents,'IDs e nomes de eventos devem ser únicos na cena.')

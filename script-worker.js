@@ -1,3 +1,4 @@
+import {CharacterStatus} from './public/character-status.js';
 import variant from '@jitl/quickjs-singlefile-browser-release-sync';
 import {newQuickJSWASMModuleFromVariant} from 'quickjs-emscripten-core';
 
@@ -70,7 +71,7 @@ function environment(){
   }
   function wrap(data){
     if(cache.has(data.id))return Object.assign(cache.get(data.id),data);
-    const obj={...data,getComponent(name){
+    const obj={...data,hasStatus(status){return this.statuses?.includes(status)??false},getComponent(name){
       const key=name[0].toLowerCase()+name.slice(1);
       if(!Object.hasOwn(this.components??{},key))return null;
       return new Proxy({},{
@@ -177,12 +178,21 @@ function environment(){
       for(const p of oldPlayers)if(!players.some(o=>o.id===p.id))call(i,'onPlayerLeave',p);
       const obj=i.instance.gameObject;
       if(!obj?.enabled){
+        if(i.active){
+          for(const status of i.previousStatuses??[])call(i,'onStatusExit',status);
+          for(const status of obj?.statuses??[])call(i,'onStatusEnter',status);
+          i.previousStatuses=obj?.statuses??[];
+        }
         if(i.active)call(i,'onDisable');
         i.active=false;continue;
       }
       if(!i.active)call(i,'onEnable');
       i.active=true;
       if(!i.started){call(i,'start');i.started=true}
+      const previous=i.previousStatuses??[],activeStates=obj.statuses??[];
+      for(const status of previous)if(!activeStates.includes(status))call(i,'onStatusExit',status);
+      for(const status of activeStates)if(!previous.includes(status))call(i,'onStatusEnter',status);
+      i.previousStatuses=activeStates;
       for(const [id,method,from,...args] of frame.calls??[]){
         if(id!==i.key||!Object.hasOwn(i.rpc,method)||i.rpc[method]!== (mode==='server'?'server':'clients'))continue;
         sender=players.find(p=>p.id===from);
@@ -212,7 +222,7 @@ self.onmessage=async({data})=>{
       vm=(await engine).newContext();
       vm.runtime.setMemoryLimit(16*1024*1024);
       vm.runtime.setMaxStackSize(256*1024);
-      evaluate('const {register,tick,Component,Network,Time,Scene,Game,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file,1000);
+      evaluate('const CharacterStatus=Object.freeze('+JSON.stringify(CharacterStatus)+');const {register,tick,Component,Network,Time,Scene,Game,Input,Events,UI,Audio,console}=('+environment.toString()+')(); "null"',file,1000);
       for(const script of data.scripts){
         file=script.name;
         const source=script.code.trim().replace(/^export\s+default\s+/,'').replace(/;\s*$/,'');

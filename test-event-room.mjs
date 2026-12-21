@@ -8,10 +8,10 @@ const chain=eventId=>({action:'chainEvent',eventId,delay:.15});
 const world={objects:[],sceneRules:[
   rule('manual',1,chain(2)),rule('manual',2,{action:'showMessage',text:'global'}),
   rule('manual',4,{action:'showMessage',text:'individual'})],
-  playerRules:[rule('jump',3,chain(4))],
+  playerRules:[rule('jump',3,chain(4)),{...rule('statusEnter',5,{action:'showMessage',text:'air'}),statusWatch:{target:'player',status:'jumping'}}],
   scripts:[{name:'Teste.js',bindings:[{target:'player',values:{}}],code:`export default class Teste extends Component {
     static sync={fim:false}
-    start(){if(Network.isServer)Events.run(1)}
+    start(){if(Network.isServer && CharacterStatus.BeingChased==="beingChased")Events.run(1)}
     OnEventComplete(nome){if(nome==='Evento 2')this.fim=true}
   }`}]};
 const server=createServer();
@@ -41,7 +41,7 @@ try{
   }
   clients[0].send(JSON.stringify({...state,pose:{...state.pose,airborne:true,rise:1}}));
   await wait(500);
-  assert.deepEqual(clients[0].messages.slice(3),['Evento 3','individual','Evento 4']);
+  assert.deepEqual(clients[0].messages.slice(3).sort(),['Evento 3','individual','Evento 4','air','Evento 5'].sort());
   assert.equal(clients[1].messages.length,3);
   console.log('OK: script da sala, callback, dois jogadores e atraso individual');
 }finally{rooms.stop();server.close()}

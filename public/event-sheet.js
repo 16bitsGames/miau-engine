@@ -1,3 +1,5 @@
+import {statusTriggers} from './character-status.js';
+import {statusTargets,initialStatus,choices as statusChoices,switchTarget} from './status-fields.js';
 import {catalog as badgeCatalog,badgeOptions} from './achievement-ui.js';
 import {t as translate} from './i18n.js';
 import {eventName,nameKey} from './event-flow.js';
@@ -43,6 +45,8 @@ const doorActions = [['openDoor','Abrir esta porta'],['closeDoor','Fechar esta p
 for(const groups of [sceneTiming,objectTiming,playerTiming,vectorTiming,uiTiming,timing])
   groups.push(['Encadeamento',[['manual','Somente por chamada']]]);
 
+for(const groups of new Set([sceneTiming,objectTiming,playerTiming,vectorTiming,uiTiming,timing]))
+  groups.push(['Estado do personagem',[['statusEnter','Ao entrar no estado'],['statusExit','Ao sair do estado'],['statusWhile','Enquanto estiver no estado']]]);
 const actionGroups = [
   ['Câmera',[['cameraOn','Ativar câmera'],['cameraOff','Desativar câmera']]],
   ['Tween',[['playTween','Reproduzir Tween'],['stopTween','Parar Tween']]],
@@ -347,10 +351,18 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         .map(({rule:target,owner})=>[target.eventId,eventName(target)+' · ID '+target.eventId+' · '+(owner?sourceName(owner):'Cena inteira')]);
       const conditions = document.createElement('div');
       conditions.className = 'event-conditions';
+      const targets=statusTargets(sources(),isCharacter,sourceName);
+      const defaultStatus=()=>initialStatus(targets,zone);
+      function statusFields(key){
+        const ref=rule[key]??defaultStatus();
+        const set=value=>patchRule(index,r=>({...r,[key]:value}),true);
+        return [renderField('Personagem',ref.target,target=>set(switchTarget(ref,target)),targets),
+          renderField('Estado',ref.status,status=>set({...ref,status}),statusChoices(ref.target))];
+      }
       const groups = zone ? (zone.behavior==='player' ? playerTiming : zone.behavior==='trigger' ? timing : zone.interfaceLayer ? uiTiming : zone.vectorId ? vectorTiming : objectTiming) : sceneTiming;
       conditions.append(
         renderEventPicker('Quando','gatilho',rule.event,value=>{
-          patchRule(index,current=>({...current,event:value,...(value==='keyPressed' ? {inputKey:current.inputKey ?? 'q'} : {}),
+          patchRule(index,current=>({...current,event:value,statusWatch:statusTriggers.includes(value)?current.statusWatch??defaultStatus():undefined,...(value==='keyPressed' ? {inputKey:current.inputKey ?? 'q'} : {}),
             ...(movementEvents.includes(value) && !movementEvents.includes(current.event) ? {interval:1} : {}),actions:['interact','keyPressed','manual'].includes(value) ? current.actions
             : current.actions.map(action=>usesDoor(action.action) ? {action:'enable',channel:'principal',execution:'all'} : action)}),true);
           list.children[index]?.querySelector('.event-timing summary')?.focus();
@@ -362,6 +374,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
         renderField('Vida até (%)',rule.maxHealth,value=>patchRule(index,current=>({...current,maxHealth:value})),
           {type:'number',min:0,max:100,optional:true,placeholder:'Qualquer vida'})
       );
+      if(statusTriggers.includes(rule.event))conditions.append(...statusFields('statusWatch'));
       if(rule.event==='dialogueChoice'){
         const replies=zone?.dialogue?.lines.flatMap((line,i)=>line.replies.map(reply=>[reply.id,'Fala '+(i+1)+' · '+reply.text])) ?? [];
         if(rule.dialogueReply && !replies.some(([id])=>id===rule.dialogueReply))replies.unshift([rule.dialogueReply,'Resposta removida']);
@@ -392,7 +405,7 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
           {type:'number',step:'any',min:.3,max:20}));
       }
       if(rule.event==='scriptSignal') conditions.append(renderField('Sinal',rule.signal??'ativar',signal=>patchRule(index,current=>({...current,signal})),{type:'text',maxLength:60}));
-      if (rule.event==='while' || rule.event==='timer' || rule.event==='near' || movementEvents.includes(rule.event)) {
+      if (rule.event==='while' || rule.event==='timer' || rule.event==='statusWhile' || rule.event==='near' || movementEvents.includes(rule.event)) {
         conditions.append(renderField('Intervalo (s)',rule.interval,value=>patchRule(index,current=>({...current,interval:value})),
           {type:'number',step:'any',min:.01,max:180}));
       }
@@ -434,7 +447,14 @@ export function setupEventSheet({identifyEvents,sources,sourceName,rulesFor,save
       conditionSection.className = 'event-section';
       const conditionHeading = document.createElement('h4');
       conditionHeading.textContent = 'Gatilho e condições';
-      conditionSection.append(conditionHeading,conditions,variableCondition);
+      const statusBox=document.createElement('div');
+      statusBox.className='event-action';
+      if(rule.statusCondition){
+        statusBox.append(...statusFields('statusCondition'),renderField('Comparação',rule.statusCondition.not?'no':'yes',
+          value=>patchRule(index,r=>({...r,statusCondition:{...r.statusCondition,not:value==='no'}})),[['yes','Está'],['no','Não está']]),
+          button('Remover condição de estado',()=>patchRule(index,({statusCondition,...rest})=>rest,true)));
+      }else statusBox.append(button('Adicionar condição de estado',()=>patchRule(index,r=>({...r,statusCondition:defaultStatus()}),true)));
+      conditionSection.append(conditionHeading,conditions,statusBox,variableCondition);
       if (zone) conditionSection.append(inventoryCondition);
       const rows = document.createElement('section');
       rows.className = 'event-section event-actions';

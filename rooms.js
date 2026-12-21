@@ -1,3 +1,4 @@
+import {characterState,watchStatuses} from './public/character-status.js';
 import {Basketball,isBasketball} from './public/basketball.js';
 import {Football,isFootball} from './public/football.js';
 import {Tennis,isTennis} from './public/tennis.js';
@@ -165,6 +166,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
 
   function showRoomObjectDamage(room,peer,hit,damage,isShot) {
+    if(damage)room.hitUntil.set(hit.id,performance.now()+350);
     const options = {rules:room.rules.get(hit.id) ?? [],health:100*peer.health/peer.maxHealth,variables:room.variables,
       ...roomActions(room),effect:peer.effect,items:peer.progress.items};
     if (damage?.health>0) peer.effect({action:'showMessage',text:'Vida do alvo: '+damage.health+'/'+damage.max});
@@ -293,6 +295,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       if (!peer.state || !peer.canAct() || peer.progress.weapon || now<(peer.nextPunch ?? 0) ||
           direction.lengthSq()<=.99 || direction.lengthSq()>=1.01) return;
       direction.normalize();
+      peer.attackUntil=now+460;
       peer.nextPunch = now+punchDurationMs;
       peer.punch = (peer.punch ?? 0)+1;
       peer.effect({action:'playerPunch'});
@@ -324,6 +327,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       direction.normalize();
       const origin = new T.Vector3(...peer.state.position);
       origin.y += .3;
+      peer.attackUntil=now+300;
       const {hits,ends,impact} = resolveWeaponShot(origin,direction,attackTargets(room,peer,Boolean(weapon.blastRadius)),weapon);
       const weaponId = peer.progress.weapon;
       for (const viewer of room.peers.values()) viewer.effect({action:viewer===peer?'weaponFired':'weaponTrace',
@@ -555,6 +559,31 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       for(const peer of room.peers.values())if(peer.effect(action))applied=true;
       return applied;
     };
+    room.hitUntil=new Map();
+    room.statusFor=(id,peer)=>{
+      const now=performance.now();
+      if(id==='player'){
+        if(!peer?.state)return;
+        const p=peer.state.pose;
+        return characterState({player:true,dead:peer.health<=0,hit:peer.hitUntil>now,attack:peer.attackUntil>now,
+          reload:Boolean(peer.progress.reloadUntil),seated:p.seatPose,driver:p.seatPose==='driver',swim:p.swim,
+          air:p.airborne,falling:p.rise<0,crouch:p.crouch>.1,move:peer.movement,
+          chased:room.pursuit.snapshot().some(a=>a.targetId===peer.id)});
+      }
+      const obj=room.objects.get(id);
+      if(!obj||!(obj.components?.pursue||room.characterIds.has(id)||obj.behavior==='monster-spawn'))return;
+      const actor=room.pursuit.snapshot().find(a=>a.id===id),anim=room.animations.get(id);
+      return characterState({dead:room.objectHealth.get(id)===0,disabled:room.disabled.has(id)||room.consumed.has(id),
+        hit:room.hitUntil.get(id)>now,animation:anim&&now-anim.time<500?anim.animation:null,
+        move:actor?.moving?(actor.running?'running':'walking'):undefined,chasing:actor?.alerted,patrol:obj.components?.path});
+    };
+    room.checkStatus=(ref,peer)=>{
+      if(!ref)return false;
+      const state=room.statusFor(ref.target,peer);
+      return Boolean(state&&state.statuses.includes(ref.status)!==Boolean(ref.not));
+    };
+    room.watchEntries=entries.filter(({rule})=>rule.statusWatch);
+    broadcast.hasStatus=ref=>room.checkStatus(ref,room.peers.values().next().value);
     room.flow=createEventFlow(entries,({owner,rule},context)=>{
       const peer=context?.peer;
       if(peer && (peer.epoch!==context.epoch||!room.peers.has(context.socket)))return false;
@@ -570,6 +599,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
     room.flow.tick(performance.now()/1000);
     broadcast.booleans=new Map();
     broadcast.number=(id,cache)=>room.flow.number(id,(key,action)=>{
+      if(key==='status')return broadcast.hasStatus(action);
       if(key==='booleanVariable')return broadcast.booleans.get(action);
       if(key==='variable')return room.variables.get(action)??0;
       if(key==='property')return roomPropertyNumber(room,action);
@@ -582,6 +612,11 @@ export function attachRooms(server,loadWorld,publicOrigin) {
   }
   function updateRoomEvents(room,clock) {
     room.flow.tick(clock);
+    if(room.watchEntries.length)for(const [socket,peer] of room.peers){
+      if(!peer.state)continue;
+      peer.statusWatch??=watchStatuses(room.watchEntries,peer.effect.hasStatus);
+      peer.statusWatch(clock,id=>room.flow.run(id,{peer,socket,epoch:peer.epoch}),peer.effect);
+    }
     const {channelTargets,setEnabled} = roomActions(room);
     if (room.startedAt===undefined && [...room.peers.values()].some(peer=>peer.state)) room.startedAt = clock;
     if (room.startedAt!==undefined && room.sceneRules.length) {
@@ -659,6 +694,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       });
       room.applyDamage = (peer,amount,hit=false)=>{
         if (!peer.health || peer.dispatchingDamage) return false;
+        if(amount>0)peer.hitUntil=performance.now()+350;
         peer.health = Math.max(0,peer.health-amount);
         room.dirty = true;
         peer.dispatchingDamage = true;
@@ -862,8 +898,9 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       }
     };
     room.vehicles.register(peer);
+    peer.effect.hasStatus=ref=>room.checkStatus(ref,peer);
     peer.effect.booleans=room.broadcast.booleans;
-    peer.effect.number=(id,cache)=>room.flow.number(id,(key,action)=>key==='booleanVariable'?room.broadcast.booleans.get(action):key==='variable'?(room.variables.get(action)??0):key==='property'?roomPropertyNumber(room,action):key==='health'?peer.health:key==='maxHealth'?peer.maxHealth:peer.progress.points,cache);
+    peer.effect.number=(id,cache)=>room.flow.number(id,(key,action)=>key==='status'?peer.effect.hasStatus(action):key==='booleanVariable'?room.broadcast.booleans.get(action):key==='variable'?(room.variables.get(action)??0):key==='property'?roomPropertyNumber(room,action):key==='health'?peer.health:key==='maxHealth'?peer.maxHealth:peer.progress.points,cache);
     peer.effect.defer=(delay,callback)=>{
       const epoch=peer.epoch;
       return room.flow.defer(delay,()=>{
@@ -951,6 +988,7 @@ export function attachRooms(server,loadWorld,publicOrigin) {
       const moving=previous && Math.hypot(position[0]-previous[0],position[2]-previous[2])>1e-5;
       const movement=peer.canAct() && !pose.swim && !pose.seatPose && !pose.death &&
         (pose.movement==='jumping' ? pose.airborne : !pose.airborne && moving) ? pose.movement : undefined;
+      peer.movement=movement;
       runMovementEvents(movement,peer.movementState,now/1000,{
         rules:room.playerRules,health:100*peer.health/peer.maxHealth,variables:room.variables,...roomActions(room),
         effect:peer.effect,items:peer.progress.items

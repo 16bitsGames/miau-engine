@@ -128,6 +128,7 @@ export function connectRoom({scene,usesPlayer=()=>true,world,room,localState,set
   open();
 
   return {
+    get playerId(){return ownId},
     respawn(keepCheckpoint) {
       if (!ownId || socket.readyState!==WebSocket.OPEN) return false;
       socket.send(JSON.stringify({type:'respawn',keepCheckpoint,epoch}));

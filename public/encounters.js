@@ -1,3 +1,4 @@
+import {watchStatuses} from './character-status.js';
 import {resolveNumbers} from './graph-numbers.js';
 import {createEventFlow} from './event-flow.js';
 import { tryActions, runZoneEvents, runSceneEvents, runPlayerEvent, runMovementEvents } from './zone-events.js';
@@ -9,12 +10,13 @@ export const isEncounterMarker = object=>object.behavior==='trigger' || object.b
 
 export function createEncounters({
   eventObjects,doorFor,complete,playerNumber,player,triggerZones,rulesFor,sceneRules,playerRules,playerHealth,isTouching,distanceTo,canSee,channelTargets,setEnabled,effect,diagnose,items,enabledChasers,chaseSpeed,chaseVision,
-  activateChaser,solidBounds,openDoors,playerFeet
+  activateChaser,solidBounds,openDoors,playerFeet,hasStatus
 }) {
   const zoneState = new Map(), sceneState = new Map(), variables = new Map();
   const actors = new Map(),pendingAlerts=new Set();
   const movementState={event:undefined,next:new Map()};
-  let clock = 0,flow;
+  let clock = 0,flow,watch;
+  if(effect)effect.hasStatus=hasStatus;
   function eventFlow(){
     if(!flow){
       const entries=[...sceneRules(),...playerRules()].map(rule=>({rule}));
@@ -44,7 +46,7 @@ export function createEncounters({
     sceneState.clear();
     variables.clear();
     effect?.booleans?.clear();
-    clock = 0;flow=undefined;
+    clock = 0;flow=undefined;watch=undefined;
     movementState.event=undefined;
     movementState.next.clear();
   }
@@ -52,6 +54,17 @@ export function createEncounters({
   function advancePending(elapsed) {
     clock += elapsed;
     flow?.tick(clock);
+  }
+
+  function updateStatuses() {
+    if(hasStatus){
+      if(!watch){
+        const rules=[...sceneRules(),...playerRules()];
+        for(const obj of eventObjects?.()??[])rules.push(...rulesFor(obj));
+        watch=watchStatuses(rules.map(rule=>({rule})),hasStatus);
+      }
+      watch(clock,id=>eventFlow().run(id),effect);
+    }
   }
 
   function update(dt,elapsed=dt,movement) {
@@ -94,6 +107,7 @@ export function createEncounters({
         advancePatrol(actor,dt,solidBounds,openDoors,point=>objectEvent('pathArrival',actor.object,undefined,point));
       }else if((!actor.vision || actor.spotted) && !advancePursuit(actor,dt,target,solidBounds,openDoors))actor.idle();
     }
+    updateStatuses();
   }
 
   function playerEvent(event,inventoryItem,inputKey) {
@@ -138,5 +152,5 @@ export function createEncounters({
       actor.repath=0;
     }
   }
-  return {advancePending,runEvent:id=>eventFlow().run(id),update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isAlerted:id=>Boolean(actors.get(id)?.spotted)};
+  return {advancePending,updateStatuses,runEvent:id=>eventFlow().run(id),update,reset,refreshObject,playerEvent,objectEvent,variables,alert,isChasing:id=>{const a=actors.get(id);return Boolean(a&&(!a.vision||a.spotted))},isAlerted:id=>Boolean(actors.get(id)?.spotted)};
 }

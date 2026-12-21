@@ -44,7 +44,7 @@ export function numberFields(rule){
   if(g.test&&!g.inputs?.predicate)add('test','Valor',g.test.value,-1000000,1000000);
   add('startDelay','Atraso inicial (s)',rule.startDelay??0,0);
   add('chance','Chance (%)',rule.chance,0,100);
-  if(['timer','while','near','walking','running','jumping'].includes(rule.event))add('interval','Intervalo (s)',rule.interval,.01,180);
+  if(['statusWhile','timer','while','near','walking','running','jumping'].includes(rule.event))add('interval','Intervalo (s)',rule.interval,.01,180);
   if(['near','seePlayer'].includes(rule.event))add('distance','Distância',rule.distance??(rule.event==='near'?1.4:10),rule.event==='near'?.3:2,20);
   if(rule.event==='seePlayer')add('visionAngle','Campo de visão',rule.visionAngle??110,20,360);
   if(rule.event==='pathArrival')add('pathPoint','Ponto do percurso',rule.pathPoint??1,1,maxPathPoints+1,true);
@@ -122,7 +122,8 @@ export function sampleNumber(byId,id,player,cache=new Map()){
     const b=sampleNumber(byId,g.inputs?.max,player,cache)??g.max??1;
     const t=Math.random();
     value=a===b?a:Math.min(a,b)*(1-t)+Math.max(a,b)*t;
-  }else if(g.data==='booleanVariable')value=player?.('booleanVariable',g.variable)===true;
+  }else if(g.data==='status')value=player?.('status',rule.statusWatch)===true;
+  else if(g.data==='booleanVariable')value=player?.('booleanVariable',g.variable)===true;
   else if(g.data==='variable')value=player?.('variable',g.variable)??0;
   else value=player?.(g.data);
   cache.set(id,value);

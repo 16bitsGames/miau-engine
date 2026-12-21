@@ -68,7 +68,7 @@ export function roomScripts(room,world,change){
     event(name){if(events.length<128)events.push(['*','OnEventComplete',name])},
     tick(now){
       if(busy||failed||now-last<.05)return;
-      const players=[...room.peers.values()].filter(p=>p.state&&p.canAct()).map(p=>({id:p.id,position:p.state.position,health:p.health}));
+      const players=[...room.peers.values()].filter(p=>p.state&&p.canAct()).map(p=>({...room.statusFor?.('player',p),id:p.id,position:p.state.position,health:p.health}));
       if(!players.length)return;
       if(!runner){
         if(workers>=16)return;
@@ -76,12 +76,12 @@ export function roomScripts(room,world,change){
         workers++;
         runner.on('error',fail);runner.on('message',result);
       }
-      const objects=[{id:'player',name:'Jogador',enabled:true}];
+      const objects=[{...room.statusFor?.('player',room.peers.values().next().value),id:'player',name:'Jogador',enabled:true}];
       for(const obj of room.objects.values()){
         const o=obj.vectorId?room.vector.elements.find(e=>e.id===obj.id):obj;
         if(!o)continue;
         const {id,x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h}=o;
-        objects.push({id,x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
+        objects.push({...room.statusFor?.(id),id,x,y,z,rotation,rotationX,rotationZ,scale,scaleY,scaleZ,color,fill,w,h,
           name:o.name??room.assets.get(obj.assetId)?.name,enabled:!room.disabled.has(id)&&!room.consumed.has(id)});
       }
       busy=true;

@@ -113,7 +113,7 @@ export function setupRoomPursuit(room,world) {
       else wake(actor,peerId);
       return true;
     },
-    snapshot:()=>[...actors].map(([id,actor])=>({id,position:actor.position.toArray(),yaw:actor.yaw,stride:actor.stride,moving:actor.moving,running:actor.running,alerted:Boolean(actor.targetId)})),
+    snapshot:()=>[...actors].map(([id,actor])=>({id,position:actor.position.toArray(),yaw:actor.yaw,stride:actor.stride,moving:actor.moving,running:actor.running,targetId:actor.targetId,alerted:Boolean(actor.targetId)})),
     update(clock) {
       const dt = Math.min(.1,Math.max(0,clock-(previousClock ?? clock)));
       previousClock = clock;

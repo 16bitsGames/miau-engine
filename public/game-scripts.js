@@ -1,3 +1,4 @@
+import {CharacterStatus} from './character-status.js';
 const $=id=>document.getElementById(id);
 const worker=()=>new Worker(new URL('./game-worker.js',import.meta.url),{type:'module'});
 const template=name=>`export default class ${name} extends Component {
@@ -44,14 +45,16 @@ function loadEditor(){
       const monaco=window.monaco;
       const ts=monaco.typescript??monaco.languages.typescript;
       ts?.javascriptDefaults?.addExtraLib(`
+        declare const CharacterStatus: Readonly<${JSON.stringify(CharacterStatus)}>;
+        type CharacterStatusValue = typeof CharacterStatus[keyof typeof CharacterStatus];
         interface LabVector {x:number; y:number; z:number; set(x:number,y:number,z?:number):void}
         interface LabTransform {position:LabVector; rotation:LabVector; scale:LabVector; translate(x:number,y:number,z?:number):void; rotate(x:number,y:number,z:number):void}
         interface LabTween {play():void;stop():void;readonly duration:number;readonly delay:number;readonly type:string}
-        interface LabObject {readonly health:number;readonly canSeePlayer:boolean;id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
-        declare class Component {fireAtPlayer(amount:number):void;id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
+        interface LabObject {hasStatus(status:CharacterStatusValue):boolean;readonly status?:CharacterStatusValue;readonly statuses?:readonly CharacterStatusValue[];readonly health:number;readonly canSeePlayer:boolean;id:string;name:string;enabled:boolean;transform:LabTransform;set(key:string,value:any):void;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
+        declare class Component {onStatusEnter?(status:CharacterStatusValue):void;onStatusExit?(status:CharacterStatusValue):void;fireAtPlayer(amount:number):void;id:string;gameObject:LabObject;transform:LabTransform;getComponent(name:"Tween"|"Tween2"):LabTween|null;getComponent(name:string):any}
         declare const Game:{unlockAchievement(name:string,points?:number):void;UnlockAchievement(name:string,points?:number):void;damagePlayer(amount:number):void;completeMission():void;quit():void};
         declare const Scene:{find(name:string):LabObject;player:LabObject;load(name:string):void};
-        interface RemotePlayer {id:string;position:number[]}
+        interface RemotePlayer {readonly status?:CharacterStatusValue;readonly statuses?:readonly CharacterStatusValue[];id:string;position:number[]}
         declare const Network:{isServer:boolean;isClient:boolean;sender:RemotePlayer;localPlayer:RemotePlayer;players:RemotePlayer[];server(method:string,...args:any[]):void;all(method:string,...args:any[]):void;others(method:string,...args:any[]):void;send(player:RemotePlayer|string,method:string,...args:any[]):void};
         declare const Events:{run(id:number):void;emit(signal:string):void};
         declare const Time:{time:number;deltaTime:number};

@@ -2271,5 +2271,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "エディターまたはゲームのメニューで Miau Engine のバージョンと連絡先を確認できます。",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "イベントと Graph で、シーン、プレイヤー、オブジェクトごとに 24 件を超えるイベントを作成できるようになりました。",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "自動保存対応のCats3d全15ステージを遊び、2Dエディターで画像を取り込み、三人称視点で関節付きキャラクターを試せます。",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Cats3d素材を使ったプロジェクトをアカウントに保存し、共同編集者と共有してHTML5に書き出せます。"
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Cats3d素材を使ったプロジェクトをアカウントに保存し、共同編集者と共有してHTML5に書き出せます。",
+ "Convite por link": "リンクで招待",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "リンクを持つ人は閲覧と編集ができます。アカウントで保存すると共同編集者になります。",
+ "Criar link": "リンクを作成",
+ "Link de convite": "招待リンク",
+ "Desativar link": "リンクを無効化",
+ "Desativar o link mantém os colaboradores já adicionados.": "既存の共同編集者は引き続きアクセスできます。",
+ "Link criado.": "リンクを作成しました。",
+ "Link desativado.": "リンクを無効にしました。",
+ "Copie o link selecionado.": "選択したリンクをコピーしてください。",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "今すぐ編集できます。タブを閉じる前にログインまたはアカウント登録をして保存してください。",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "共同編集者の画面でリンクを作成すると、アカウントなしで編集できます。保存にはログインまたは登録が必要です。"
 }

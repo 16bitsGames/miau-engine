@@ -2271,5 +2271,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Apri il menu dell’editor o del gioco per vedere la versione e i contatti di Miau Engine.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "Ora puoi creare più di 24 eventi per scena, giocatore o oggetto in Eventi e Graph.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Esplora i 15 livelli di Cats3d con salvataggio automatico, importa immagini nell’editor 2D e prova i personaggi articolati in terza persona.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Puoi salvare i progetti con risorse Cats3d nel tuo account, condividerli con i collaboratori ed esportarli in HTML5."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Puoi salvare i progetti con risorse Cats3d nel tuo account, condividerli con i collaboratori ed esportarli in HTML5.",
+ "Convite por link": "Invita tramite link",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Chi ha il link può visualizzare e modificare il progetto. Salvando con un account diventa collaboratore.",
+ "Criar link": "Crea link",
+ "Link de convite": "Link di invito",
+ "Desativar link": "Disattiva link",
+ "Desativar o link mantém os colaboradores já adicionados.": "I collaboratori attuali mantengono l’accesso.",
+ "Link criado.": "Link creato.",
+ "Link desativado.": "Link disattivato.",
+ "Copie o link selecionado.": "Copia il link selezionato.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "Puoi modificare il progetto. Accedi o crea un account per salvare prima di chiudere la scheda.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Crea un link in Collaboratori per invitare ospiti a modificare il progetto senza account. Per salvare devono accedere o registrarsi."
 }

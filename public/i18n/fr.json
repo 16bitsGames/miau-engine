@@ -2271,5 +2271,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Ouvrez le menu de l’éditeur ou du jeu pour consulter la version et les coordonnées de Miau Engine.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "Vous pouvez désormais créer plus de 24 événements par scène, joueur ou objet dans Événements et Graph.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Explorez les 15 niveaux de Cats3d avec sauvegarde automatique, importez des images dans l’éditeur 2D et essayez les personnages articulés à la troisième personne.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Vous pouvez enregistrer les projets utilisant les ressources Cats3d dans votre compte, les partager avec des collaborateurs et les exporter en HTML5."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Vous pouvez enregistrer les projets utilisant les ressources Cats3d dans votre compte, les partager avec des collaborateurs et les exporter en HTML5.",
+ "Convite por link": "Inviter par lien",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Toute personne ayant le lien peut voir et modifier le projet. En enregistrant avec un compte, elle devient collaboratrice.",
+ "Criar link": "Créer un lien",
+ "Link de convite": "Lien d’invitation",
+ "Desativar link": "Désactiver le lien",
+ "Desativar o link mantém os colaboradores já adicionados.": "Les collaborateurs actuels conservent leur accès.",
+ "Link criado.": "Lien créé.",
+ "Link desativado.": "Lien désactivé.",
+ "Copie o link selecionado.": "Copiez le lien sélectionné.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "Vous pouvez modifier le projet. Connectez-vous ou créez un compte pour enregistrer avant de fermer cet onglet.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Créez un lien dans Collaborateurs pour inviter des personnes à modifier le projet sans compte. Pour enregistrer, elles doivent se connecter ou s’inscrire."
 }

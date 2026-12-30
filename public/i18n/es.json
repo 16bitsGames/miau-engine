@@ -2271,5 +2271,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Abre el menú del editor o del juego para ver la versión y los datos de contacto de Miau Engine.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "Ahora puedes crear más de 24 eventos por escena, jugador u objeto en Eventos y Graph.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Explora los 15 niveles de Cats3d con guardado automático, importa imágenes en el Editor 2D y prueba personajes articulados en tercera persona.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Ahora puedes guardar proyectos con recursos de Cats3d en tu cuenta, compartirlos con colaboradores y exportarlos a HTML5."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Ahora puedes guardar proyectos con recursos de Cats3d en tu cuenta, compartirlos con colaboradores y exportarlos a HTML5.",
+ "Convite por link": "Invitar por enlace",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Quien tenga el enlace puede ver y editar. Al guardar con una cuenta se convierte en colaborador.",
+ "Criar link": "Crear enlace",
+ "Link de convite": "Enlace de invitación",
+ "Desativar link": "Desactivar enlace",
+ "Desativar o link mantém os colaboradores já adicionados.": "Los colaboradores actuales conservan el acceso.",
+ "Link criado.": "Enlace creado.",
+ "Link desativado.": "Enlace desactivado.",
+ "Copie o link selecionado.": "Copia el enlace seleccionado.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "Ya puedes editar. Inicia sesión o crea una cuenta para guardar antes de cerrar la pestaña.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Crea un enlace en Colaboradores para editar sin cuenta. Para guardar, los invitados deben iniciar sesión o registrarse."
 }

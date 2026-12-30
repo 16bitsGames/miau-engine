@@ -2271,5 +2271,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Im Editor- oder Spielmenü findest du die Version und die Kontaktdaten der Miau Engine.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "In Ereignisse und Graph kannst du jetzt mehr als 24 Ereignisse pro Szene, Spieler oder Objekt erstellen.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Erkunde 15 Cats3d-Level mit automatischer Speicherung, importiere Bilder im 2D-Editor und teste bewegliche Figuren in der Third-Person-Perspektive.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projekte mit Cats3d-Inhalten lassen sich im Konto speichern, mit anderen bearbeiten und als HTML5 exportieren."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projekte mit Cats3d-Inhalten lassen sich im Konto speichern, mit anderen bearbeiten und als HTML5 exportieren.",
+ "Convite por link": "Per Link einladen",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Alle mit dem Link können das Projekt ansehen und bearbeiten. Wer mit einem Konto speichert, wird als Mitwirkender hinzugefügt.",
+ "Criar link": "Link erstellen",
+ "Link de convite": "Einladungslink",
+ "Desativar link": "Link deaktivieren",
+ "Desativar o link mantém os colaboradores já adicionados.": "Bisherige Mitwirkende behalten ihren Zugriff.",
+ "Link criado.": "Link erstellt.",
+ "Link desativado.": "Link deaktiviert.",
+ "Copie o link selecionado.": "Kopiere den markierten Link.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "Du kannst jetzt bearbeiten. Melde dich an oder erstelle ein Konto, um vor dem Schließen des Tabs zu speichern.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Erstelle unter Mitwirkende einen Link zum Bearbeiten ohne Konto. Zum Speichern müssen sich Gäste anmelden oder registrieren."
 }

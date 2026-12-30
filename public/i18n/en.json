@@ -2279,5 +2279,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Open the editor or game menu to find the Miau Engine version and contact details.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "You can now create more than 24 events per scene, player or object in Events and Graph.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Explore 15 Cats3d levels with automatic saves, import images in the 2D Editor and try articulated characters in third person.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projects using Cats3d assets can now be saved to your account, shared with collaborators and exported to HTML5."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projects using Cats3d assets can now be saved to your account, shared with collaborators and exported to HTML5.",
+ "Convite por link": "Invite by link",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Anyone with the link can view and edit. Saving with an account adds them as a collaborator.",
+ "Criar link": "Create link",
+ "Link de convite": "Invitation link",
+ "Desativar link": "Disable link",
+ "Desativar o link mantém os colaboradores já adicionados.": "Existing collaborators keep their access.",
+ "Link criado.": "Link created.",
+ "Link desativado.": "Link disabled.",
+ "Copie o link selecionado.": "Copy the selected link.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "You can edit now. Sign in or create an account to save before closing this tab.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Create a link in Collaborators to let guests edit without an account. They must sign in or register to save."
 }

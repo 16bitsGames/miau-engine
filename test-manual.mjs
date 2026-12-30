@@ -8,6 +8,7 @@ const ids=[...manual.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
 for(const [,anchor] of manual.matchAll(/href="#([^"]+)"/g))assert.ok(ids.includes(anchor),anchor);
 for(const [question,id] of [
+  ['Como criar um link de convite para editar sem conta?','publicar'],
   ['Como disparar um evento pelo script?','codigo'],
   ['Como executar uma função de script?','codigo'],
   ['Como localizar uma peça pelo nome no script?','codigo'],

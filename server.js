@@ -328,7 +328,7 @@ attachProjectFiles(app,{getDb:()=>db,starter,world,model,weaponCopy,appearanceSc
 const parseJson=express.json({limit:'128kb'});
 const parseProjectJson=express.json({limit:'2mb'});
 app.use((req,res,next)=>{
-  const project=req.path==='/api/catalog'||req.path.startsWith('/api/catalog/')||/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts)\/)/.test(req.path);
+  const project=req.path==='/api/catalog'||req.path.startsWith('/api/catalog/')||/^\/api\/(worlds\/?$|exports\/|publications\/|account\/(drafts|shared-drafts|invite)\/)/.test(req.path);
   (project ? parseProjectJson : parseJson)(req,res,next);
 });
 app.use('/vendor/monaco',express.static(join(root,'node_modules','monaco-editor','min','vs')));
@@ -636,6 +636,8 @@ try {
       PRIMARY KEY(id,owner_id)
     );
     ALTER TABLE account_drafts ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+    ALTER TABLE account_drafts ADD COLUMN IF NOT EXISTS invite_id uuid;
+    CREATE UNIQUE INDEX IF NOT EXISTS draft_invite_idx ON account_drafts(invite_id) WHERE invite_id IS NOT NULL;
     CREATE TABLE IF NOT EXISTS draft_collaborators (
       draft_id uuid NOT NULL,owner_id uuid NOT NULL,member_id uuid NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       role text NOT NULL CHECK (role IN ('viewer','editor')),

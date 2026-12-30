@@ -1,7 +1,7 @@
 import { appearanceSchema } from './appearance-schema.js';
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { attachDraftSharing } from './draft-sharing.js';
+import { attachDraftSharing,openInvite } from './draft-sharing.js';
 import { z } from 'zod';
 
 const derive = promisify(scrypt);
@@ -97,6 +97,7 @@ export function attachAccounts(app,getDb,world) {
     setSessionCookie(req,res,'',0);
     res.json({});
   });
+  app.post('/api/account/invite/open',openInvite(getDb));
   app.use('/api/account',async (req,res,next)=>{
     req.account = await accountFor(getDb(),req);
     if (!req.account) return res.status(401).json({error:'Entre na sua conta para continuar.'});

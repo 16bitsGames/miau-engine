@@ -2265,5 +2265,16 @@
  "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.": "Abra o menu do editor ou do jogo para consultar a versão e os contatos da Miau Engine.",
  "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.": "Agora você pode criar mais de 24 eventos por cena, jogador ou objeto em Eventos e no Graph.",
  "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.": "Explore as 15 fases de Cats3d com progresso automático, importe imagens no Editor 2D e teste personagens articulados em terceira pessoa.",
- "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5."
+ "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.": "Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.",
+ "Convite por link": "Convite por link",
+ "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.": "Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.",
+ "Criar link": "Criar link",
+ "Link de convite": "Link de convite",
+ "Desativar link": "Desativar link",
+ "Desativar o link mantém os colaboradores já adicionados.": "Desativar o link mantém os colaboradores já adicionados.",
+ "Link criado.": "Link criado.",
+ "Link desativado.": "Link desativado.",
+ "Copie o link selecionado.": "Copie o link selecionado.",
+ "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.": "Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.",
+ "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.": "Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar."
 }

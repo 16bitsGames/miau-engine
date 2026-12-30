@@ -285,7 +285,9 @@ const editId = pageQuery.get('editar');
 let draftId = pageQuery.get('rascunho');
 let accountDraftId = pageQuery.get('contaProjeto');
 const collaborationId = pageQuery.get('colaboracao');
-const collaborationPath = collaborationId && 'account/shared-drafts/'+encodeURIComponent(pageQuery.get('dono') ?? '')+'/'+encodeURIComponent(collaborationId);
+let inviteToken=collaborationId==='convite' ? location.hash.slice(1) || 'invalid' : null;
+let saveAfterLogin=false;
+let collaborationPath = inviteToken?'account/invite/save':collaborationId && 'account/shared-drafts/'+encodeURIComponent(pageQuery.get('dono') ?? '')+'/'+encodeURIComponent(collaborationId);
 let draftRevision, viewingDraft = false;
 let account;
 if(!html5Game&&!shared&&exampleKey)trackDemo(exampleKey,()=>account);
@@ -5416,6 +5418,7 @@ function projectChanged() {
   scheduleAutosave();
 }
 function scheduleAutosave() {
+  if(inviteToken)return;
   if(localGarden)return;
   clearTimeout(autosaveTimer);
   if (lastProjectEdit===undefined || savedScene===undefined || !account || playing || shared || viewingDraft || publishing) return;
@@ -5456,7 +5459,18 @@ function queueDraftSave(scene) {
 async function saveProjectDraft(scene) {
   if (!account) throw new Error('Entre na sua conta para salvar o projeto.');
   if (collaborationPath) {
-    const result = await api(collaborationPath,{scene,revision:draftRevision},{method:'PUT'});
+    const result = await api(collaborationPath,{scene,revision:draftRevision,token:inviteToken??undefined},{method:'PUT'});
+    if(inviteToken){
+      inviteToken=null;
+      const own=result.owner===account.id;
+      if(own){
+        accountDraftId=result.id;
+        collaborationPath=null;
+        $('publish').hidden=false;
+        $('publish').disabled=false;
+      }else collaborationPath='account/shared-drafts/'+result.owner+'/'+result.id;
+      history.replaceState(null,'','/?'+new URLSearchParams(own?{contaProjeto:result.id}:{colaboracao:result.id,dono:result.owner}));
+    }
     draftRevision = result.revision;
   } else {
     const id = accountDraftId ?? T.MathUtils.generateUUID().toLowerCase();
@@ -5485,7 +5499,10 @@ const renderAccount = setupAccountUI({
       try { account.avatar = (await api('account/avatar',appearance,{method:'PUT'})).avatar; } catch {}
     }
     applyAppearance(account.avatar ?? defaultAppearance);
-    if ((accountDraftId || collaborationPath) && savedScene===undefined) location.reload();
+    if(inviteToken && saveAfterLogin){
+      saveAfterLogin=false;
+      $('save-draft').click();
+    }else if ((accountDraftId || collaborationPath) && savedScene===undefined) location.reload();
     else {
       scheduleAutosave();
       status('Você entrou na sua conta.');
@@ -5500,6 +5517,7 @@ const renderAccount = setupAccountUI({
     else status('Você saiu da conta.');
   }
 });
+$('account-dialog').addEventListener('close',()=>{saveAfterLogin=false});
 $('save-draft').onclick = async ()=>{
   if(localGarden){
     finishDrag();
@@ -5512,6 +5530,7 @@ $('save-draft').onclick = async ()=>{
     return;
   }
   if (!account) {
+    saveAfterLogin=!!inviteToken;
     $('open-account').click();
     status('Entre na sua conta para salvar ou publicar o projeto.');
     return;
@@ -6287,7 +6306,7 @@ async function initialize() {
     await refreshCatalog();
     if (shared || editId || draftId || accountDraftId || collaborationPath) {
       const world = shared || editId ? await api('worlds/'+encodeURIComponent(shared || editId))
-        : collaborationPath ? await api(collaborationPath) : accountDraftId ? await api('account/drafts/'+encodeURIComponent(accountDraftId)) : readDraft(draftId);
+        : inviteToken ? await api('account/invite/open',{token:inviteToken}) : collaborationPath ? await api(collaborationPath) : accountDraftId ? await api('account/drafts/'+encodeURIComponent(accountDraftId)) : readDraft(draftId);
       if (!world) throw new Error('Rascunho não encontrado neste navegador. Abra Projetos para escolher outro.');
       normalizeWeaponScene(world);
       $('title').value=world.title;
@@ -6453,7 +6472,8 @@ async function initialize() {
       updatePublicationLabel();
       accountSession.then(()=>{
         const accountRequired = accountDraftId || collaborationPath;
-        $('save-draft').disabled = Boolean(accountRequired && !account);
+        $('save-draft').disabled = Boolean(accountRequired && !account && !inviteToken);
+        if(inviteToken&&!account)status('Você pode editar agora. Entre ou crie uma conta para salvar antes de fechar a aba.');
         $('publish').disabled = Boolean(collaborationPath || (accountRequired && !account));
       });
       $('open-events').disabled=false;

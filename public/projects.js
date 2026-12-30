@@ -202,9 +202,39 @@ export function setupProjectDialogs(api,currentAccount,currentScene) {
   const shareForm = $('share-draft');
   const shareStatus = $('collaborators-status');
   let sharingPath;
+  function showInvite(token){
+    $('invite-create').hidden=!!token;
+    $('invite-create').disabled=false;
+    $('invite-active').hidden=!token;
+    $('invite-url').value=token?location.origin+'/?colaboracao=convite#'+token:'';
+  }
+  for(const [id,method] of [['invite-create','POST'],['invite-revoke','DELETE']]){
+    const button=$(id);
+    button.onclick=async()=>{
+      const path=sharingPath;
+      button.disabled=true;
+      try{
+        const {token}=await api(path+'/link',{},{method});
+        if(path===sharingPath){
+          showInvite(token);
+          shareStatus.textContent=token?'Link criado.':'Link desativado.';
+        }
+      }catch(e){shareStatus.textContent=e.message}
+      finally{button.disabled=false}
+    };
+  }
+  $('invite-copy').onclick=async()=>{
+    const field=$('invite-url');
+    field.select();
+    try{
+      await navigator.clipboard.writeText(field.value);
+      shareStatus.textContent='Link copiado.';
+    }catch{shareStatus.textContent='Copie o link selecionado.'}
+  };
   async function listCollaborators(path) {
-    const {collaborators:members} = await api(path);
+    const {collaborators:members,token} = await api(path);
     if (path!==sharingPath) return;
+    showInvite(token);
     const list = $('collaborators-list');
     list.replaceChildren();
     for (const member of members) {
@@ -237,6 +267,8 @@ export function setupProjectDialogs(api,currentAccount,currentScene) {
     shareStatus.textContent = '';
     $('collaborators-heading').textContent = 'Colaboradores de '+draft.title;
     $('collaborators-list').replaceChildren();
+    showInvite(null);
+    $('invite-create').disabled=true;
     collaborators.showModal();
     try { await listCollaborators(path); } catch(error) { shareStatus.textContent = error.message; }
   }

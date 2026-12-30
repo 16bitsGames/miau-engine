@@ -762,6 +762,17 @@ if(document.documentElement.dataset.gameLoading){
 <dialog id="collaborators-dialog" aria-labelledby="collaborators-heading">
 <div class="dialog-head"><h2 id="collaborators-heading">Colaboradores</h2><form method="dialog"><button aria-label="Fechar colaboradores">×</button></form></div>
 <p>O acesso aparece em Projetos na conta da pessoa adicionada.</p>
+<section id="invite-tools">
+<strong>Convite por link</strong>
+<p>Quem tiver o link pode ver e editar. Ao salvar com uma conta, a pessoa entra como colaboradora.</p>
+<button type="button" id="invite-create" disabled>Criar link</button>
+<div id="invite-active" hidden>
+<input type="text" readonly id="invite-url" aria-label="Link de convite" translate="no">
+<button type="button" id="invite-copy">Copiar link</button>
+<button type="button" id="invite-revoke">Desativar link</button>
+<small>Desativar o link mantém os colaboradores já adicionados.</small>
+</div>
+</section>
 <form id="share-draft"><label>E-mail da conta<input id="collaborator-email" type="email" maxlength="160" required></label>
 <label>Permissão<select id="collaborator-role"><option value="viewer">Visualizar e testar</option><option value="editor">Editar e salvar</option></select></label>
 <button type="submit">Salvar acesso</button></form>
@@ -1188,7 +1199,7 @@ if(document.documentElement.dataset.gameLoading){
       </div>
     </section>
 </template>
-<aside id="release-news" data-version="0.0.9.5" hidden aria-labelledby="news-heading">
+<aside id="release-news" data-version="0.0.9.6" hidden aria-labelledby="news-heading">
   <div><strong id="news-heading">Novidades</strong><button type="button" aria-label="Fechar">×</button></div>
   <article data-release="0.0.9.1"><code translate="no">0.0.9.1</code>
   <a href="/manual.html#character-status-doc" target="_blank" rel="noopener">Estado dos personagens</a>
@@ -1211,6 +1222,9 @@ if(document.documentElement.dataset.gameLoading){
   </article>
   <article data-release="0.0.9.5"><code translate="no">0.0.9.5</code>
     <p>Projetos com os recursos de Cats3d agora podem ser salvos na conta, compartilhados com colaboradores e exportados para HTML5.</p>
+  </article>
+  <article data-release="0.0.9.6"><code translate="no">0.0.9.6</code>
+    <p>Crie um link em Colaboradores para convidar pessoas a editar sem conta. Para salvar, elas precisam entrar ou se cadastrar.</p>
   </article>
   <button type="button" class="primary">Entendi</button>
 </aside>

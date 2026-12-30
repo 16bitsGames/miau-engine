@@ -914,3 +914,8 @@ body.cats-play #viewport:has(.animated-paw-cursor:not([hidden])) :is(canvas,#vec
 
 #vector-game-stage .vector-game-button:focus{outline:none}
 #vector-game-stage .vector-game-button:focus-visible{filter:brightness(1.1) drop-shadow(0 0 3px white) drop-shadow(0 0 2px #b946a6)}
+
+#invite-tools{margin:12px 0 18px;padding:14px;background:#ffffff07;border:1px solid #ffffff26;border-radius:12px}
+#invite-tools p,#invite-tools small{display:block;font-size:.85rem;margin:7px 0;line-height:1.45}
+#invite-url{display:block;box-sizing:border-box;width:100%;margin:10px 0}
+#invite-create,#invite-copy{background:#81caff;color:#102238}

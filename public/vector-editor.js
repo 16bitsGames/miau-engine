@@ -7,7 +7,62 @@ import { findPaintRegion, vectorAlpha, canCollideAsVector, createVectorVisual, s
 export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewChange,onEvents,onSelectionChange}) {
   const $=id=>document.getElementById(id);
   const panel=$('vector-editor'), surface=$('vector-surface'), inspector=$('vector-inspect'), properties=$('vector-properties');
-  const layer=$('vector-layer');
+  const layer=$('vector-layer'),pagePicker=$('vector-page');
+  let currentPage='';
+  function pageForLayer(){return layer.value==='hud'&&currentPage?{page:currentPage}:{}}
+  function onPage(item){return item.layer===layer.value&&(item.layer!=='hud'||item.page==='*'||(item.page||'')===currentPage)}
+  function pages(){
+    const names=layout.pages??[];
+    if(!names.includes(currentPage)&&currentPage!=='*')currentPage='';
+    const options=()=>names.map(name=>new Option(name,name));
+    pagePicker.replaceChildren(new Option('Principal',''),...options(),new Option('Todas (persistente)','*'));
+    pagePicker.value=currentPage;
+    pagePicker.disabled=$('vector-new-page').disabled=layer.value!=='hud';
+    properties.querySelector('[data-field=page]').replaceChildren(new Option('Principal',''),...options(),new Option('Todas (persistente)','*'));
+    properties.querySelector('[data-field=targetPage]').replaceChildren(new Option('Não mudar',''),new Option('Principal','@main'),...options());
+  }
+  pagePicker.onchange=()=>{currentPage=pagePicker.value;selected=undefined;render()};
+  const pageDialog=$('vector-page-dialog');
+  $('vector-new-page').onclick=()=>{pageDialog.returnValue='';pageDialog.querySelector('input').value='';pageDialog.showModal()};
+  pageDialog.onclose=()=>{
+    const name=pageDialog.querySelector('input').value.trim();
+    if(pageDialog.returnValue!=='ok'||!name||name==='*'||name==='@main')return;
+    change(()=>{
+      const names=layout.pages??=[];
+      if(!names.includes(name)&&names.length<64)names.push(name);
+      currentPage=name;selected=undefined;
+    });
+  };
+  let replaceId;
+  const fileInput=$('vector-image-file');
+  $('vector-add-image').onclick=()=>{replaceId=null;fileInput.click()};
+  $('vector-replace-image').onclick=()=>{replaceId=selected;fileInput.click()};
+  fileInput.onchange=()=>{const file=fileInput.files[0];fileInput.value='';if(file)insertImage(file,replaceId)};
+  async function insertImage(file,id){
+    const message=$('vector-editor-message'),original=layout;
+    try{
+      if(!['image/jpeg','image/png','image/gif','image/webp'].includes(file.type)||file.size>8388608)throw Error('Use PNG, JPG, GIF ou WebP de até 8 MB.');
+      const image=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);
+      });
+      const img=new Image();img.src=image;await img.decode();
+      if(original!==layout||panel.hidden)return;
+      const ratio=Math.min(1,260/img.naturalWidth,180/img.naturalHeight);
+      const w=Math.max(1,Math.round(img.naturalWidth*ratio)),h=Math.max(1,Math.round(img.naturalHeight*ratio));
+      let src=image;
+      if(src.length>1600000){
+        if(file.type==='image/gif')throw Error('Use um GIF menor que 1,2 MB.');
+        const c=document.createElement('canvas'),r=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));
+        c.width=Math.max(1,Math.round(img.naturalWidth*r));c.height=Math.max(1,Math.round(img.naturalHeight*r));
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);src=c.toDataURL('image/webp',.88);
+      }
+      if(src.length>1600000||(!id&&layout.elements.length>=512))throw Error('Imagem ou cena acima do limite.');
+      const item=id?layout.elements.find(o=>o.id===id):vectorElement(crypto.randomUUID(),'image',{...pageForLayer(),layer:layer.value,name:file.name.slice(0,60),w,h,x:Math.round((960-w)/2),y:Math.round((540-h)/2)});
+      if(!item)return;
+      change(()=>{item.image=src;if(!id)layout.elements.push(item);selected=item.id;tool='select'});
+      selectDrawing(item.id);
+    }catch(error){message.textContent=error.message||'Imagem inválida.'}
+  }
   const threeD=$('show-editor-3d'), twoD=$('open-vector-editor'), viewport=$('viewport');
   let layout, source, currentScene, selected, tool='select', poseTool='move', drag;
   const undo=[], redo=[];
@@ -79,7 +134,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     }
     const drawing=svgNode('g',{'data-vector-drawing-layer':'',transform:vectorTransform(timeline.poseFor(vectorRootTrack),...vectorLayerPivot(layer.value))});
     surface.append(drawing);
-    for (const item of layout.elements.filter(item=>item.layer===layer.value)) {
+    for (const item of layout.elements.filter(onPage)) {
       const visual=createVectorVisual(item);
       visual.root.setAttribute('transform',`translate(${item.x} ${item.y})`+vectorTransform(timeline.poseFor(item.id),...vectorItemPivot(item)));
       visual.update(samples);
@@ -125,6 +180,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
   }
 
   function render() {
+    pages();
     timeline.refresh();
     paint();
     updateToolbar();
@@ -136,6 +192,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     $('vector-object-events').textContent=item?.eventRules?.length ? 'Eventos ('+item.eventRules.length+')' : 'Eventos';
     properties.hidden=!item;
     if (!item) return;
+    $('vector-replace-image').hidden=item.type!=='image';
     for(const slot of tweenSlots){
       const tween=item[slot];
       $('vector-'+slot+'-enabled').checked=Boolean(tween);
@@ -153,7 +210,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     }
     for (const input of fields) {
       const field=input.dataset.field;
-      input.closest('label').hidden = (['text','fontSize'].includes(field) && !['text','button'].includes(item.type))
+      input.closest('label').hidden = (field==='maxHeightPct'&&(!item.scaleWidth||item.layer!=='hud')) || (field==='textColor'&&item.type!=='button') || (field==='modal'&&(item.layer!=='hud'||item.type!=='rect')) || (field==='radius'&&!['rect','button'].includes(item.type)) || (field==='grayscale'&&item.type!=='image') || (field==='pill'&&!['button','rect'].includes(item.type)) || (field==='typewriter'&&item.type!=='text') || (['advanceText','scaleWidth','capScale'].includes(field)&&item.layer!=='hud') || (['flipX','progressKey'].includes(field)&&item.type!=='image') || (['page','targetPage','travelKey','travel'].includes(field)&&item.layer!=='hud') || (['text','fontSize','font','centerText'].includes(field) && !['text','button'].includes(item.type))
         || (['channel','startsDisabled','spawn','touchDamage','damageInterval','receivesDamage','damageMultiplier','maxHealth'].includes(field) && item.layer!=='world')
         || (['pivotX','pivotY'].includes(field) && !timeline.isActive())
         || (field==='damageInterval' && !item.touchDamage)
@@ -161,6 +218,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
         || (field==='startsDisabled' && !item.channel) || (field==='parallax' && (item.layer!=='world'||item.collision||item.spawn||item.touchDamage||item.eventRules?.length)) || (field==='collision' && !canCollideAsVector(item)) || (field==='closed' && item.type!=='path') || (field==='anchor' && item.layer!=='hud')
         || (['w','h'].includes(field) && item.type==='path');
       if (input.type==='checkbox') input.checked=Boolean(item[field]);
+      else if(field==='textColor')input.value=item.textColor??'#171428';
       else if(field==='alpha') input.value=vectorAlpha(item);
       else input.value=item[field] ?? (['parallax','touchDamage'].includes(field) ? 0 : ['damageInterval','damageMultiplier'].includes(field) ? 1 : field==='maxHealth' ? 100 : field==='pivotX' ? item.w/2 : field==='pivotY' ? item.h/2 : '');
     }
@@ -208,7 +266,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     if (!sameScene || !selection()) selected=undefined;
     undo.length=redo.length=0;
     tool='select';
-    if (!sameScene) layer.value='hud';
+    if (!sameScene){layer.value='hud';currentPage=''}
     $('vector-mode').value=layout.mode;
     $('vector-editor-message').textContent='';
     render();
@@ -362,6 +420,8 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     if (!item || !input.dataset.field || !input.checkValidity()) return;
     change(()=>{
       if(input.dataset.field==='alpha'){delete item.fillAlpha;delete item.strokeAlpha;}
+      if(input.dataset.field==='page')currentPage=input.value;
+      if(input.dataset.field==='maxHeightPct'&&!input.value){delete item.maxHeightPct;return}
       item[input.dataset.field]=input.type==='number' ? Number(input.value) : input.type==='checkbox' ? input.checked : input.dataset.field==='channel' ? input.value.trim() : input.value;
     });
   };
@@ -416,14 +476,14 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
       const id=event.target.closest('[data-vector-id]')?.dataset.vectorId;
       const item=layout.elements.find(o=>o.id===id);
       if(tool==='bucket'){
-        const region=findPaintRegion(layout.elements,layer.value,item,x,y);
+        const region=findPaintRegion(layout.elements.filter(onPage),layer.value,item,x,y);
         if(region?.item){
           change(()=>{region.item.closed=true;applyPaint(region.item)});
         }else if(region){
           if(layout.elements.length>=512){$('vector-editor-message').textContent='A cena já tem 512 elementos.';return}
           const xs=region.points.map(p=>p[0]),ys=region.points.map(p=>p[1]);
           const left=Math.min(...xs),top=Math.min(...ys);
-          const fill=vectorElement(crypto.randomUUID(),'path',{layer:layer.value,closed:true,strokeWidth:0,
+          const fill=vectorElement(crypto.randomUUID(),'path',{...pageForLayer(),layer:layer.value,closed:true,strokeWidth:0,
             x:left,y:top,w:Math.max(1,Math.max(...xs)-left),h:Math.max(1,Math.max(...ys)-top),
             points:compact(region.points.map(([u,v])=>[u-left,v-top]))});
           applyPaint(fill);
@@ -465,7 +525,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
         return;
       }
       const type=['brush','line','silhouette'].includes(tool)?'path':tool;
-      const item=vectorElement(crypto.randomUUID(),type,{layer:layer.value,x,y});
+      const item=vectorElement(crypto.randomUUID(),type,{...pageForLayer(),layer:layer.value,x,y});
       if(type==='path')Object.assign(item,{w:1,h:1,points:[[0,0],[.01,0]],smooth:tool==='brush'||tool==='silhouette',
         closed:tool==='silhouette',strokeWidth:tool==='silhouette'?0:tool==='path'?1:size.valueAsNumber});
       if(paintTools.includes(tool)){
@@ -620,7 +680,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     setView(true);
     const item=layout?.elements.find(entry=>entry.id===id);
     if (!item) return;
-    layer.value=item.layer;
+    layer.value=item.layer;if(item.page!=='*')currentPage=item.page||'';
     selected=id;
     timeline.refresh();
     timeline.choose(id);
@@ -629,7 +689,7 @@ export function setupVectorEditor({copyRules,read,sceneKey,apply,canOpen,onViewC
     $('object-inspector').hidden=false;
   }
   return {
-    refresh,selectDrawing,stopAnimationPreview:()=>timeline.stopPreview(),show2D:()=>setView(true),show3D:()=>setView(false),
+    visibleList:()=>layout?.elements.filter(onPage)??[],insertImage,refresh,selectDrawing,stopAnimationPreview:()=>timeline.stopPreview(),show2D:()=>setView(true),show3D:()=>setView(false),
     isActive:()=>!panel.hidden,
     list:()=>panel.hidden ? read()?.elements ?? [] : layout?.elements ?? [],
     selectionId:()=>panel.hidden ? undefined : selected

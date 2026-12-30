@@ -20,6 +20,8 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <li><a href="#eventos">Eventos sem scripts</a></li>
 <li><a href="#receitas">Receitas de jogo</a></li>
 <li><a href="#catalogo">Modelos, sons e conjuntos</a></li>
+<li><a href="#imagens">Biblioteca de imagens</a></li>
+<li><a href="#jardim-miaus">Cats3d · Jardim dos Miaus</a></li>
 <li><a href="#modelador">Modelador 3D</a></li>
 <li><a href="#visual">Iluminação e personagem</a></li>
 <li><a href="#teste">Testar e jogar</a></li>
@@ -130,6 +132,49 @@ table{overflow-wrap:anywhere}td code{white-space:normal}section{scroll-margin-to
 <h3>Criar personagens para o jogo</h3><p data-bit="character">Selecione o personagem ou uma peça com Perseguir jogador. Em Propriedades, escolha Visual do personagem para aplicar o visual e as cores do catálogo. A peça mantém o nome, os componentes, os eventos, o Graph e os scripts. Use Ctrl+Z para desfazer.</p><p>Em <strong>Personagem</strong>, monte o visual, teste as animações e dê um nome em <strong>Personagem do catálogo</strong>. Use <strong>Salvar como personagem do catálogo</strong> para disponibilizá-lo no catálogo compartilhado. Arraste-o para a cena. Configure componentes como <strong>Perseguir jogador</strong>, <strong>Recebe dano</strong> e <strong>Causar dano ao tocar</strong> nas propriedades. Para criar uma variante, selecione a peça e use <strong>Editar visual do personagem</strong> antes de salvar com um novo nome.</p>
 <h3>Modelar acessórios</h3><p>Abra <strong>Personagem → Modelar acessório</strong>. Escolha o slot e, para braços e pernas, o lado. O ponto amarelo indica a origem local (0, 0, 0). Adicione formas, selecione-as na cena ou na lista e use Mover, Girar e Escalar. Ajuste as medidas nos campos X, Y e Z, use a grade para alinhar e teste com Animar prévia. Use <strong>Salvar e equipar</strong> para aplicar à prévia e <strong>Salvar personagem</strong> para guardar o personagem. A biblioteca de modelos fica no navegador em que foi criada.</p>
 <h3>Salvar um conjunto reutilizável</h3><p>Selecione, por exemplo, as peças de um quarto, abra <strong>Conjuntos reutilizáveis</strong> no catálogo e use <strong>Salvar seleção</strong>. Dê um nome. Em outra cena, abra <strong>Conjuntos reutilizáveis</strong> no catálogo e use <strong>Inserir</strong>. Cada cópia entra agrupada, preserva transformações relativas, componentes e eventos e pode ser editada separadamente. Referências de coleta a peças internas apontam para as novas cópias. Confira os canais e referências a objetos externos ou etapas ao trocar de cena. A biblioteca de conjuntos fica no navegador atual.</p>
+</section>
+<section id="imagens"><h2>Biblioteca de imagens</h2>
+<h3>Importar uma imagem PNG, JPG, WebP ou GIF</h3>
+<p data-bit="images">Para importar imagens, abra o editor 3D e role a coluna do catálogo até <strong>Biblioteca de imagens</strong>, acima da Biblioteca de sons. Clique em <strong>Importar imagens</strong> e escolha um ou mais arquivos PNG, JPG, WebP ou GIF. Cada imagem pode ter até 8 MB e 16.777.216 pixels. Confira a miniatura e a mensagem de salvamento. Use o Editor 2D para colocar a imagem na cena.</p>
+<h3>Colocar uma imagem ou logotipo na tela do jogo</h3>
+<p data-bit="imageHud">No Editor 2D, escolha a camada Interface. Clique em Imagem para abrir um arquivo ou em Usar da biblioteca e depois Inserir no Editor 2D. Arraste a imagem, ajuste largura, altura e âncora nas propriedades e teste. A cena salva uma cópia incorporada. Cada arquivo pode ter até 8 MB. Imagens grandes podem ser reduzidas para WebP. O limite final é 1,6 milhão de caracteres por imagem codificada e GIFs acima desse limite são recusados.</p>
+<h3>Criar telas de interface no Editor 2D</h3>
+<p data-bit="uiPages">No Editor 2D, escolha Camada → Interface. Clique em Nova tela, nomeie e confirme em Criar tela. Use Tela da interface para alternar entre as telas. Adicione imagens, textos ou botões. Em Tela do elemento, escolha Todas (persistente) para manter uma peça em todas as telas. Em Ao clicar, abrir, escolha o destino de cada botão. Inclua uma volta para Principal. Teste e salve a cena. Há até 64 telas extras e 512 elementos por cena. Para sobrepor a interface ao 3D, mantenha 3D com interface vetorial.</p>
+<h3>Figurinha e janela modal no Editor 2D</h3>
+<p data-bit="uiModal">Na camada Interface, escolha Figurinha. O retângulo de 960 por 540 com Fundo de janela modal desfoca o cenário durante o teste. Os objetos dessa tela ficam centralizados e encolhem juntos se necessário. Use Raio dos cantos no cartão e Escala de cinza na imagem bloqueada. A lista permite selecionar imagens sobrepostas. Salve a cena e teste clicando na caixa. Antes dos 15 gatos, a janela mostra quantos faltam. Voltar ao jogo fecha a janela sem reiniciar a fase.</p>
+<h3>Contador da dica e foco dos botões</h3>
+<p data-bit="uiHint">Na tela Principal, selecione Selo da dica e Tempo da dica para ajustar o fundo rosa e os segundos sobre a lâmpada. Salve a cena. Use a âncora Inferior central no selo e no texto para que fiquem juntos em telas largas. Durante o teste, o selo aparece por 45 segundos após a dica. Botões da interface vetorial têm realce luminoso ao navegar pelo teclado.</p>
+<h3>Limitar a altura do retrato no diálogo</h3>
+<p data-bit="uiHeight">No Editor 2D, escolha Interface e selecione o retrato. Ative Escalar pela largura e defina Altura máxima (% da tela) de 1 a 100. Use a âncora Inferior esquerda para manter a personagem junto à lateral. O limite preserva as proporções durante o jogo. No jardim, a Sphinx usa 85% e o balão ocupa cerca de 58% da largura. Apague o valor para remover o limite e salve a cena.</p>
+<h3>Escrita gradual e botão de avançar no diálogo</h3>
+<p data-bit="uiWriter">No Editor 2D, camada Interface, crie uma tela por fala. Selecione o texto e marque Escrita gradual. Desmarque Centralizar texto para escrever da esquerda para a direita. Na imagem da seta, marque Avançar texto e escolha a próxima tela em Ao clicar, abrir. A seta aparece ao terminar a frase. Um clique na área da seta durante a escrita completa a fala. Para arredondar o botão, marque Cantos redondos. Para pular, configure outro botão com destino Principal sem Avançar texto. Escalar pela largura mantém a composição junto à base da tela em formato panorâmico. Salve a cena e use Testar jogo para ver a animação. Com movimento reduzido, o texto aparece inteiro.</p>
+<h3>Cor do texto do botão e limite de escala</h3>
+<p data-bit="uiButtonColor">Na camada Interface do Editor 2D, selecione um botão. Ajuste Cor do texto do botão separadamente do Preenchimento. Limitar à escala original mantém o tamanho de elementos ancorados em telas grandes e permite redução em telas menores. Use a mesma âncora e limite em todas as peças de um grupo, como as bandeiras e os textos de Idiomas. Janelas modais e Escalar pela largura usam suas próprias regras de tamanho. Salve a cena e confira em Testar jogo.</p>
+<h3>Barra de progresso com imagem</h3>
+<p data-bit="uiProgress">Na imagem de preenchimento, use Recorte pela variável (0 a 1). Informe o nome de uma variável e atualize seu valor de 0 a 1 pelos eventos do jogo. Para mover um ícone, use o mesmo nome em Variável de deslocamento e informe o Deslocamento X em unidades do desenho. A prévia usa metade do preenchimento. No Jardim dos Miaus, a patinha começa sob o contador e fica oculta em zero. A barra e a patinha usam a variável progress e percorrem 170 unidades em 400 ms para uma mudança de zero até o total. Ao chegar a primeira partícula, apenas o número de gatos encontrados salta. O total permanece fixo. Use Testar jogo para ver as animações, desativadas com movimento reduzido. Mostrar se variável ativa permite condicionar a visibilidade no jogo.</p>
+<h3>Salvar ou remover imagens</h3>
+<p data-bit="imageStorage">A Biblioteca de imagens usa IndexedDB no navegador atual. Remover apaga a cópia da biblioteca e mantém os arquivos originais e as imagens já incorporadas no Editor 2D. Salve a cena para manter os elementos incorporados. O limite de tamanho total do projeto continua valendo.</p>
+<h3>Substituir a imagem de um botão</h3>
+<p data-bit="imageReplace">No Editor 2D, selecione a imagem no desenho ou na lista de objetos 2D. Clique em Trocar imagem e escolha a nova arte. A posição, as dimensões e os eventos são mantidos. Use Desfazer para reverter antes de sair. Salve a cena.</p>
+</section>
+<section id="jardim-miaus"><h2>Cats3d · Jardim dos Miaus</h2>
+<h3>Salvar e recuperar o progresso dos gatos no Cats3d</h3>
+<p data-bit="catsProgress">Abra /?exemplo=gatos&amp;jogar=1 para continuar da última fase no mesmo navegador, perfil e endereço. O progresso em localhost fica separado do progresso em miauengine.site. Cada descoberta é salva automaticamente no armazenamento local, incluindo gatos, esconderijos, segredos, figurinhas e fases liberadas. Recomeçar esta fase limpa os gatos e esconderijos da fase atual e preserva as demais conquistas. O editor e o link com teste=1 usam uma partida separada. No editor, Testar jogo inicia na cena selecionada. Um link com capitulo abre a fase indicada. Salvar localmente grava o projeto, independente da partida. Limpar os dados do site ou fechar uma janela privada pode apagar o progresso. Não há sincronização entre dispositivos.</p>
+<h3>Editar as 15 cenas do Cats3d e testar qualquer fase</h3>
+<p data-bit="catsScenes">Abra /?exemplo=gatos e escolha Cenas → Cena em edição. Selecione uma das 15 fases e clique em Testar jogo para começar nela. Clique na casa para escolher outro mundo. No editor, todas ficam livres. Voltar ao editor restaura a cena em edição. Salvar localmente grava o projeto completo em IndexedDB no navegador. O navegador recupera o progresso ao reabrir o jogo. Para jogar com desbloqueio sequencial, abra /?exemplo=gatos&amp;jogar=1. Para testar todas as cenas, acrescente &amp;teste=1. Use &amp;capitulo=4 para abrir diretamente o beco. A patinha acompanha o mouse durante o diálogo. Em telas de toque, use os botões diretamente.</p>
+<h3>Abrir e testar a primeira fase do Cats3d</h3>
+<p data-bit="garden">Na Miau Engine, abra https://miauengine.site/?exemplo=gatos para editar o Jardim dos Miaus ou /?exemplo=gatos&amp;jogar=1 para jogar. Selecione uma peça ou um gato, ajuste a posição, a rotação e a escala e clique em <strong>Testar jogo</strong>. Use <strong>Voltar ao editor</strong> e <strong>Salvar localmente</strong> para guardar a edição neste navegador. A conversão inclui 15 cenas. A partida normal libera a próxima após encontrar os 15 gatos da fase atual.</p>
+<p>No jardim, avance ou pule o diálogo da Sphinx. Arraste para girar, role para aproximar e clique nos gatos. Abra a cortina, mova a folhagem e abra a caixa de correio. Depois clique no gato revelado. Para retirar o telhado, clique na casa e em Ver por dentro. A dica recarrega em 45 segundos. Os 15 gatos liberam a figurinha. Os dois secretos contam à parte.</p>
+<h3>Menu de mundos, idiomas e conclusão do Jardim dos Miaus</h3>
+<p data-bit="gardenMenus">No Editor 2D, escolha Camada → Interface → Tela da interface. Em Menu, edite a grade de mundos. Como jogar, Mais opções, Reiniciar, Segredos, Pistas, Idiomas e Conclusão são telas separadas. Em Testar jogo, abra a casa e escolha Mais opções para controlar câmera, zoom e telhado ou confirmar um reinício da partida. Segredos mostra seis espaços da coleção. Há dois segredos em cada uma das três primeiras fases. Ao encontrar os 15 gatos, abra a caixa em Conclusão, continue explorando ou jogue de novo. Salvar localmente guarda a interface do projeto. O idioma é salvo no navegador. O editor e o modo de teste compartilham um progresso separado do jogo normal. O carregamento inicial aparece antes de a cena estar disponível e fica fora do Editor 2D.</p>
+<h3>Usar a dica Find e ver as comemorações dos gatos</h3>
+<p data-bit="gardenFind">Em Testar jogo no Jardim dos Miaus, avance ou pule a conversa. Clique na lâmpada acima de Clique para encontrar. A câmera gira até um gato pendente e um anel dourado pulsa por nove segundos. Arraste para retomar a câmera. A dica abre o telhado para a janela e a cama. Se houver um esconderijo, clique no objeto indicado antes de clicar no gato. O intervalo de 45 segundos fica salvo no navegador. Cada descoberta sorteia uma das cinco comemorações importadas do Blender. Com movimento reduzido, a câmera muda de posição imediatamente e a comemoração é omitida. A animação não altera a pose salva no editor.</p>
+<h3>Onde editar a UI do Cats3d no Editor 2D</h3>
+<p data-bit="gardenUI">No Jardim dos Miaus, abra Editor 2D → Camada → Interface. Em Tela da interface, escolha Principal para o contador e a barra de progresso ou Diálogo 1, 2 ou 3 para editar Sphinx, o balão e o texto. Selecione um objeto no desenho ou na lista 2D e ajuste as propriedades. Os elementos de Todas são compartilhados. O jogo atualiza os contadores e as dicas durante a partida. Clique em Testar jogo e depois em Salvar localmente para guardar o projeto no navegador.</p>
+<h3>O cenário 3D sumiu e apareceu um fundo roxo</h3>
+<p data-bit="garden3D">Se o cenário 3D sumiu no Cats3d, recarregue o exemplo e clique em <strong>Testar jogo</strong>. O jardim usa automaticamente <strong>3D com interface vetorial</strong>. O modo Plataforma 2D desenhada ocultava a cena e mostrava um fundo roxo. Ao abrir um jardim antigo, a engine corrige o modo e mantém os desenhos. Clique em <strong>Salvar localmente</strong> para gravar a correção. A prévia da interface no Editor 2D mostra apenas a arte. Use o Editor 3D para editar o cenário.</p>
+<h3>Converter a cena Three.js do Cats3d</h3>
+<p>Na raiz da engine, execute <code>node tools/import-cats.mjs ../Cats3d</code> com o projeto original disponível. O conversor local recria os recursos das 15 fases. O editor instancia uma interface vetorial por cena. Para atualizar apenas as artes e os estilos, use <code>node tools/import-cats-ui.mjs ../Cats3d</code>. Confira a coleta com <code>node test-cats-import.mjs</code> e <code>node test-cats-scenes.mjs</code>. A importação usa a hierarquia específica do Cats3d e agrupa peças da base e do caminho para respeitar o limite de 240 objetos.</p>
 </section>
 <section id="modelador"><h2>Modelador 3D</h2>
 <p>Abra <strong>Modelar item 3D</strong> no catálogo e dê um nome ao modelo. Selecione uma peça na lista ou clicando nela na cena. Use <strong>Mover</strong>, <strong>Girar</strong> ou <strong>Escalar</strong> na prévia. Também é possível digitar dimensões, mudar a cor e a forma, ou adicionar, duplicar e excluir peças. Use <strong>Desfazer</strong> e <strong>Refazer</strong> para revisar mudanças.</p>
@@ -410,6 +455,7 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <section id="quando-cena"><h2>Gatilhos de eventos · Cena inteira</h2>
 <p><strong>Cena e tempo</strong> · Start · Ao iniciar a cena · Update · A cada quadro · A cada intervalo · Ao receber sinal de script</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
+<p><strong>Estado do personagem</strong> · Ao entrar no estado · Ao sair do estado · Enquanto estiver no estado</p>
 </section>
 <section id="quando-jogador"><h2>Gatilhos de eventos · Jogador</h2>
 <p><strong>Teclado</strong> · Ao pressionar uma tecla</p>
@@ -418,6 +464,7 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <p><strong>Vida e combate</strong> · Ao tomar dano · Ao receber um golpe · Ao morrer · Ao disparar</p>
 <p><strong>Inventário</strong> · Ao coletar um item · Ao equipar um item · Ao desequipar um item · Ao usar um item · Ao largar um item · Ao entregar um item</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
+<p><strong>Estado do personagem</strong> · Ao entrar no estado · Ao sair do estado · Enquanto estiver no estado</p>
 </section>
 <section id="quando-objeto"><h2>Gatilhos de eventos · Objeto 3D</h2>
 <p><strong>Visão</strong> · Ao ver o jogador</p>
@@ -429,23 +476,28 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <p><strong>Percurso</strong> · Ao chegar a um ponto do percurso</p>
 <p><strong>Inventário</strong> · Quando este item for coletado · Ao receber uma entrega</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
+<p><strong>Estado do personagem</strong> · Ao entrar no estado · Ao sair do estado · Enquanto estiver no estado</p>
 </section>
 <section id="quando-desenho"><h2>Gatilhos de eventos · Objeto 2D</h2>
 <p><strong>Contato e proximidade</strong> · Ao tocar o objeto · Ao parar de tocar · Enquanto toca o objeto · Quando o jogador estiver perto</p>
 <p><strong>Interação</strong> · Ao pressionar E perto do objeto · Ao pressionar uma tecla perto do objeto</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
+<p><strong>Estado do personagem</strong> · Ao entrar no estado · Ao sair do estado · Enquanto estiver no estado</p>
 </section>
 <section id="quando-zona"><h2>Gatilhos de eventos · Zona de gatilho</h2>
 <p><strong>Zona</strong> · Ao entrar · Ao sair · Enquanto estiver na zona</p>
 <p><strong>Encadeamento</strong> · Somente por chamada</p>
+<p><strong>Estado do personagem</strong> · Ao entrar no estado · Ao sair do estado · Enquanto estiver no estado</p>
 </section>
 <section id="acoes"><h2>Ações de eventos por categoria</h2>
 <p>Abra Ação e pesquise pelo nome. A lista depende do objeto, dos componentes e dos destinos disponíveis.</p>
+<p><strong>Câmera</strong> · Ativar câmera · Desativar câmera</p>
 <p><strong>Tween</strong> · Reproduzir Tween · Parar Tween</p>
 <p><strong>Eventos</strong> · Executar Evento quando este terminar</p>
-<p><strong>Cenas</strong> · Trocar de cena · Fechar jogo</p>
-<p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
-<p><strong>Variáveis e pontos</strong> · Definir variável · Somar à variável · Somar pontos</p>
+<p><strong>Cenas</strong> · Trocar de cena · Salvar progresso da fase · Continuar jogo salvo · Alternar som · Alternar tela cheia · Fechar jogo</p>
+<p><strong>Objetos</strong> · Habilitar objetos · Desativar objetos · Reproduzir animação · Ler propriedade · Mudar propriedade · Executar função de script · Abrir esta porta · Fechar esta porta</p>
+<p><strong>Variáveis booleanas</strong> · Criar variável booleana · Gravar variável booleana</p>
+<p><strong>Variáveis e pontos</strong> · Criar variável · Definir variável · Somar à variável · Somar pontos · Desbloquear conquista</p>
 <p><strong>Iluminação e partículas</strong> · Ligar luz · Desligar luz · Ligar partículas · Desligar partículas · Ligar lanterna · Desligar lanterna</p>
 <p><strong>Depuração (Debug)</strong> · Log no console (console.log)</p>
 <p><strong>Mensagens e sons</strong> · Mostrar mensagem · Tocar som</p>
@@ -484,6 +536,7 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <tr><td>Alvos</td><td><code>encounter.execution</code></td><td>Sortear um, Executar todos</td></tr>
 <tr><td>Duração</td><td><code>encounter.duration</code></td><td>2 a 120</td></tr>
 <tr><td>Velocidade</td><td><code>encounter.speed</code></td><td>1 a 10</td></tr>
+<tr><td>Distância de parada</td><td><code>encounter.stopDistance</code></td><td>0 a 10</td></tr>
 <tr><td>Distância</td><td><code>encounter.distance</code></td><td>2 a 20</td></tr>
 </tbody></table>
 <h3>Perseguição</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
@@ -496,6 +549,7 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <h3>Vida</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
 <tr><td>Vida máxima</td><td><code>components.health.health</code></td><td>1 a 10000</td></tr>
 <tr><td>Multiplicador de dano</td><td><code>components.health.multiplier</code></td><td>0.01 a 100</td></tr>
+<tr><td>Mostrar barra de vida</td><td><code>components.health.showBar</code></td><td>ativado ou desativado</td></tr>
 <tr><td>Sumir ao chegar a zero</td><td><code>components.health.hide</code></td><td>ativado ou desativado</td></tr>
 </tbody></table>
 <h3>Dano por arma</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
@@ -503,6 +557,34 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <tr><td>Metralhadora</td><td><code>components.health.damage.machine</code></td><td>0 a 10000</td></tr>
 <tr><td>Espingarda</td><td><code>components.health.damage.shotgun</code></td><td>0 a 10000</td></tr>
 <tr><td>Bazuca</td><td><code>components.health.damage.bazooka</code></td><td>0 a 10000</td></tr>
+</tbody></table>
+<h3>Câmera</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Campo de visão (°)</td><td><code>components.camera.fov</code></td><td>10 a 120</td></tr>
+<tr><td>Cor</td><td><code>components.camera.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>components.camera.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Começar desligada</td><td><code>components.camera.startsOff</code></td><td>ativado ou desativado</td></tr>
+</tbody></table>
+<h3>Tween 1</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Tipo</td><td><code>components.tween.type</code></td><td>Posição, Rotação, Escala, Fade</td></tr>
+<tr><td>Duração (s)</td><td><code>components.tween.duration</code></td><td>≥ 0</td></tr>
+<tr><td>Atraso (s)</td><td><code>components.tween.delay</code></td><td>≥ 0</td></tr>
+<tr><td>Executar ao iniciar</td><td><code>components.tween.autoPlay</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>components.tween.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Cor</td><td><code>components.tween.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>X</td><td><code>components.tween.x</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Y</td><td><code>components.tween.y</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Z</td><td><code>components.tween.z</code></td><td>≥ -Infinity</td></tr>
+</tbody></table>
+<h3>Tween 2</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Tipo</td><td><code>components.tween2.type</code></td><td>Posição, Rotação, Escala, Fade</td></tr>
+<tr><td>Duração (s)</td><td><code>components.tween2.duration</code></td><td>≥ 0</td></tr>
+<tr><td>Atraso (s)</td><td><code>components.tween2.delay</code></td><td>≥ 0</td></tr>
+<tr><td>Executar ao iniciar</td><td><code>components.tween2.autoPlay</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>components.tween2.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Cor</td><td><code>components.tween2.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>X</td><td><code>components.tween2.x</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Y</td><td><code>components.tween2.y</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Z</td><td><code>components.tween2.z</code></td><td>≥ -Infinity</td></tr>
 </tbody></table>
 <h3>Luz</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
 <tr><td>Tipo</td><td><code>components.light.type</code></td><td>Pontual · lâmpada, Direcional · refletor</td></tr>
@@ -589,6 +671,28 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 </section>
 <section id="campos-2d"><h2>Mudar propriedade · campos 2D</h2>
 <p>Localize o campo pelo nome no evento. A chave interna identifica o campo no projeto. Os índices i dos pontos adicionais e assentos começam em zero. Só aparecem campos aplicáveis ao alvo.</p>
+<h3>Tween 1</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Tipo</td><td><code>2d.tween.type</code></td><td>Posição, Rotação, Escala, Fade</td></tr>
+<tr><td>Duração (s)</td><td><code>2d.tween.duration</code></td><td>≥ 0</td></tr>
+<tr><td>Atraso (s)</td><td><code>2d.tween.delay</code></td><td>≥ 0</td></tr>
+<tr><td>Executar ao iniciar</td><td><code>2d.tween.autoPlay</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>2d.tween.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Cor</td><td><code>2d.tween.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>X</td><td><code>2d.tween.x</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Y</td><td><code>2d.tween.y</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Z</td><td><code>2d.tween.z</code></td><td>≥ -Infinity</td></tr>
+</tbody></table>
+<h3>Tween 2</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
+<tr><td>Tipo</td><td><code>2d.tween2.type</code></td><td>Posição, Rotação, Escala, Fade</td></tr>
+<tr><td>Duração (s)</td><td><code>2d.tween2.duration</code></td><td>≥ 0</td></tr>
+<tr><td>Atraso (s)</td><td><code>2d.tween2.delay</code></td><td>≥ 0</td></tr>
+<tr><td>Executar ao iniciar</td><td><code>2d.tween2.autoPlay</code></td><td>ativado ou desativado</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>2d.tween2.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Cor</td><td><code>2d.tween2.color</code></td><td>cor hexadecimal</td></tr>
+<tr><td>X</td><td><code>2d.tween2.x</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Y</td><td><code>2d.tween2.y</code></td><td>≥ -Infinity</td></tr>
+<tr><td>Z</td><td><code>2d.tween2.z</code></td><td>≥ -Infinity</td></tr>
+</tbody></table>
 <h3>Desenho 2D</h3><table><thead><tr><th>Propriedade</th><th>Chave interna</th><th>Valores</th></tr></thead><tbody>
 <tr><td>Nome</td><td><code>2d.name</code></td><td>texto</td></tr>
 <tr><td>Habilitado</td><td><code>2d.enabled</code></td><td>ativado ou desativado</td></tr>
@@ -600,6 +704,8 @@ CharacterStatus.BeingChased   CharacterStatus.Patrolling</code></pre></section>
 <tr><td>Altura</td><td><code>2d.h</code></td><td>1 a 1080</td></tr>
 <tr><td>Pivô X</td><td><code>2d.pivotX</code></td><td>-4096 a 4096</td></tr>
 <tr><td>Pivô Y</td><td><code>2d.pivotY</code></td><td>-4096 a 4096</td></tr>
+<tr><td>Alpha (0–1)</td><td><code>2d.alpha</code></td><td>0 a 1</td></tr>
+<tr><td>Âncora</td><td><code>2d.anchor</code></td><td>Superior esquerdo, Superior direito, Inferior esquerdo, Inferior direito, Centro</td></tr>
 <tr><td>Preenchimento</td><td><code>2d.fill</code></td><td>cor hexadecimal</td></tr>
 <tr><td>Contorno</td><td><code>2d.stroke</code></td><td>cor hexadecimal</td></tr>
 <tr><td>Espessura do contorno</td><td><code>2d.strokeWidth</code></td><td>0 a 32</td></tr>

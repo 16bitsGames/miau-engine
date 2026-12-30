@@ -1,4 +1,37 @@
 import {translateRoot} from './i18n.js';
+// Read the exact manual instructions even on a local editor without a model key.
+export async function manualShortcut(question){
+  const q=question.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(!/\b(como|onde|quero|posso|consigo|sumiu|desapareceu)\b/.test(q))return;
+  const image=/\b(imagem|imagens|png|jpg|webp|gif|logotipo|logo|arte)\b/.test(q);
+  let guide;
+  if(/progresso|continuar.*fase|recuperar.*partida/.test(q)&&/cats3d|gatos|jardim/.test(q)&&!/barra/.test(q))guide='catsProgress';
+  else if(/(cats3d|gatos).*(cenas|qualquer fase|15 fases)|15 cenas.*cats3d|cursor.*dialogo/.test(q))guide='catsScenes';
+  else if(/menu de mundos|conclusao.*jardim|idiomas.*(jardim|cats3d)|segredos.*jardim/.test(q))guide='gardenMenus';
+  else if(/cor do texto do botao|limitar a escala original/.test(q))guide='uiButtonColor';
+  else if(/find|comemorac|dica.*(gato|jardim)|lampada.*gato/.test(q)&&!/contador|selo/.test(q))guide='gardenFind';
+  else if(/figurinha|janela modal/.test(q))guide='uiModal';
+  else if(/contador da dica|selo da dica|foco dos botoes/.test(q))guide='uiHint';
+  else if(/altura.*(retrato|dialogo|sphinx)|limitar.*altura/.test(q))guide='uiHeight';
+  else if(/3d.*(sumiu|desapareceu)|fundo roxo/.test(q)&&/jardim|cats3d|gatos/.test(q))guide='garden3D';
+  else if(/jardim|cats3d|gatos|sphinx/.test(q)&&/interface|editor 2d|barra de progresso|balao|mover|editar a ui|a ui /.test(q))guide='gardenUI';
+  else if(/escrita gradual|avancar.*dialogo|texto.*letra por letra/.test(q))guide='uiWriter';
+  else if(/telas? de interface|nova tela|telas?.*editor 2d|abrir.*tela.*botao/.test(q))guide='uiPages';
+  else if(/barra de progresso|recorte pela variavel/.test(q))guide='uiProgress';
+  else if(image && /substitu|trocar.*(botao|icone|arte)|restaurar.*arte/.test(q))guide='imageReplace';
+  else if(image && /remover|excluir|apagar|salv[ao]|armazenad/.test(q))guide='imageStorage';
+  else if(image && /hud|posicionar|tela do jogo|centralizar/.test(q))guide='imageHud';
+  else if(image && /importar|biblioteca|carregar.*imagem/.test(q))guide='images';
+  else if(/cats3d|jardim dos miaus/.test(q)&&/abrir|testar|jogar|editar/.test(q))guide='garden';
+  if(!guide)return;
+  const response=await fetch('/manual.html',{cache:'no-cache'});
+  if(!response.ok)return;
+  const manual=new DOMParser().parseFromString(await response.text(),'text/html');
+  const paragraph=manual.querySelector('p[data-bit="'+guide+'"]');
+  const section=paragraph?.closest('section');
+  if(!section)return;
+  return {answer:paragraph.textContent,source:section.id,title:section.querySelector('h2').textContent};
+}
 export function setupBit(context){
   const host=document.createElement('div');
   host.id='bit-assistant';
@@ -104,10 +137,14 @@ export function setupBit(context){
     q('.chips')?.remove();message(question,'user');input.value='';input.oninput();
     const pending=message('Miau está pensando…','thinking');
     try{
-      const res=await fetch('/api/bit',{method:'POST',headers:{'Content-Type':'application/json'},
+      let data=await manualShortcut(question).catch(()=>null);
+      if(!data){
+        const res=await fetch('/api/bit',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({question,history,language:document.documentElement.lang,context:context().slice(0,320)}),signal:AbortSignal.timeout(30000)});
-      const data=await res.json();pending.remove();
-      if(!res.ok){message(data.error||'Não consegui responder agora.','error');return}
+        data=await res.json();
+        if(!res.ok){pending.remove();message(data.error||'Não consegui responder agora.','error');return}
+      }
+      pending.remove();
       const div=message(data.answer);
       if(data.source){
         const link=document.createElement('a');link.href='/manual.html#'+data.source;link.target='_blank';link.rel='noopener';

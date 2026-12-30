@@ -180,6 +180,10 @@ function disposeItem(group) {
   removeObjectLight(group);
   if (group.userData.characterModel) disposeAvatar(group.userData.characterModel);
   group.removeFromParent();
+  if(group.userData.threeInstance){
+    group.traverse(node=>{if(node.isMesh)node.material.dispose()});
+    return;
+  }
   group.userData.instanceMaterial?.dispose();
   if (!group.userData.loadedModel) for (const child of group.children) {
     if(child.geometry?.userData.editable)child.geometry.dispose();
@@ -259,6 +263,7 @@ const localPreview=pageQuery.has('novo') && pageQuery.has('local') && ['127.0.0.
 const playExample=(localPreview && pageQuery.get('jogar')==='1') || pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 const exampleKey=pageQuery.get('exemplo');
+let gardenModule,gardenSession,gardenRun,instantiateThree,imagesUI;
 const roomWorld=html5Game ? null : shared || (!localPreview && playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
@@ -852,7 +857,7 @@ function add(assetId, x, z, y=0, data) {
   return object;
 }
 function mountObjectMesh(object,item){
-  const mesh = item.prefab==='character' ? makeCharacterPiece(item.appearance) : sceneItem(item);
+  const mesh = item.threeTemplate ? instantiateThree(item.threeTemplate) : item.prefab==='character' ? makeCharacterPiece(item.appearance) : sceneItem(item);
   if (item.prefab==='empty') {
     const marker=mesh.children[0].material;
     marker.visible=!playing;
@@ -1041,16 +1046,16 @@ function renderSceneObjects() {
     ...objectShortcuts(playerEvents,'player',playerLabel),
     scriptShortcut(scriptButton,playerLabel));
   const rows = [playerEntry];
-  const drawings=vectorEditor.list();
+  const drawings=vectorEditor.isActive()?vectorEditor.visibleList():vectorEditor.list();
   const objectList=$('objects');
   const scroll=objectList.scrollTop;
   if (drawings.length) {
     const group=document.createElement('details');
     group.className='vector-object-list';
     const selectedId=vectorEditor.selectionId();
-    group.open=Boolean(objectList.querySelector('.vector-object-list[open]') || selectedId);
+    group.open=Boolean(vectorEditor.isActive() || objectList.querySelector('.vector-object-list[open]') || selectedId);
     const heading=document.createElement('summary');
-    heading.textContent='Objetos 2D ('+drawings.length+')';
+    heading.translate=false;heading.textContent=(document.documentElement.lang==='en'?'2D Objects':'Objetos 2D')+' ('+drawings.length+')';
     group.append(heading);
     for (const drawing of [...drawings].reverse()) {
       const row=document.createElement('div'), name=document.createElement('button');
@@ -1332,7 +1337,11 @@ function loadSceneData(content,selectedIds=[]){
   playerSettings={...defaultPlayerSettings,...data.playerSettings};
   objectives=data.objectives ?? [];
   hud=data.hud ?? {};
-  vectorLayout=data.vector;
+  vectorLayout=gardenModule?gardenModule.gardenLayout(data.objects,data.vector):data.vector;
+  if(gardenModule){
+    const garden=gardenModule.gardenScene(data.objects);
+    $('vector-mode').disabled=garden;
+  }
   lighting=data.lighting ?? {};
   terrain=data.terrain ?? null;
   category=data.category ?? defaultCategory;
@@ -3271,6 +3280,7 @@ function commitSceneChange(){
   mountGameScene(transition.scene,{arrival:transition.arrival,carry:transition.restore??carry});
 }
 function mountGameScene(id,entry){
+  gardenSession?.dispose();gardenSession=null;
   dialoguePlayer.close();
   inventoryUI.close();
   releaseMouseLock();
@@ -3299,9 +3309,18 @@ function enterPlay(transition) {
     if(projectScenes.size>1)storeActiveScene();
     editorSceneId=activeSceneId;
     cameraReturn = {position:camera.position.clone(),target:controls.target.clone()};
-    if(activeSceneId!==startSceneId){
-      activeSceneId=startSceneId;
-      loadSceneData(projectScenes.get(startSceneId).data);
+    let launchScene=gardenModule&&!playExample&&gardenModule.gardenScene(objects)?activeSceneId:startSceneId;
+    if(gardenModule){
+      const first=gardenModule.levelOf(projectScenes.get(launchScene).data.objects)||1;
+      gardenRun=gardenModule.resumeRun(first,!playExample||pageQuery.get('teste')==='1');
+      if(playExample&&!pageQuery.has('capitulo')){
+        const last=[...projectScenes].find(([,entry])=>gardenModule.levelOf(entry.data.objects)===gardenRun.active);
+        if(last)launchScene=last[0];
+      }
+    }
+    if(activeSceneId!==launchScene){
+      activeSceneId=launchScene;
+      loadSceneData(projectScenes.get(launchScene).data);
     }
   }
   if(!playing || transition){
@@ -3331,6 +3350,7 @@ function enterPlay(transition) {
   reset(false,Boolean(transition?.server));
 }
 function exitPlay() {
+  gardenSession?.dispose();gardenSession=null;
   sceneDebug.close();
   $('debug-scene').hidden=true;
   if(!shared&&!playExample)$('open-game-exit').hidden=true;
@@ -3397,6 +3417,7 @@ function setCheckpoint(value) {
   $('checkpoint-status').hidden = !checkpoint || !playing;
 }
 function reset(keepCheckpoint=false,serverTransition=false) {
+  gardenSession?.dispose();gardenSession=null;
   sceneDebug.reset();
   hitUntil=new WeakMap();motion.clear();attackingUntil.clear();
   amberGame?.dispose();amberGame=null;
@@ -3510,6 +3531,14 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   scriptHost.start(roomId);
   if(!keepCheckpoint)for(const item of interfaceObjects())encounters.objectEvent('uiStart',item);
   encounters.update(0);
+  if(playing && gardenModule && objects.some(o=>catalog.get(o.assetId)?.threeTemplate)){
+    gardenSession=gardenModule.startGarden(canvas,meshes,{
+      level:gardenModule.levelOf(objects),run:gardenRun,
+      go(level){
+        const dest=[...projectScenes].find(([,entry])=>gardenModule.levelOf(entry.data.objects)===level);
+        if(dest&&dest[0]!==activeSceneId)pendingScene={scene:dest[0]};
+      },layout:vectorLayout,art:imagesUI?.art(),scene,restart:()=>reset()});
+  }
   if(!usesPlayer())return;
   resetRace();
   updateDoorHint();
@@ -5386,6 +5415,7 @@ function projectChanged() {
   scheduleAutosave();
 }
 function scheduleAutosave() {
+  if(gardenModule)return;
   clearTimeout(autosaveTimer);
   if (lastProjectEdit===undefined || savedScene===undefined || !account || playing || shared || viewingDraft || publishing) return;
   autosaveTimer = setTimeout(autosave,Math.max(0,autosaveDelay-(performance.now()-lastProjectEdit)));
@@ -5470,6 +5500,16 @@ const renderAccount = setupAccountUI({
   }
 });
 $('save-draft').onclick = async ()=>{
+  if(gardenModule){
+    finishDrag();
+    try{
+      const data=sceneData();
+      await gardenModule.saveGarden(data);
+      savedScene=JSON.stringify(data);
+      status('Jardim salvo neste navegador.');
+    }catch{status('Não foi possível salvar o jardim neste navegador.')}
+    return;
+  }
   if (!account) {
     $('open-account').click();
     status('Entre na sua conta para salvar ou publicar o projeto.');
@@ -5500,6 +5540,7 @@ window.addEventListener('beforeunload',event=>{
 const publishPage = $('publish-page');
 const publishStatus = $('publish-page-status');
 $('publish').onclick = ()=>{
+  if(gardenModule)return;
   if (collaborationPath) return;
   finishDrag();
   keys.clear();
@@ -5703,6 +5744,7 @@ const vectorEditor = setupVectorEditor({
   onEvents:id=>openEventSheet(id,true),
   canOpen:()=>!playing && !shared && !viewingDraft,
   apply:layout=>{
+    if(gardenModule)layout=gardenModule.gardenLayout(objects,layout);
     const changed = JSON.stringify(vectorLayout ?? {mode:'hud',elements:[]})!==JSON.stringify(layout);
     if (!changed) return;
     editScene(()=>{ vectorLayout=layout; renderSceneObjects(); });
@@ -5716,10 +5758,11 @@ $('show-scene-preview').onclick = ()=>{
   setScenePreview(true);
 };
 const vectorOverlay = $('vector-game-stage');
-const vectorStage = setupVectorStage(vectorOverlay,(action,id)=>{
+const vectorStage = setupVectorStage(vectorOverlay,(action,id,target)=>{
   if(!playing||document.querySelector('dialog[open]'))return;
   if(action==='restart')reset();
   if(action==='uiClick'){
+    gardenSession?.hud?.click(id,target);
     const source=interfaceObjects().find(item=>item.id===id);
     if(source)encounters.objectEvent(action,source);
   }
@@ -5733,7 +5776,7 @@ const sceneDebug=setupSceneDebug({
   }
 });
 function renderVectorGame(now,previewPosition,view) {
-  const mode2d = (playing || previewingScene) && vectorLayout?.mode==='2d';
+  const mode2d = !gardenSession && (playing || previewingScene) && vectorLayout?.mode==='2d';
   $('viewport').classList.toggle('vector-platform',mode2d);
   if ((!playing && !(previewingScene && mode2d)) || !vectorLayout?.elements.length) { vectorStage.hide(); return; }
   let projection;
@@ -5761,7 +5804,9 @@ function renderVectorGame(now,previewPosition,view) {
   vectorStage.update(vectorLayout,{usesPlayer:usesPlayer(),
     vida:health,vidaMaxima:playerSettings.health,vidaPercentual:health/playerSettings.health,
     municao:playerProgress.ammo ?? 0,capacidade:weaponById(playerProgress.weapon)?.capacity ?? 0,
-    pontos:playerProgress.points,coletados:collected.size,objetivo:objectives[playerProgress.stage]?.title??(won?translate('Objetivo alcançado!'):''),variables:scriptHud.size?new Map([...encounters.variables,...scriptHud]):encounters.variables
+    pontos:playerProgress.points,coletados:collected.size,objetivo:objectives[playerProgress.stage]?.title??(won?translate('Objetivo alcançado!'):''),variables:scriptHud.size?new Map([...encounters.variables,...scriptHud]):encounters.variables,
+    ...gardenSession?.hud?.values,
+    ...(gardenSession?{variables:new Map([...encounters.variables,...scriptHud,...gardenSession.hud.variables])}:{})
   },projection,new Set([...disabledObjectIds,...consumedHealing]),playerPose.movement,now);
 }
 let lastFrame;
@@ -6014,7 +6059,7 @@ renderer.setAnimationLoop(now=>{
     const object=mesh.userData.object;
     return playing ? !disabledEffects.particles.has(object.id) : !previewingScene && selection.length===1 && selection[0]===object;
   });
-  const view = sceneCamera.resolve({objects,meshes,playing,preview:previewingScene,player:usesPlayer(),
+  const view = gardenSession?.view(camera.aspect,dt) ?? sceneCamera.resolve({objects,meshes,playing,preview:previewingScene,player:usesPlayer(),
     selected:selection.length===1?selection[0]:null,aspect:camera.aspect,rootFor:modelPlayback.rootFor,hidden:previewHidden})
     ?? (previewingScene ? previewView() : playing && isPlatformCamera() ? platformCamera : camera);
   updateAccessoryEffects(scene,view,dt,playing && isFirstPerson() ? avatar : undefined,accessoryLightEnabled);
@@ -6154,6 +6199,18 @@ function showReleaseNews(){
   };
 }
 
+async function setupLocalImages(){
+  const button=$('open-images');
+  const id=['rascunho','contaProjeto','editar','projeto','exemplo'].find(k=>pageQuery.has(k));
+  const key=id?'?'+id+'='+pageQuery.get(id):'local:'+$('title').value;
+  try{
+    const {imageLibrary}=await import('./image-library.js');
+    imagesUI=await imageLibrary($('viewport'),key,Boolean(gardenModule));
+    button.hidden=Boolean(playExample);
+    button.onclick=()=>imagesUI.open();
+    $('vector-library').onclick=()=>imagesUI.open(file=>vectorEditor.insertImage(file));
+  }catch(error){console.warn('Biblioteca de imagens indisponível',error)}
+}
 async function initialize() {
   $('play').disabled=true;
   $('publish').disabled=true;
@@ -6247,7 +6304,15 @@ async function initialize() {
       const id = pageQuery.get('exemplo');
       const makeId = roomWorld ? exampleIds(roomWorld) : ()=>T.MathUtils.generateUUID().toLowerCase();
       let demo;
-      if(id==='porto'){
+      if(id==='gatos'){
+        gardenModule=await import('./examples/cats.js');
+        ({instantiateThree}=await import('./three-import.js'));
+        demo=await gardenModule.gardenExample(makeId,catalog);
+        await setupLocalImages();
+        ground.visible=false;
+        $('publish').hidden=true;
+        $('save-draft').textContent='Salvar localmente';
+      } else if(id==='porto'){
         const {portExample,portArena}=await import('./examples/porto.js');
         demo=(portMatch?portArena:portExample)(makeId);
       } else if(id==='lumina'){
@@ -6299,6 +6364,11 @@ async function initialize() {
       }
       $('title').value = demo.title;
       loadProjectScenes(demo);
+      if(gardenModule&&pageQuery.has('capitulo')){
+        const chapter=Number(pageQuery.get('capitulo'));
+        const dest=[...projectScenes].find(([,entry])=>gardenModule.levelOf(entry.data.objects)===chapter);
+        if(dest){if(playExample)startSceneId=dest[0];else openSceneInEditor(dest[0])}
+      }
       if(['lumina','kiko'].includes(id) && !playExample && pageQuery.has('capitulo')){
         const chapter=Number(pageQuery.get('capitulo'));
         if(Number.isInteger(chapter) && chapter>0 && chapter<=demo.scenes.length)
@@ -6377,6 +6447,7 @@ async function initialize() {
       $('open-events').disabled=false;
       $('open-scenes').disabled=false;
       $('edit-badges').disabled=false;
+      if(!html5Game&&!shared&&!viewingDraft&&!gardenModule)await setupLocalImages();
       savedScene = JSON.stringify(sceneData());
       accountSession.then(scheduleAutosave);
       accountSession.then(showReleaseNews);

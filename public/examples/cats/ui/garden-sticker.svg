@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
+  <title>Gatinho guardião do jardim</title>
+  <path d="M120 17 140 25 163 23 177 40 199 47 205 69 222 85 217 109 223 132 209 150 204 173 181 181 166 201 142 200 120 211 98 201 74 203 59 184 37 176 32 153 17 135 23 111 18 88 35 72 41 49 63 42 78 23 101 25Z" fill="#fffdf8" stroke="#fffdf8" stroke-width="12" stroke-linejoin="round"/>
+  <circle cx="120" cy="116" r="91" fill="#f4deed"/>
+  <path d="M41 149Q120 117 199 149V168Q120 222 41 168Z" fill="#cee4c9"/>
+  <path d="M147 167Q192 174 188 148Q184 135 177 146" fill="none" stroke="#d89558" stroke-width="15" stroke-linecap="round"/>
+  <ellipse cx="120" cy="157" rx="35" ry="39" fill="#f6c186"/>
+  <ellipse cx="120" cy="164" rx="23" ry="27" fill="#fff8e8"/>
+  <ellipse cx="99" cy="188" rx="17" ry="10" fill="#fff8e8"/>
+  <ellipse cx="140" cy="188" rx="17" ry="10" fill="#fff8e8"/>
+  <path d="M63 94 65 43Q89 43 102 67M139 65Q160 40 179 44L178 96" fill="#e6a060" stroke="#e6a060" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M72 77 73 52 94 74M148 73 171 52 170 80" fill="#e9adab"/>
+  <ellipse cx="120" cy="104" rx="62" ry="51" fill="#f6c186"/>
+  <path d="M106 65Q120 85 135 65L132 58H109Z" fill="#d89558"/>
+  <path d="M120 107Q107 122 88 115Q69 114 66 128Q89 161 120 154Q151 161 175 128Q169 114 151 116Q132 123 120 107" fill="#fff8e8"/>
+  <path d="M82 101Q91 111 100 101M142 101Q151 111 160 101" fill="none" stroke="#5b4c48" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="80" cy="119" rx="11" ry="6" fill="#efa8aa"/>
+  <ellipse cx="160" cy="119" rx="11" ry="6" fill="#efa8aa"/>
+  <path d="m115 119 5 5 5-5Z" fill="#c87f82" stroke="#c87f82" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M120 125V130M109 131Q115 136 120 130Q126 136 132 131" fill="none" stroke="#745851" stroke-width="3" stroke-linecap="round"/>
+  <path d="m58 104 16 4m-17 9 16-1m110-12-16 4m17 9-16-1" stroke="#d89558" stroke-width="4" stroke-linecap="round"/>
+  <path d="M74 172Q57 165 55 148Q77 146 79 165" fill="#94ba8a"/>
+  <path d="M77 177Q85 158 101 160Q97 180 79 184" fill="#83ad7b"/>
+  <path d="M79 182 68 150" stroke="#659664" stroke-width="3" stroke-linecap="round"/>
+  <g fill="#fff7df"><ellipse cx="62" cy="147" rx="7" ry="13"/><ellipse cx="62" cy="147" rx="7" ry="13" transform="rotate(60 62 147)"/><ellipse cx="62" cy="147" rx="7" ry="13" transform="rotate(120 62 147)"/></g>
+  <circle cx="62" cy="147" r="5" fill="#e8b66d"/>
+  <path d="m192 79 4 10 10 4-10 4-4 10-4-10-10-4 10-4Zm-143 4 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="#fff8e8"/>
+</svg>

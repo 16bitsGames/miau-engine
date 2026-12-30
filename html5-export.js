@@ -27,7 +27,7 @@ export function collectResources(value,sounds,weapons) {
 async function runtimeFiles(root) {
   const publicRoot = join(root,'public');
   const paths = (await readdir(publicRoot)).filter(name=>name.endsWith('.js'));
-  paths.push('style.css','miau.svg','examples/lumina-attacks.js');
+  paths.push('examples/cats/ui/fonts/playtime.ttf','style.css','miau.svg','examples/lumina-attacks.js');
   const files = await Promise.all(paths.map(async name=>[name,await readFile(join(publicRoot,name))]));
   for(const lang of await readdir(join(publicRoot,'i18n'))){
     if(lang.endsWith('.json'))files.push(['i18n/'+lang,await readFile(join(publicRoot,'i18n',lang))]);

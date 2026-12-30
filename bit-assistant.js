@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {z} from 'zod';
 import {sameOrigin} from './accounts.js';
 
@@ -10,8 +10,13 @@ const request=z.object({
   history:z.array(z.object({role:z.enum(['user','assistant']),content:text})).max(4)
 });
 const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const manual=readFileSync(new URL('./public/manual.html',import.meta.url),'utf8');
-const docs=[...manual.matchAll(/<section id="([\w-]+)">([\s\S]*?)<\/section>/g)].flatMap(([,id,html])=>{
+const manualFile=new URL('./public/manual.html',import.meta.url);
+let lastManualChange,docs,guides;
+function refreshManual(){
+ const modified=statSync(manualFile).mtimeMs;
+ if(modified===lastManualChange)return;
+ const manual=readFileSync(manualFile,'utf8');
+docs=[...manual.matchAll(/<section id="([\w-]+)">([\s\S]*?)<\/section>/g)].flatMap(([,id,html])=>{
   const title=html.match(/<h2>(.*?)<\/h2>/)?.[1]??id;
   let topic="";
   return html.replace(/<h2>.*?<\/h2>/,"").split(/<\/(?:p|li|aside|pre|tr)>/).map(chunk=>{
@@ -20,8 +25,12 @@ const docs=[...manual.matchAll(/<section id="([\w-]+)">([\s\S]*?)<\/section>/g)]
     return {id,title,body,words:normalize(body),heading:normalize(title+" "+topic)};
   }).filter(d=>d.body.length>10);
 });
-const guides=new Map([...manual.matchAll(/<p data-bit="(\w+)">([\s\S]*?)<\/p>/g)]
+guides=new Map([...manual.matchAll(/<p data-bit="(\w+)">([\s\S]*?)<\/p>/g)]
   .map(([,key,html])=>[key,html.replace(/<\/?strong>/g,'**')]));
+ for(const d of docs){d.tokens=words(d.words);d.headings=words(d.heading)}
+ translatedDocs.clear();
+ lastManualChange=modified;
+}
 function colorHelp(question,context){
   const q=normalize(question);
   if(!/\b(cor|cores|colorir|recolorir|pintar)\b/.test(q) ||
@@ -36,7 +45,6 @@ function colorHelp(question,context){
 }
 const words=s=>new Set(normalize(s).replace(/\b(scripts|eventos|objetos|pecas|componentes|particulas|cenas|fases|desenhos|grupos|propriedades|gatilhos|personagens|projetos|luzes)\b/g,w=>w==="luzes"?"luz":w.slice(0,-1)).match(/[a-z0-9]{3,}/g));
 const stop=new Set('como para uma que fazer meu minha isso quero posso onde por qual com mudar mudo alterar altero'.split(' '));
-for(const d of docs){d.tokens=words(d.words);d.headings=words(d.heading)}
 const translatedDocs=new Map();
 function localizedTerms(text){
   const tokens=new Set(words(text));
@@ -58,6 +66,7 @@ function localizedDocs(lang){
   return translatedDocs.get(lang);
 }
 export function search(question,context='',previous='',language='pt-BR'){
+  refreshManual();
   if(language!=='pt-BR'&&Object.hasOwn(languages,language)){
     const index=localizedDocs(language),query=[...localizedTerms(question)];
     const weights=query.map(w=>Math.log((index.length+1)/(1+index.filter(row=>row.tokens.has(w)).length)));
@@ -102,6 +111,7 @@ export function attachBit(app){
     res.set('Cache-Control','no-store');
     if(!sameOrigin(req)||!req.is('application/json'))return res.sendStatus(403);
     const {question,context,history,language}=request.parse(req.body);
+    refreshManual();
     const guide=colorHelp(question,context);
     if(guide&&language==='pt-BR')return res.json({answer:guide,source:'cor-objeto',title:'Cor do objeto selecionado'});
     const key=process.env.GROQ_API_KEY;

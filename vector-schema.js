@@ -10,10 +10,20 @@ export const tweenSchema=z.object({
 const element = z.object({
   id:z.string().min(1).max(64),
   name:z.string().trim().min(1).max(60),
-  type:z.enum(['rect','ellipse','text','path','bar','button']),
+  type:z.enum(['rect','ellipse','text','path','bar','button','image']),
+  image:z.string().max(1600000).regex(/^(?:data:image\/(?:png|jpeg|webp|gif);base64,[a-zA-Z0-9+/]+=*|\/examples\/[\w-]+\/ui\/(?:[\w-]+\/)?[\w-]+\.(?:png|jpe?g|webp|gif|svg))$/).optional(),
+  font:z.enum(['','Playtime','serif','monospace']).optional(),
+  capScale:z.boolean().optional(),textColor:color.optional(),
+  modal:z.boolean().optional(),radius:z.number().min(0).max(540).optional(),grayscale:z.boolean().optional(),
+  maxHeightPct:z.number().min(1).max(100).optional(),
+  pill:z.boolean().optional(),typewriter:z.boolean().optional(),advanceText:z.boolean().optional(),scaleWidth:z.boolean().optional(),
+  flipX:z.boolean().optional(),centerText:z.boolean().optional(),
+  page:z.string().max(40).optional(),targetPage:z.string().max(40).optional(),
+  visibleWhen:z.string().max(40).optional(),clickable:z.boolean().optional(),
+  progressKey:z.string().max(40).optional(),travelKey:z.string().max(40).optional(),travel:z.number().min(-1920).max(1920).optional(),
   layer:z.enum(['hud','world','avatar']),
   tween:tweenSchema.optional(),tween2:tweenSchema.optional(),
-  anchor:z.enum(['top-left','top-right','bottom-left','bottom-right','center']),
+  anchor:z.enum(['top-left','top-right','bottom-left','bottom-right','top-center','bottom-center','center']),
   x:coordinate,y:coordinate,w:z.number().min(1).max(1920),h:z.number().min(1).max(1080),
   fill:color,stroke:color,alpha:z.number().min(0).max(1).optional(),fillAlpha:z.number().min(0).max(1).optional(),strokeAlpha:z.number().min(0).max(1).optional(),strokeWidth:z.number().min(0).max(32),
   text:z.string().max(160),fontSize:z.number().min(8).max(100),
@@ -52,6 +62,7 @@ const animation = z.object({
 
 export const createVectorSceneSchema = eventRule=>z.object({
   mode:z.enum(['hud','2d']),
+  pages:z.array(z.string().min(1).max(40)).max(64).optional(),
   animations:z.array(animation).max(8).optional(),
   elements:z.array(element.and(z.object({eventRules:z.array(eventRule.extend({event:z.union([eventRule.shape.event,z.literal('uiClick'),z.literal('uiStart')])})).optional()}))).max(512)
 }).refine(data=>new Set(data.elements.map(item=>item.id)).size===data.elements.length,'IDs de elementos vetoriais repetidos.')

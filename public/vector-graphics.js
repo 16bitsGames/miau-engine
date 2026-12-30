@@ -17,7 +17,7 @@ export function vectorElementRect(item) {
   return {x:item.x+left,y:item.y+top,w:Math.max(1,Math.max(...xs)-left),h:Math.max(1,Math.max(...ys)-top)};
 }
 
-export const vectorTypes = {rect:'Retângulo',ellipse:'Elipse',text:'Texto',path:'Lápis',bar:'Barra de vida',button:'Botão'};
+export const vectorTypes = {image:'Imagem',rect:'Retângulo',ellipse:'Elipse',text:'Texto',path:'Lápis',bar:'Barra de vida',button:'Botão'};
 export const vectorLayers = {hud:'Interface',world:'Cenário 2D',avatar:'Personagem 2D'};
 
 export function vectorElement(id,type,extra={}) {
@@ -114,8 +114,13 @@ export function createVectorVisual(item,onAction) {
   }
   root.setAttribute('opacity',vectorAlpha(item));
   const paint = {fill,stroke,'stroke-width':strokeWidth};
-  let text, meter;
-  if (type==='ellipse') {
+  let text, meter, image;
+  if(type==='image'){
+    image=svgNode('image',{width:w,height:h,href:item.image||'',preserveAspectRatio:'none'});
+    if(item.grayscale)image.style.filter='grayscale(1)';
+    if(item.flipX)image.setAttribute('transform','translate('+w+' 0) scale(-1 1)');
+    root.append(image);
+  }else if (type==='ellipse') {
     root.append(svgNode('ellipse',{cx:w/2,cy:h/2,rx:w/2,ry:h/2,...paint}));
   } else if (type==='path') {
     const path=strokePath(item.points,item.smooth)+(item.closed?' Z':'');
@@ -124,13 +129,13 @@ export function createVectorVisual(item,onAction) {
     meter = svgNode('rect',{width:w,height:h,rx:Math.min(6,h/2),fill});
     root.append(svgNode('rect',{width:w,height:h,rx:Math.min(6,h/2),fill:stroke}),meter);
   } else {
-    if (type==='rect' || type==='button') root.append(svgNode('rect',{width:w,height:h,rx:type==='button' ? 8 : 0,...paint}));
+    if (type==='rect' || type==='button') root.append(svgNode('rect',{width:w,height:h,rx:item.pill?h/2:(item.radius??(type==='button'?8:0)),...paint}));
     if (type==='text' || type==='button') {
       text = svgNode('text',{
-        x:type==='button' ? w/2 : 0,y:type==='button' ? h/2 : item.fontSize,
-        ...(type==='button'?{fill:'#171428'}:paint),'font-size':item.fontSize,
-        'font-family':'system-ui,sans-serif','font-weight':650,
-        ...(type==='button' ? {'text-anchor':'middle','dominant-baseline':'central'} : {})
+        x:type==='button'||item.centerText ? w/2 : 0,y:type==='button'||item.centerText ? h/2 : item.fontSize,
+        ...(type==='button'?{fill:item.textColor??'#171428'}:paint),'font-size':item.fontSize,
+        'font-family':item.font||'system-ui,sans-serif','font-weight':item.font?400:650,
+        ...(type==='button'||item.centerText ? {'text-anchor':'middle','dominant-baseline':'central'} : {})
       });
       root.append(text);
     }
@@ -147,7 +152,7 @@ export function createVectorVisual(item,onAction) {
   }
   if(defs)root.append(defs);
   const restart=type==='button' && item.action==='restart';
-  const interactive=item.eventRules?.some(rule=>rule.event==='uiClick');
+  const interactive=item.targetPage||item.clickable||item.eventRules?.some(rule=>rule.event==='uiClick');
   if(restart&&!interactive)root.classList.add('legacy-restart');
   if(onAction&&(interactive||restart)){
     root.classList.add('vector-game-button');
@@ -155,7 +160,7 @@ export function createVectorVisual(item,onAction) {
     root.setAttribute('tabindex','0');
     root.setAttribute('aria-label',item.text||item.name);
     const click=()=>{
-      if(interactive)onAction('uiClick',item.id);
+      if(interactive)onAction('uiClick',item.id,item.targetPage);
       else if(restart)onAction('restart'); // Legacy buttons without click events.
     };
     root.addEventListener('click',click);
@@ -164,10 +169,42 @@ export function createVectorVisual(item,onAction) {
     });
   }
   function update(values) {
+    if(image){
+      const src=values.images?.get(item.id)??item.image;
+      if(src&&src!==image.getAttribute('href'))image.setAttribute('href',src);
+      if(item.progressKey){
+        const progress=Number(values.variables?.get(item.progressKey)??.5);
+        image.style.clipPath='inset(0 '+(100-100*Math.max(0,Math.min(1,progress)))+'% 0 0)';
+      }
+    }
     if (meter) meter.setAttribute('width',String(w*Math.max(0,Math.min(1,values.vidaPercentual ?? 1))));
     if (text) {
-      const label = textValue(item.text,values);
-      if (text.textContent!==label) text.textContent = label;
+      const label = values.labels?.get(item.id)??textValue(item.text,values);
+      const limit=values.reveal?.get(item.id)??label.length;
+      if(text.dataset.label===label&&text.dataset.limit===String(limit))return;
+      text.dataset.limit=limit;
+      if(onAction&&interactive&&label)root.setAttribute('aria-label',label);
+      text.dataset.label=label;
+      const lines=[label];
+      if(item.font&&(item.centerText||item.typewriter)&&h>=40&&label.length*item.fontSize*.52>w){
+        const split=label.indexOf(' ',Math.floor(label.length*.45));
+        if(split>0&&split<label.length-1)lines.splice(0,1,label.slice(0,split),label.slice(split+1));
+      }
+      const size=Math.min(item.fontSize,h/(lines.length*1.1),w/Math.max(1,...lines.map(l=>l.length*.54)));
+      if(item.font)text.setAttribute('font-size',size);
+      if(item.typewriter){
+        text.setAttribute('dominant-baseline','central');
+        text.replaceChildren(...lines.map((line,i)=>{
+          const span=svgNode('tspan',{x:item.centerText?w/2:0,y:h/2+(i-(lines.length-1)/2)*size*1.1});
+          const n=Math.max(0,limit-(i?lines[0].length+1:0));
+          const tail=svgNode('tspan',{opacity:0});
+          tail.textContent=line.slice(n);span.append(line.slice(0,n),tail);return span;
+        }));
+      }else if(lines.length===1)text.textContent=label;
+      else text.replaceChildren(...lines.map((line,i)=>{
+        const span=svgNode('tspan',{x:w/2,y:h/2+(i-.5)*size*1.1});
+        span.textContent=line;return span;
+      }));
     }
   }
   return {root,update};

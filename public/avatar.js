@@ -315,5 +315,6 @@ export function disposeAvatar(avatar) {
   disposeAccessoryEffects(avatar);
   setAvatarWeapon(avatar,null);
   avatar.removeFromParent();
+  for(const g of avatar.userData.modelGeometry??[])g.dispose();
   for (const material of avatar.userData.materials) material.dispose();
 }

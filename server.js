@@ -189,6 +189,7 @@ const eventRule = z.object({
   ])).max(12)
 });
 const dialogue=z.object({
+  prompt:z.string().trim().min(1).max(70).optional(),
   name:z.string().trim().min(1).max(60),start:z.uuid(),
   lines:z.array(z.object({id:z.uuid(),text:z.string().trim().min(1).max(500),
     replies:z.array(z.object({id:z.uuid(),text:z.string().trim().min(1).max(100),next:z.uuid().nullable(),
@@ -217,7 +218,7 @@ const placement = z.object({
       .refine(seats=>seats.filter(seat=>seat.role==='driver').length<=1).optional(),
     vehicle:z.object({maxSpeed:z.number().min(3).max(35),acceleration:z.number().min(1).max(30),
       driveMode:z.enum(['manual','assisted','cpu']).optional(),trackWidth:z.number().min(0).max(24).optional(),botSpeed:z.number().min(0).max(35).optional(),steering:z.number().min(.5).max(4),seatHeight:z.number().min(.3).max(8)}).optional(),
-    path:z.object({speed:z.number().min(.2).max(20),repeat:z.enum(['once','loop','pingpong']),startPause:z.number().min(0).max(60),
+    path:z.object({pauseWhenHidden:z.boolean().optional(),speed:z.number().min(.2).max(20),repeat:z.enum(['once','loop','pingpong']),startPause:z.number().min(0).max(60),
       points:z.array(z.object({x:z.number().min(-80).max(80),y:z.number().min(-40).max(40),z:z.number().min(-80).max(80),
         pause:z.number().min(0).max(60)})).min(1).max(maxPathPoints)}).optional(),
     water:z.object({depth:z.number().min(.5).max(12),speed:z.number().min(1).max(10),
@@ -262,11 +263,14 @@ const sceneSchema = z.object({
   objects:z.array(placement).max(240),
   objectives:z.array(z.object({id:z.uuid(),title:z.string().trim().min(1).max(90)})).max(12)
     .refine(stages=>new Set(stages.map(stage=>stage.id)).size===stages.length).optional(),
-  lighting:z.object({sky:z.string().regex(/^#[a-f0-9]{6}$/i),ambient:z.number().min(0).max(4),sun:z.number().min(0).max(5),
+  lighting:z.object({zenith:partColor.optional(),sky:z.string().regex(/^#[a-f0-9]{6}$/i),ambient:z.number().min(0).max(4),sun:z.number().min(0).max(5),
     shadows:z.boolean().optional(),sunColor:z.string().regex(/^#[a-f0-9]{6}$/i),fog:z.boolean(),visibility:z.number().min(10).max(150)}).partial().optional(),
   hud:z.object({health:z.boolean(),collectibles:z.boolean(),points:z.boolean(),inventory:z.boolean(),objectives:z.boolean(),objectivesAtStart:z.boolean()}).partial().optional(),
   sceneRules:z.array(sceneEvent).optional(),
-  playerSettings:z.object({enabled:z.boolean().optional(),weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
+  playerSettings:z.object({
+    modelRig:z.object({height:z.number().min(.1).max(24),parts:z.array(z.enum(['body','head','leftArm','rightArm','leftLeg','rightLeg'])).max(40)}).optional(),
+    orbitStart:z.object({shoulder:z.number().min(-1).max(1).optional(),pitch:z.number().min(.15).max(1.23),distance:z.number().min(2.5).max(24)}).optional(),
+    enabled:z.boolean().optional(),weapon:weaponId.nullable(),health:z.number().int().min(1).max(1000),speed:z.number().min(.5).max(20).optional(),
     jumpHeight:z.number().min(.2).max(8).optional(),jumpDuration:z.number().min(.25).max(2.5).optional(),
     maxJumps:z.number().int().min(1).max(8).optional(),restartOnDeath:z.boolean().optional(),camera:z.enum(['both','third','first','platform','elevated']),cameraDistance:z.number().min(6).max(36).optional(),appearance:appearanceSchema.optional(),
     flashlight:z.object({color:partColor,intensity:z.number().min(.1).max(120),range:z.number().min(1).max(30),

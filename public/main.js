@@ -40,6 +40,7 @@ import {isBasketball,basketballExample} from './basketball.js';
 import {startBasketball} from './basketball-view.js';
 let sportGame;
 let poolGame;
+import {bindModel} from './model-rig.js';
 import { applyObjectColor,geometries, makeItem,sceneItem } from './item-mesh.js';
 import {effectSwitches,initialDisabledEffects,setEffectEnabled} from './effect-switches.js';
 import {createParticles,defaultParticles,particlePresets} from './particles.js';
@@ -254,10 +255,11 @@ scene.add(groupPivot);
 const html5Game = document.documentElement.hasAttribute('data-html5-game');
 const pageQuery = new URLSearchParams(html5Game ? '' : location.search);
 let revealGame=false;
-const playExample=pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
+const localPreview=pageQuery.has('novo') && pageQuery.has('local') && ['127.0.0.1','localhost'].includes(location.hostname);
+const playExample=(localPreview && pageQuery.get('jogar')==='1') || pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 const exampleKey=pageQuery.get('exemplo');
-const roomWorld=html5Game ? null : shared || (playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
+const roomWorld=html5Game ? null : shared || (!localPreview && playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
 const portMatch=playExample && exampleKey==='porto' && Boolean(roomId || pageQuery.has('arena'));
 const showInvite=(portMatch || (playExample && ['sinuca','ambar','tenis','futebol','basquete'].includes(exampleKey))) && pageQuery.has('arena');
@@ -338,7 +340,26 @@ function eventMesh(object) {
   return object.vectorId ? vectorMeshes.get(object.id) : meshes.get(object.id);
 }
 let previewingScene = false;
+const skyDome=new T.Mesh(new T.SphereGeometry(1,32,16),new T.ShaderMaterial({
+  side:T.BackSide,depthWrite:false,
+  uniforms:{horizon:{value:new T.Color()},zenith:{value:new T.Color()}},
+  vertexShader:`varying float elevation;
+    void main(){elevation=position.y;vec4 pos=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=pos.xyww;}`,
+  fragmentShader:`uniform vec3 horizon,zenith;varying float elevation;
+    void main(){
+      gl_FragColor=vec4(mix(horizon,zenith,pow(clamp(elevation*1.8,0.,1.),.58)),1.);
+      #include <colorspace_fragment>
+    }`
+}));
+skyDome.frustumCulled=false;
+skyDome.renderOrder=-100;
+scene.add(skyDome);
 function applyLighting(game=false) {
+  skyDome.visible=Boolean(lighting.zenith);
+  if(skyDome.visible){
+    skyDome.material.uniforms.horizon.value.set(lighting.sky??defaultLighting.sky);
+    skyDome.material.uniforms.zenith.value.set(lighting.zenith);
+  }
   game ||= previewingScene;
   const setting = {...defaultLighting,...lighting};
   renderer.shadowMap.enabled=!!setting.shadows;
@@ -1835,7 +1856,7 @@ $('player-settings-form').onsubmit = event=>{
   event.preventDefault();
   const weapon = $('player-weapon').value;
   editScene(()=>{
-    playerSettings = {enabled:playerEnabled.checked,camera:playerCameraType.value==='third'?playerPerspective.value:playerCameraType.value,
+    playerSettings = {modelRig:playerSettings.modelRig,orbitStart:playerSettings.orbitStart,enabled:playerEnabled.checked,camera:playerCameraType.value==='third'?playerPerspective.value:playerCameraType.value,
       cameraDistance:componentNumber($('player-distance'),19),
       appearance:$('player-look').value==='current'?playerSettings.appearance:catalog.get($('player-look').value)?.appearance,
       weapon:weaponById(weapon) ? weapon : null,
@@ -2365,6 +2386,19 @@ canvas.addEventListener('drop',event=>{
 });
 
 const playCameraFocus = new T.Vector3();
+// The player collider climbs whole steps. Filter their height before using
+// it for both ends of the camera boom so a stair never tilts the view.
+let orbitHeight,orbitHeightMid;
+function resetCameraFocus(){
+  playCameraFocus.copy(avatar.position);
+  orbitHeight=orbitHeightMid=avatar.position.y;
+}
+function followOrbitHeight(dt){
+  const blend=1-Math.exp(-14*dt);
+  orbitHeight+=(avatar.position.y-orbitHeight)*blend;
+  orbitHeightMid+=(orbitHeight-orbitHeightMid)*blend;
+  playCameraFocus.y+=(orbitHeightMid-playCameraFocus.y)*blend;
+}
 const playCameraAim = new T.Vector3();
 const playCameraOffset = new T.Vector3();
 const playCameraRay = new T.Raycaster();
@@ -2705,7 +2739,7 @@ function teleportPlayer(action) {
   avatar.position.set(action.x,action.y+halfHeight,action.z);
   velocity = 0;
   grounded = false;
-  playCameraFocus.copy(avatar.position);
+  resetCameraFocus();
   cameraClearance = null;
   updateAvatarBox();
   touchContactBox.copy(avatarBox).expandByScalar(.015);
@@ -3273,15 +3307,15 @@ function enterPlay(transition) {
   if(!playing || transition){
     sceneEntry=transition;
     playCameraYaw = 0;
-    playCameraPitch = defaultCameraPitch;
+    playCameraPitch = playerSettings.orbitStart?.pitch ?? defaultCameraPitch;
     firstPersonPitch = 0;
     playCameraDistance = (playerSettings.camera==='first' || (playerSettings.camera==='both' && shared && pageQuery.get('visao')==='primeira-pessoa'))
-      ? minCameraDistance : defaultCameraDistance;
+      ? minCameraDistance : playerSettings.orbitStart?.distance ?? defaultCameraDistance;
   }
   terrainTool.mode(false);
   transform.detach();
   playing=true;
-  if(playerSettings.appearance||transition)applyAppearance(appearance);
+  if(playerSettings.appearance||playerSettings.modelRig||transition)applyAppearance(appearance);
   pathEditor.preview(null);
   resetPaths();
   applyLighting(true);
@@ -3318,7 +3352,7 @@ function exitPlay() {
   releaseMouseLock();
   stopCameraDrag();
   playing=false;
-  if(playerSettings.appearance)applyAppearance(appearance);
+  if(playerSettings.appearance||playerSettings.modelRig)applyAppearance(appearance);
   restoreRuntimeProperties();
   pendingScene=undefined;
   updateFlashlightHUD();
@@ -3456,13 +3490,14 @@ function reset(keepCheckpoint=false,serverTransition=false) {
   if(playing)poolGame=startPool(scene,objects,meshes,avatar,canvas,keys,(angle)=>{
     playCameraYaw=-angle;
     playCameraPitch=.4;
-    playCameraFocus.copy(avatar.position);
+    resetCameraFocus();
     cameraClearance=null;
   },roomId?action=>multiplayer?.sendAction({type:"pool",...action}):null);
   avatar.rotation.y = Math.PI;
   strideDistance = 0;
+  avatarModel.userData.motion?.reset();
   setPlayerPose();
-  playCameraFocus.copy(avatar.position);
+  resetCameraFocus();
   cameraClearance = null;
   followAvatar(0);
   velocity=0;
@@ -3589,7 +3624,7 @@ function restoreScenePieces() {
   $('interaction').hidden = true;
   for (const mesh of meshes.values()) {
     const object=mesh.userData.object;
-    mesh.visible = !playing || (!isEncounterMarker(object) && !disabledObjectIds.has(object.id));
+    mesh.visible = !playing || (!isEncounterMarker(object) && !(playerSettings.modelRig && object.behavior==='spawn') && !disabledObjectIds.has(object.id));
     if (catalog.get(object.assetId)?.prefab==='empty') mesh.children[0].material.visible=!playing;
     if (mesh.userData.doorOpen) {
       mesh.userData.doorOpen = false;
@@ -3862,7 +3897,7 @@ function updateDoorHint() {
     return;
   }
   const seat=objectSeats(object)[availableSeat(object)];
-  hint.textContent = interactLabel+(object.dialogue ? 'Conversar com '+object.dialogue.name : seat ? (seat.role==='driver' && object.components?.vehicle ? 'Dirigir ' :
+  hint.textContent = interactLabel+(object.dialogue ? (object.dialogue.prompt ?? 'Conversar com '+object.dialogue.name) : seat ? (seat.role==='driver' && object.components?.vehicle ? 'Dirigir ' :
     seat.role==='passenger' ? 'Entrar como passageiro em ' : 'Sentar em ')+pieceName(object) :
     hasInteraction(object) ? 'Interagir com '+pieceName(object)
     : mesh.userData.doorOpen ? 'Fechar porta' : 'Abrir porta');
@@ -4224,7 +4259,12 @@ function followAvatar(dt) {
     platformCamera.lookAt(playCameraAim);
     return;
   }
-  playCameraFocus.lerp(avatar.position,1-Math.exp(-dt*7));
+  const blend=1-Math.exp(-dt*(playerSettings.modelRig?12:7));
+  playCameraFocus.x+=(avatar.position.x-playCameraFocus.x)*blend;
+  playCameraFocus.z+=(avatar.position.z-playCameraFocus.z)*blend;
+  if(isFirstPerson() || orbitHeight===undefined){
+    orbitHeight=orbitHeightMid=playCameraFocus.y=avatar.position.y;
+  }else followOrbitHeight(dt);
   playCameraAim.copy(avatar.position);
   const pitchForHead = isFirstPerson() && deathTime===null ? firstPersonPitch : 0;
   if ((playerPose.headPitch ?? 0)!==pitchForHead) {
@@ -4244,7 +4284,11 @@ function followAvatar(dt) {
     camera.lookAt(playCameraAim.add(playCameraOffset));
     return;
   }
-  playCameraAim.y += .2;
+  if(playerSettings.modelRig)playCameraAim.copy(playCameraFocus);
+  playCameraAim.y=playCameraFocus.y+.2;
+  const shoulder=playerSettings.orbitStart?.shoulder??0;
+  playCameraAim.x+=shoulder*Math.cos(playCameraYaw);
+  playCameraAim.z-=shoulder*Math.sin(playCameraYaw);
   const horizontal = playCameraDistance*Math.cos(playCameraPitch);
   playCameraOffset.set(
     horizontal*Math.sin(playCameraYaw),
@@ -4323,6 +4367,9 @@ function swim(dt,dx,dz,water,solids) {
 function walk(dt,dx,dz,feet,solids) {
   const p=avatar.position;
   const previousX=p.x, previousZ=p.z;
+  const motion=avatarModel.userData.motion;
+  const startFeet=feet, wasGrounded=grounded;
+
   if(swimming)resetSwimming();
   const flying=amberGame?.flying;
   if(flying){
@@ -4335,7 +4382,13 @@ function walk(dt,dx,dz,feet,solids) {
   halfHeight = crouched ? crouchingHalfHeight : standingHalfHeight;
   crouchPose = T.MathUtils.damp(crouchPose,Number(crouched),19,dt);
   const running = !crouched && (keys.has('shift') || Boolean(gamepadFrame?.held.run));
-  const speed = playerSettings.speed*(crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1)*dt/Math.max(1,Math.hypot(dx,dz));
+  let pace=crouched ? crouchSpeedMultiplier : running ? runSpeedMultiplier : 1;
+  if(motion){
+    const input=motion.input(dx,dz,dt,running ? 1.85 : pace);
+    dx=input.x;dz=input.z;
+    pace=input.pace;
+  }
+  const speed = playerSettings.speed*pace*dt/Math.max(1,Math.hypot(dx,dz));
   const maxFeet = feet+(grounded && !jumpRequested ? maxStepHeight : 0);
   feet = movePlayerOnAxis(p,'x',dx*speed,feet,solids,maxFeet);
   feet = movePlayerOnAxis(p,'z',dz*speed,feet,solids,maxFeet);
@@ -4382,10 +4435,23 @@ function walk(dt,dx,dz,feet,solids) {
     grounded=true;
     velocity=0;
   }
+  // Follow small drops continuously. Never snap during a jump or across a ledge.
+  if(motion && wasGrounded && !jumping && !grounded && velocity<=0){
+    let support=surface;
+    for(const box of solids){
+      if(box.max.y<=feet && p.x+radius>box.min.x && p.x-radius<box.max.x &&
+        p.z+radius>box.min.z && p.z-radius<box.max.z) support=Math.max(support,box.max.y);
+    }
+    if(support<=feet && feet-support<=maxStepHeight){
+      nextFeet=support;grounded=true;velocity=0;
+    }
+  }
   p.y=nextFeet+halfHeight;
   const movedX = p.x-previousX, movedZ = p.z-previousZ;
   const distance = Math.hypot(movedX,movedZ);
-  if (!isFirstPerson() && distance>0 && !(playerSettings.meleeAssist && performance.now()-playerPunchTime<punchImpactMs)) avatar.rotation.y = Math.atan2(movedX,movedZ);
+  if (!isFirstPerson() && distance>0 && !(playerSettings.meleeAssist && performance.now()-playerPunchTime<punchImpactMs)) avatar.rotation.y = motion ? motion.turn(avatar.rotation.y,movedX,movedZ,dt) : Math.atan2(movedX,movedZ);
+  motion?.advance(dt,distance,playerSettings.speed,running,grounded,
+    grounded && wasGrounded ? nextFeet-startFeet : 0,T.MathUtils.clamp(velocity/jumpSpeed,-1,1));
   if (grounded) {
     jumping=false;
     jumpsUsed=0;
@@ -4393,7 +4459,7 @@ function walk(dt,dx,dz,feet,solids) {
   }
   const movement=jumping ? 'jumping' : grounded && distance>1e-5 && !crouched ? (running ? 'running' : 'walking') : undefined;
   setPlayerPose({
-    ...(grounded && distance>0 ? locomotionPose(strideDistance,running,crouched) : {}),
+    ...(!motion && grounded && distance>0 ? locomotionPose(strideDistance,running,crouched) : {}),
     movement,jumpCount:jumpsUsed,crouch:crouchPose,airborne:!grounded && !crouched,rise:T.MathUtils.clamp(velocity/jumpSpeed,-1,1),halfHeight
   });
   if(flying)velocity=0;
@@ -4416,10 +4482,16 @@ function updatePaths(dt){
   const next=roomId ? Math.max(pathClock,roomPathTime.time+Math.min(.15,(performance.now()-roomPathTime.received)/1000)) : pathClock+dt;
   const player=avatar.position, feet=player.y-halfHeight;
   let rider=null;
-  for(const {object,path} of movingPaths){
+  for(const entry of movingPaths){
+    const {object,path}=entry;
     const mesh=meshes.get(object.id);
     const bounds=mesh.userData.bounds;
-    const {x,y,z}=pathPosition(path,next);
+    if(!roomId && object.components.path.pauseWhenHidden && !mesh.visible){
+      entry.paused=(entry.paused??0)+next-pathClock;
+      continue;
+    }
+    const paused=entry.paused??0;
+    const {x,y,z}=pathPosition(path,next-paused);
     if(usesPlayer() && !rider && mesh.visible && object.behavior==='solid' && grounded && !swimming && !driving && !roomCar &&
       Math.abs(bounds.max.y-feet)<.08 && player.x>=bounds.min.x && player.x<=bounds.max.x &&
       player.z>=bounds.min.z && player.z<=bounds.max.z && next-pathClock<.2){
@@ -4428,7 +4500,7 @@ function updatePaths(dt){
     if(mesh.userData.characterModel){if(mesh.position.distanceToSquared({x,y,z})>1e-9)motion.set(object.id,'walking');else motion.delete(object.id)}
     if(mesh.position.x!==x || mesh.position.y!==y || mesh.position.z!==z)syncMesh({...object,x,y,z});
     if(!roomId && mesh.visible){
-      for(const point of pathArrivals(path,pathClock,next))encounters.objectEvent('pathArrival',object,undefined,point);
+      for(const point of pathArrivals(path,pathClock-paused,next-paused))encounters.objectEvent('pathArrival',object,undefined,point);
     }
   }
   if(rider && (rider.dx || rider.dy || rider.dz)){
@@ -4941,7 +5013,11 @@ avatarForm.oninput = ()=>{ avatarPreviewDirty = true; };
 function applyAppearance(value) {
   appearance = value;
   disposeAvatar(avatarModel);
-  avatarModel = makeAvatar(playing && playerSettings.appearance ? playerSettings.appearance : appearance);
+  avatarModel = makeAvatar(playing && playerSettings.modelRig ? defaultAppearance : playing && playerSettings.appearance ? playerSettings.appearance : appearance);
+  if(playing && playerSettings.modelRig){
+    const spawn=objects.find(o=>o.behavior==='spawn'&&!isChaseTarget(o));
+    bindModel(avatarModel,catalog.get(spawn?.assetId)?.parts,playerSettings.modelRig);
+  }
   avatarModel.traverse(node=>{if(node.isMesh)node.castShadow=true;});
   setAvatarWeapon(avatarModel,playerProgress.weapon);
   poseAvatar(avatarModel,playerPose);
@@ -5042,7 +5118,9 @@ function setPlayerPose(pose={}) {
     fist.position.set(.26-.17*reach,-.28+.17*reach,-.28-.26*reach);
     fist.material.color.set(appearance.skin);
   }
-  poseAvatar(avatarModel,{...playerPose,...(attack || {})});
+  const finalPose={...playerPose,...(attack || {})};
+  poseAvatar(avatarModel,finalPose);
+  avatarModel.userData.motion?.pose(avatarModel,finalPose);
 }
 function sharedRoomObject(object) {
   return !isChaseTarget(object);
@@ -5842,7 +5920,15 @@ renderer.setAnimationLoop(now=>{
   const activeDialog = document.querySelector('dialog[open]');
   updateGamepad(dt,activeDialog);
   if (playing && !activeDialog && !document.querySelector('dialog[open]') && !document.hidden) {
-    if(!sportGame&&!poolGame?.locked&&!amberGame?.aerial)simulate(dt,elapsed);
+    if(!sportGame&&!poolGame?.locked&&!amberGame?.aerial){
+      // Keep collision steps short even if rendering takes more than 35 ms.
+      const span=avatarModel.userData.motion ? Math.min(elapsed,.1) : dt;
+      const count=Math.max(1,Math.ceil(span/.035));
+      for(let i=0;i<count && playing && !pendingScene;i++){
+        simulate(span/count,elapsed/count);
+        if(document.querySelector('dialog[open]'))break;
+      }
+    }
     else setPlayerPose();
     amberGame?.update(camera,halfHeight,keys,dt);
     sportGame?.update(Math.min(elapsed,.12),camera);
@@ -6229,6 +6315,23 @@ async function initialize() {
         joinRoom();
         if(showInvite)openGameOptions();
         revealGame=true;
+      }
+    } else if(localPreview){
+      const file=await (await fetch('/local.miau.json',{cache:'no-store'})).json();
+      if(file.format!=='miau-engine-project'||file.version!==1)throw Error('Invalid local project');
+      for(const item of file.catalog)applyCatalogItem({...item,behavior:item.collision==='none'?'decor':'solid'});
+      renderCatalog();
+      $('title').value=file.scene.title;
+      loadProjectScenes(file.scene);
+      const start=objects.find(o=>o.behavior==='spawn');
+      if(start){
+        controls.target.set(start.x,start.y+.5,start.z);
+        camera.position.copy(controls.target).add(new T.Vector3(2.4,3.4,5));
+        controls.update();
+      }else frameObjects();
+      if(playExample){
+        document.body.classList.add('shared','playing','published-play');
+        enterPlay();
       }
     } else if (pageQuery.has('novo')) {
       const is2d=pageQuery.get('novo')==='2d';

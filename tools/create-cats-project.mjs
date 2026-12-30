@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {gardenExample} from '../public/examples/cats.js';
+Object.defineProperty(globalThis,'localStorage',{value:{getItem:()=>null}});
+globalThis.window={};globalThis.matchMedia=()=>({matches:false});
+globalThis.document={body:{classList:{add(){},remove(){}}},addEventListener(){}};
+globalThis.fetch=async url=>new Response(readFileSync('public/'+url));
+const project=await gardenExample(()=>crypto.randomUUID(),new Map());
+project.title='Cats3d';
+for(const s of [project,...project.scenes])Object.assign(s.playerSettings,{weapon:null,health:100,camera:"third"});
+writeFileSync(process.argv[2],JSON.stringify(project));
+console.log(JSON.stringify(project).length,[project,...project.scenes].map(s=>s.objects.length));

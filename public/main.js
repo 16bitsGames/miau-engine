@@ -263,6 +263,7 @@ const localPreview=pageQuery.has('novo') && pageQuery.has('local') && ['127.0.0.
 const playExample=(localPreview && pageQuery.get('jogar')==='1') || pageQuery.has('exemplo')&&pageQuery.get('jogar')==='1'&&!['jogo','projeto','editar','rascunho','contaProjeto','colaboracao'].some(key=>pageQuery.has(key));
 const shared = html5Game ? 'html5' : pageQuery.get('jogo');
 const exampleKey=pageQuery.get('exemplo');
+let localGarden=false;
 let gardenModule,gardenSession,gardenRun,instantiateThree,imagesUI;
 const roomWorld=html5Game ? null : shared || (!localPreview && playExample && exampleWorld(exampleKey==='estacao' && pageQuery.get('desarmado')==='1' ? 'estacao-desarmado' : exampleKey));
 let roomId = roomWorld ? pageQuery.get('sala') : null;
@@ -3309,11 +3310,11 @@ function enterPlay(transition) {
     if(projectScenes.size>1)storeActiveScene();
     editorSceneId=activeSceneId;
     cameraReturn = {position:camera.position.clone(),target:controls.target.clone()};
-    let launchScene=gardenModule&&!playExample&&gardenModule.gardenScene(objects)?activeSceneId:startSceneId;
+    let launchScene=gardenModule&&!shared&&!playExample&&gardenModule.gardenScene(objects)?activeSceneId:startSceneId;
     if(gardenModule){
       const first=gardenModule.levelOf(projectScenes.get(launchScene).data.objects)||1;
-      gardenRun=gardenModule.resumeRun(first,!playExample||pageQuery.get('teste')==='1');
-      if(playExample&&!pageQuery.has('capitulo')){
+      gardenRun=gardenModule.resumeRun(first,!shared&&(!playExample||pageQuery.get('teste')==='1'));
+      if(shared||playExample&&!pageQuery.has('capitulo')){
         const last=[...projectScenes].find(([,entry])=>gardenModule.levelOf(entry.data.objects)===gardenRun.active);
         if(last)launchScene=last[0];
       }
@@ -5415,7 +5416,7 @@ function projectChanged() {
   scheduleAutosave();
 }
 function scheduleAutosave() {
-  if(gardenModule)return;
+  if(localGarden)return;
   clearTimeout(autosaveTimer);
   if (lastProjectEdit===undefined || savedScene===undefined || !account || playing || shared || viewingDraft || publishing) return;
   autosaveTimer = setTimeout(autosave,Math.max(0,autosaveDelay-(performance.now()-lastProjectEdit)));
@@ -5500,7 +5501,7 @@ const renderAccount = setupAccountUI({
   }
 });
 $('save-draft').onclick = async ()=>{
-  if(gardenModule){
+  if(localGarden){
     finishDrag();
     try{
       const data=sceneData();
@@ -5540,7 +5541,7 @@ window.addEventListener('beforeunload',event=>{
 const publishPage = $('publish-page');
 const publishStatus = $('publish-page-status');
 $('publish').onclick = ()=>{
-  if(gardenModule)return;
+  if(localGarden)return;
   if (collaborationPath) return;
   finishDrag();
   keys.clear();
@@ -6211,6 +6212,14 @@ async function setupLocalImages(){
     $('vector-library').onclick=()=>imagesUI.open(file=>vectorEditor.insertImage(file));
   }catch(error){console.warn('Biblioteca de imagens indisponível',error)}
 }
+async function loadProjectAssets(world){
+  if(![world,...(world.scenes||[])].some(s=>s.objects.some(o=>/^cats-(garden|level-\d+)-/.test(o.assetId))))return;
+  gardenModule=await import('./examples/cats.js');
+  ({instantiateThree}=await import('./three-import.js'));
+  await gardenModule.loadAssets(catalog);
+  ground.visible=false;
+  if(!shared&&!viewingDraft)await setupLocalImages();
+}
 async function initialize() {
   $('play').disabled=true;
   $('publish').disabled=true;
@@ -6228,6 +6237,7 @@ async function initialize() {
       document.title = world.title;
       $('open-game-exit').hidden=false;
       $('open-game-exit').onclick=()=>openGameOptions();
+      await loadProjectAssets(world);
       loadProjectScenes(world);
       enterPlay();
       revealGame=true;
@@ -6288,6 +6298,7 @@ async function initialize() {
         if (viewingDraft) { document.body.classList.add('shared'); $('title').readOnly = true; }
       }
       if ((draftId || accountDraftId) && !shared && !editId) publication = world.publication;
+      await loadProjectAssets(world);
       loadProjectScenes(world);
       if (shared || viewingDraft) {
         enterPlay();
@@ -6307,6 +6318,7 @@ async function initialize() {
       if(id==='gatos'){
         gardenModule=await import('./examples/cats.js');
         ({instantiateThree}=await import('./three-import.js'));
+        localGarden=true;
         demo=await gardenModule.gardenExample(makeId,catalog);
         await setupLocalImages();
         ground.visible=false;

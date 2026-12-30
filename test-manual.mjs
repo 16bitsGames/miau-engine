@@ -21,6 +21,7 @@ for(const [question,id] of [
   ['Como ler o nome da peça pelo script?','codigo'],
   ['Como navegar no Preview?','preview'],
   ['Como criar uma função remota?','rede'],
+  ['Como editar Cats3d em Meus projetos na conta?','jardim-miaus'],
   ['Como jogar Cats3d na Miau Engine?','jardim-miaus'],
   ['Como salvar e recuperar o progresso dos gatos no Cats3d?','jardim-miaus'],
   ['Como editar as 15 cenas do Cats3d e testar qualquer fase?','jardim-miaus'],

@@ -77,26 +77,28 @@ export function resumeRun(start=1,test=false,storage){
  };
  return run;
 }
-export async function gardenExample(makeId,catalog){
+export async function loadAssets(catalog,makeId=()=>crypto.randomUUID()){
  ui=await import('./cats-hud.js');
-
- const response=await fetch('/examples/cats/garden.json');
- if(!response.ok)throw Error('Execute node tools/import-cats.mjs');
- const objects=importThreeScene(await response.json(),catalog,makeId,'cats-garden');
+ return Promise.all(Array.from({length:15},async(_,index)=>{
+  const name=index?'level-'+(index+1):'garden';
+  const res=await fetch('./examples/cats/'+name+'.json');
+  if(!res.ok)throw Error('Fase '+(index+1)+' indisponível');
+  return importThreeScene(await res.json(),catalog,makeId,'cats-'+name);
+ }));
+}
+export async function gardenExample(makeId,catalog){
+ const [objects,...levels]=await loadAssets(catalog,makeId);
  const saved=await projectStore('readonly').catch(()=>null)??JSON.parse(localStorage.getItem(storageKey)||'null');
  const project=firstScene(saved,objects);
  project.firstSceneName??='01 · '+ui.levelName(1);
  project.scenes??=[];
- const levels=Array.from({length:14},(_,i)=>i+2);
- const imported=await Promise.all(levels.map(async level=>{
-  const res=await fetch('/examples/cats/level-'+level+'.json');
-  if(!res.ok)throw Error('Fase '+level+' indisponível');
-  const objects=importThreeScene(await res.json(),catalog,makeId,'cats-level-'+level);
+ const imported=levels.map((objects,index)=>{
+  const level=index+2;
   const night=[4,8,15].includes(level);
   return {id:makeId(),name:String(level).padStart(2,'0')+' · '+ui.levelName(level),objects,
    vector:ui.template(undefined,level),category:'aventura',playerSettings:{enabled:false},hud:{health:false},
    lighting:{sky:night?'#202b49':'#afe1fa',ambient:night?1.55:2.15,sun:night?1.2:1.75,shadows:true,fog:false}};
- }));
+ });
  for(const entry of imported)if(!project.scenes.some(o=>levelOf(o.objects)===levelOf(entry.objects)))project.scenes.push(entry);
  return project;
 }
@@ -252,7 +254,7 @@ export function startGarden(canvas,meshes,{level=1,run=newRun(),go,layout,art=ne
  function stopSounds(){for(const a of clips.values())a.pause()}
  function play(file){
   if(muted||document.hidden)return;
-  if(!clips.has(file))clips.set(file,new Audio('/examples/cats/'+file));
+  if(!clips.has(file))clips.set(file,new Audio('./examples/cats/'+file));
   const a=clips.get(file);a.volume=file==='foliage_interact.mp3'?1:.55;a.currentTime=0;a.play().catch(()=>{});
  }
  function meow(){
@@ -293,7 +295,7 @@ export function startGarden(canvas,meshes,{level=1,run=newRun(),go,layout,art=ne
   }
  },layout);
  const markers=[];
- const icon=scene?new T.TextureLoader().load(art.get('sprt_icon_found.png')||'/examples/cats/ui/art/sprt_icon_found.png'):null;
+ const icon=scene?new T.TextureLoader().load(art.get('sprt_icon_found.png')||'./examples/cats/ui/art/sprt_icon_found.png'):null;
  if(icon)icon.colorSpace=T.SRGBColorSpace;
  const ray=new T.Raycaster(),points=new Map(),painted=[];
  function reveal(id){

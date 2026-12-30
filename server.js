@@ -41,7 +41,9 @@ import { fileURLToPath } from 'node:url';
 import { Pool } from 'pg';
 import EmbeddedPostgres from 'embedded-postgres';
 import { z } from 'zod';
-import { starter } from './catalog.js';
+import { starter as publicCatalog } from './catalog.js';
+import { bundledAssets } from './bundled-assets.js';
+const starter=[...publicCatalog,...bundledAssets];
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicOrigin = process.env.PUBLIC_ORIGIN;
@@ -349,7 +351,7 @@ app.get('/api/catalog', async (req,res)=>{
       WHERE ($1 OR c.archived_at IS NULL)
       ORDER BY c.created_at DESC,c.id`,[req.query.includeArchived==='1']
   );
-  res.set('Cache-Control','no-store').json([...starter,...rows.map(({item,archived,owner_id})=>({
+  res.set('Cache-Control','no-store').json([...publicCatalog,...rows.map(({item,archived,owner_id})=>({
     ...item,archived,canArchive:['ia','model','imported','weapon'].includes(item.source) &&
       (owner_id ? account?.id===owner_id : !publicOrigin)
   }))]);

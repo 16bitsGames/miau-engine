@@ -221,7 +221,7 @@ export function template(previous,level=1){
 import {vectorElement} from '../vector-graphics.js';
 
 export function createHud(canvas,art,actions,layout){
- const host=canvas.parentElement,dom=host,asset=path=>art.get(path.split('/').pop())||base+path;
+ const host=canvas.parentElement,dom=host,asset=path=>art.get(path.split('/').pop())||'./examples/cats/ui/'+path;
  document.body.classList.add('cats-play');
  const abort=new AbortController();
  const paw=new Image();paw.src=asset('art/cursor-paw.png');paw.className='animated-paw-cursor';paw.hidden=true;dom.append(paw);

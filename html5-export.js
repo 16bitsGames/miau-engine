@@ -1,5 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join,relative } from 'node:path';
 import {musicFiles,effectFiles} from './public/game-audio.js';
 import {scriptBundle} from './script-bundle.js';
 import { strToU8, zipSync } from 'three/addons/libs/fflate.module.js';
@@ -80,13 +80,20 @@ export async function projectResources({db,starter,scene}) {
 export async function buildGameFiles({root,db,starter,scene}) {
   const {base,custom,weapons,models,sounds}=await projectResources({db,starter,scene});
   const files=await runtimeFiles(root);
+  if(base.some(item=>item.id.startsWith('cats-'))){
+    const folder=join(root,'public','examples','cats');
+    const paths=['cats.js','cats-hud.js',...(await readdir(folder,{recursive:true,withFileTypes:true}))
+      .filter(file=>file.isFile()).map(file=>relative(join(root,'public','examples'),join(file.parentPath,file.name)).replaceAll('\\','/'))];
+    for(const path of paths)files['examples/'+path]=await readFile(join(root,'public','examples',path));
+  }
   const music=JSON.stringify(scene).includes('"sound":"dawn"');
   for(const id of [...effectFiles,...(music?musicFiles:[])]){
     const path='audio/'+id+'.mp3';
     files[path]=[await readFile(join(root,'public',path)),{level:0}];
   }
   if ([scene,...(scene.scenes??[])].some(s=>s.scripts?.length)) files['game-worker.js']=await scriptBundle();
-  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom,...weapons]}));
+  files['game.json'] = strToU8(JSON.stringify({scene,catalog:[...base,...custom,...weapons]},(key,v)=>
+    key==='image'&&typeof v==='string'&&v.startsWith('/examples/cats/')?'.'+v:v));
   for (const {id,data} of models) files['assets/models/'+id+'.obj'] = data;
   for (const {id,data} of sounds) files['assets/sounds/'+id+'.wav'] = [data,{level:0}];
   files['LEIA-ME.txt'] = strToU8(
